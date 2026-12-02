@@ -28,14 +28,16 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.armsx3"
+        // cAmSX3: own application id, so it installs next to ARMSX3 (and EmuCoreC) without clashing.
+        applicationId = "io.github.psy3d.camsx3"
         // Set per variant by android/build-variants.sh: 33 for the A13 build (NDK 28), 35 for
         // the A15 build (NDK 29). The core is compiled against the matching API, so these must
         // agree -- an APK that installs below its core's target is a dlopen failure at boot.
         minSdk = (project.findProperty("armsx3.minSdk") as String?)?.toInt() ?: 33
         targetSdk = 37
-        versionCode = 120
-        versionName = "1.7.4"
+        // cAmSX3 0.1.0, based on ARMSX3 1.7.4 (versionCode 120).
+        versionCode = 1
+        versionName = "0.1.0"
 
         // ARMSX2's UI reads these. STORAGE_ALL_FILES gates the all-files storage path in
         // onboarding; IN_APP_UPDATER gates the in-app GitHub-release updater.
@@ -47,7 +49,8 @@ android {
         // permissions have moved into the github flavor's manifest, so the play bundle does not
         // declare them at all.
         buildConfigField("boolean", "STORAGE_ALL_FILES", "true")
-        buildConfigField("boolean", "IN_APP_UPDATER", "true")
+        // cAmSX3: off until the updater points at cAmSX3's own releases (it reads ARMSX3's).
+        buildConfigField("boolean", "IN_APP_UPDATER", "false")
         buildConfigField("boolean", "FRAME_GENERATION", "true")
 
         // The URI scheme Discord sign-in returns through. github keeps the SDK's default,
@@ -94,7 +97,7 @@ android {
 
         create("play") {
             dimension = "distribution"
-            applicationId = "com.armsx3.play"
+            applicationId = "io.github.psy3d.camsx3.play"
 
             buildConfigField("boolean", "STORAGE_ALL_FILES", "false")
             buildConfigField("boolean", "IN_APP_UPDATER", "false")
@@ -190,6 +193,8 @@ android {
             // cannot install, and the error Android shows says nothing about signatures. It was
             // being worked around by hiding keystore.properties by hand before each build, which
             // is exactly the kind of step that gets forgotten once.
+            // cAmSX3: official releases are signed with the cAmSX3 release key, passed the same way
+            // (-Parmsx3.uploadSigning with keystore.properties beside settings.gradle.kts).
             signingConfig = if (project.hasProperty("armsx3.uploadSigning")) {
                 signingConfigs.findByName("upload")
                     ?: throw GradleException("armsx3.uploadSigning set but keystore.properties is missing")

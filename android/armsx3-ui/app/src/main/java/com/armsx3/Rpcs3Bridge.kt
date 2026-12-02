@@ -237,6 +237,8 @@ object Rpcs3Bridge {
         // small files, slow and wasteful on the data folder (an exFAT card gives each a 128 KB
         // cluster), and Android empties this folder itself when the phone runs low on space.
         appContext?.cacheDir?.absolutePath?.let { dir -> runCatching { ARMSX3.instance.setPrivateCacheDir(dir) } }
+        // cAmSX3: the Namco arcade settings pack (vfs.yml USB keys, usio.yml, per-game configs).
+        appContext?.let { ctx -> ArcadePack.install(ctx, java.io.File(ARMSX3.rootDirectory, "config")) }
         ARMSX3.instance.initialize(ARMSX3.rootDirectory, "00000001", com.armsx2.DeviceTier.socIdentity())
         ARMSX3.initialized = true
 
