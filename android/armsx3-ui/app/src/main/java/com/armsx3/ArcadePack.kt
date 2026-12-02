@@ -116,7 +116,8 @@ object ArcadePack {
         destination.writeBytes(bytes)
     }
 
-    /** Replaces the `/dev_usb***/:` block of [current] with the one from [pack]. */
+    // Replaces the "/dev_usb***/:" block of `current` with the one from `pack`.
+    // (Not a KDoc comment: the "*/" inside that key would end it.)
     private fun mergeUsbSection(current: String, pack: String): String {
         fun usbBlock(lines: List<String>): IntRange? {
             val start = lines.indexOfFirst { it.startsWith("/dev_usb***/:") }
