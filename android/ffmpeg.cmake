@@ -37,10 +37,19 @@ set(FFMPEG_PATH "${CMAKE_SOURCE_DIR}/build-ffmpeg/${FFMPEG_VERSION}-arm64-v8a-${
 # must exist before any target links them.
 if(NOT EXISTS "${FFMPEG_PATH}/lib/libavcodec.a")
     message(STATUS "ARMSX3: building ffmpeg ${FFMPEG_VERSION} for arm64-v8a")
-    execute_process(
-        COMMAND "${CMAKE_SOURCE_DIR}/android/build-ffmpeg.sh" "${ANDROID_NDK}" "${FFMPEG_PATH}"
-        RESULT_VARIABLE FFMPEG_BUILD_RESULT
-    )
+    if(CMAKE_HOST_WIN32)
+        # cAmSX3: Windows host, through Git for Windows' bash (see android/configure-windows.cmd).
+        find_program(ARMSX3_BASH bash REQUIRED)
+        execute_process(
+            COMMAND "${ARMSX3_BASH}" "${CMAKE_SOURCE_DIR}/android/build-ffmpeg-windows.sh" "${ANDROID_NDK}" "${FFMPEG_PATH}"
+            RESULT_VARIABLE FFMPEG_BUILD_RESULT
+        )
+    else()
+        execute_process(
+            COMMAND "${CMAKE_SOURCE_DIR}/android/build-ffmpeg.sh" "${ANDROID_NDK}" "${FFMPEG_PATH}"
+            RESULT_VARIABLE FFMPEG_BUILD_RESULT
+        )
+    endif()
     if(NOT FFMPEG_BUILD_RESULT EQUAL 0)
         message(FATAL_ERROR "ARMSX3: building ffmpeg failed (android/build-ffmpeg.sh)")
     endif()
