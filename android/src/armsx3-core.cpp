@@ -3145,6 +3145,23 @@ extern "C" bool _armsx3_overlayPadData(int port, int digital1, int digital2,
 
   const auto &pressure = g_virtual_pad_pressure[port];
 
+  // cAmSX3: Gundam Extreme Vs. Full Boost (EXVSFB000) uses the desktop "Gundam" pad profile:
+  // the left stick works as the arcade lever (it presses the D-pad and is not reported as a
+  // stick), and R3 also presses R2.
+  if (port == 0 && Emu.GetTitleID() == "EXVSFB000") {
+    constexpr int lever_threshold = 64; // stick values are 0..255, 128 = centre
+    if (leftStickX < 128 - lever_threshold) digital1 |= CELL_PAD_CTRL_LEFT;
+    if (leftStickX > 128 + lever_threshold) digital1 |= CELL_PAD_CTRL_RIGHT;
+    if (leftStickY < 128 - lever_threshold) digital1 |= CELL_PAD_CTRL_UP;
+    if (leftStickY > 128 + lever_threshold) digital1 |= CELL_PAD_CTRL_DOWN;
+    leftStickX = 128;
+    leftStickY = 128;
+    if (digital1 & CELL_PAD_CTRL_R3) {
+      digital1 &= ~CELL_PAD_CTRL_R3;
+      digital2 |= CELL_PAD_CTRL_R2;
+    }
+  }
+
   for (auto &btn : pad->m_buttons) {
     if (btn.m_offset == CELL_PAD_BTN_OFFSET_DIGITAL1) {
       btn.m_pressed = (digital1 & btn.m_outKeyCode) != 0;
@@ -4842,7 +4859,7 @@ extern "C" bool _armsx3_initialize(std::string_view rootDir,
   // which is what makes a driver experiment possible on a device that is not rooted.
   std::string env_path = g_android_executable_dir + "driver_env.txt";
   if (!fs::is_file(env_path)) {
-    if (const std::string ext = "/sdcard/Android/data/com.armsx3/files/driver_env.txt";
+    if (const std::string ext = "/sdcard/Android/data/io.github.psy3d.camsx3/files/driver_env.txt";
         fs::is_file(ext)) {
       env_path = ext;
     }
@@ -7156,8 +7173,21 @@ extern "C" int _armsx3_getPadRumble(int port) {
   }
 
   const cfg_pad &config = g_cfg_input.player[port]->config;
-  const int large = config.get_large_motor_speed(pad->m_vibrate_motors);
-  const int small = config.get_small_motor_speed(pad->m_vibrate_motors);
+  int large = config.get_large_motor_speed(pad->m_vibrate_motors);
+  int small = config.get_small_motor_speed(pad->m_vibrate_motors);
+
+  // cAmSX3: the Namco light-gun games (USIO "Shooter Games") send their recoil to pad slots 3/4,
+  // while the one real controller is slot 1. Give slot 1 the strongest request from any slot.
+  if (port == 0 && g_cfg.io.usio_mode == usio_handler_mode::shooter_games) {
+    for (const auto &other : g_virtual_pads) {
+      if (!other || other == pad || other->m_vibrate_motors.size() < 2) {
+        continue;
+      }
+      large = std::max(large, static_cast<int>(config.get_large_motor_speed(other->m_vibrate_motors)));
+      small = std::max(small, static_cast<int>(config.get_small_motor_speed(other->m_vibrate_motors)));
+    }
+  }
+
   return (large << 8) | small;
 }
 

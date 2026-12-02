@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "sys_sync.h"
 #include "sys_fs.h"
+#include "Emu/arcade_log.h"
 #include "sys_memory.h"
 #include "util/asm.hpp"
 
@@ -1489,6 +1490,11 @@ error_code sys_fs_open(ppu_thread& ppu, vm::cptr<char> path, s32 flags, vm::ptr<
 			return not_an_error(CELL_EEXIST);
 		}
 
+		if (std::string_view(vpath).starts_with("/dev_usb"))
+		{
+			arcade_log::write_once(fmt::format("GAME: open %s FAILED (%s)", vpath, error));
+		}
+
 		return {g_fxo->get<lv2_fs_mount_info_map>().lookup(vpath) == &g_mp_sys_dev_hdd1 ? sys_fs.warning : sys_fs.error, error, path};
 	}
 
@@ -1779,6 +1785,11 @@ error_code sys_fs_opendir(ppu_thread& ppu, vm::cptr<char> path, vm::ptr<u32> fd)
 
 	if (local_path.empty() && ext.empty())
 	{
+		if (std::string_view(vpath).starts_with("/dev_usb"))
+		{
+			arcade_log::write_once(fmt::format("GAME: opendir %s - not mounted (no USB key there)", vpath));
+		}
+
 		return {CELL_ENOTMOUNTED, path};
 	}
 
@@ -2079,6 +2090,10 @@ error_code sys_fs_stat(ppu_thread& ppu, vm::cptr<char> path, vm::ptr<CellFsStat>
 	{
 		// This syscall can be used by games and VSH to test the presence of dev_usb000 ~ dev_usb127
 		// Thus there is no need to fuss about CELL_ENOTMOUNTED in this case
+		if (std::string_view(vpath).starts_with("/dev_usb00"))
+		{
+			arcade_log::write_once(fmt::format("GAME: stat %s - not mounted (no USB key there)", vpath));
+		}
 		return {sys_fs.warning, CELL_ENOTMOUNTED, path};
 	}
 

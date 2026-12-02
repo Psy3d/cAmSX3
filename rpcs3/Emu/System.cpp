@@ -13,6 +13,7 @@
 #include "Emu/perf_meter.hpp"
 #include "Emu/perf_monitor.hpp"
 #include "Emu/vfs_config.h"
+#include "Emu/arcade_log.h"
 #include "Emu/IPC_config.h"
 #include "Emu/savestate_utils.hpp"
 #include "Emu/cache_utils.hpp"
@@ -704,6 +705,90 @@ void Emulator::Init()
 	g_cfg_vfs.load();
 	sys_log.notice("Using VFS config:\n%s", g_cfg_vfs.to_string());
 
+	// cAmSX3: record which vfs.yml was used (arcade_log.txt next to it).
+	arcade_log::write(fmt::format("---- Emulator start: %s", m_path.empty() ? std::string("(no game yet)") : m_path));
+	arcade_log::write(fmt::format("VFS: %s %s, EmulatorDir=%s", cfg_vfs::get_path(), fs::is_file(cfg_vfs::get_path()) ? "loaded" : "MISSING (defaults used, no arcade USB keys)", emu_dir));
+
+	// cAmSX3: vfs.yml mounts each arcade USB key from $(EmulatorDir)usb_keys/<ID>/ (filled by the app
+	// from the user's own key folders) or, in older setups, from $(EmulatorDir)dev_hdd0/game/<ID>/DONGLE/.
+	// If the game being booted lives in a folder named <ID> that has its own non-empty DONGLE/ folder,
+	// use that one instead (it may hold data the game wrote to its key). If the configured folder is
+	// missing, fall back to <booted game folder>/DONGLE/ (games can live on internal storage or SD card).
+	if (!m_path.empty())
+	{
+		std::string boot_path = fmt::replace_all(m_path, "\\", "/");
+		auto usb_map = g_cfg_vfs.dev_usb.get_map();
+		bool usb_map_changed = false;
+
+		const auto dir_has_entries = [](const std::string& dir)
+		{
+			fs::dir d(dir);
+			if (!d)
+				return false;
+			for (const auto& entry : d)
+			{
+				if (entry.name != "." && entry.name != "..")
+					return true;
+			}
+			return false;
+		};
+
+		for (auto& [key, info] : usb_map)
+		{
+			const cfg::device_info resolved = g_cfg_vfs.get_device(g_cfg_vfs.dev_usb, key, emu_dir);
+			if (resolved.path.empty())
+				continue;
+
+			std::string key_dir = fmt::replace_all(resolved.path, "\\", "/");
+			while (!key_dir.empty() && key_dir.back() == '/')
+				key_dir.pop_back();
+
+			const usz leaf_pos = key_dir.find_last_of('/');
+			if (leaf_pos == umax || leaf_pos == 0)
+				continue;
+
+			// .../usb_keys/<ID>  or  .../game/<ID>/DONGLE
+			std::string game_id = key_dir.substr(leaf_pos + 1);
+			if (game_id == "DONGLE")
+			{
+				const std::string game_dir = key_dir.substr(0, leaf_pos);
+				game_id = game_dir.substr(game_dir.find_last_of('/') + 1);
+			}
+
+			if (game_id.empty())
+				continue;
+
+			const usz id_pos = boot_path.find("/" + game_id + "/");
+			if (id_pos == umax)
+				continue;
+
+			const std::string own_path = boot_path.substr(0, id_pos + game_id.size() + 2) + "DONGLE/";
+			if (fmt::replace_all(own_path, "//", "/") == key_dir + "/")
+				continue;
+
+			const bool configured_ok = fs::is_dir(resolved.path) && dir_has_entries(resolved.path);
+			const bool own_has_data = fs::is_dir(own_path) && dir_has_entries(own_path);
+
+			if (own_has_data)
+			{
+				arcade_log::write(fmt::format("VFS: %s using the booted game's own key folder %s (instead of %s)", key, own_path, resolved.path));
+				info.path = own_path;
+				usb_map_changed = true;
+			}
+			else if (!configured_ok && (fs::is_dir(own_path) || fs::create_path(own_path)))
+			{
+				arcade_log::write(fmt::format("VFS: %s key folder %s not found - using the booted game's folder %s", key, resolved.path, own_path));
+				info.path = own_path;
+				usb_map_changed = true;
+			}
+		}
+
+		if (usb_map_changed)
+		{
+			g_cfg_vfs.dev_usb.set_map(std::move(usb_map));
+		}
+	}
+
 	// Mount all devices
 	const std::string elf_dir = fs::get_parent_dir(m_path);
 	const std::string dev_bdvd = g_cfg_vfs.get(g_cfg_vfs.dev_bdvd, emu_dir); // Only used for make_path
@@ -729,6 +814,27 @@ void Emulator::Init()
 		{
 			sys_log.error("Trying to mount unsupported usb device: %s", key);
 			continue;
+		}
+
+		// cAmSX3: a USB key is just a folder. If the folder is missing but the folder it lives in
+		// exists (e.g. dev_hdd0/game/<ID>/ without its DONGLE/ because a copy tool skipped empty
+		// folders), create it so the key is "plugged in".
+		if (!usb_info.path.empty() && !fs::is_dir(usb_info.path))
+		{
+			std::string parent = usb_info.path;
+			while (!parent.empty() && (parent.back() == '/' || parent.back() == '\\'))
+				parent.pop_back();
+			parent = fs::get_parent_dir(parent);
+
+			if (key != "/dev_usb000"sv && !parent.empty() && fs::is_dir(parent) && fs::create_path(usb_info.path))
+			{
+				arcade_log::write(fmt::format("VFS: created missing USB key folder %s", usb_info.path));
+			}
+		}
+
+		if (key != "/dev_usb000"sv || fs::is_dir(usb_info.path))
+		{
+			arcade_log::write(fmt::format("VFS: %s -> %s [%s]", key, usb_info.path, fs::is_dir(usb_info.path) ? "folder OK" : "folder MISSING"));
 		}
 
 		if (fs::is_dir(usb_info.path))
@@ -795,6 +901,17 @@ void Emulator::Init()
 		{
 			sys_log.fatal("Failed to access global config: %s (%s)", cfg_path, fs::g_tls_error);
 		}
+	}
+
+	// cAmSX3: the I/O board button layout is a per-game choice (fighting/Taiko/Gundam vs light-gun
+	// games), never a global one. If a gun game's "Shooter Games" ever reaches the global config.yml,
+	// every later game without its own config would boot with gun buttons (Tekken: Coin/Test work,
+	// Start and attack buttons do nothing). Ignore the global value; custom_configs/config_<ID>.yml
+	// is applied after this.
+	if (g_cfg.io.usio_mode != usio_handler_mode::fighting_games)
+	{
+		sys_log.warning("Ignoring global 'USIO handler mode: %s' (per-game setting only)", g_cfg.io.usio_mode.get());
+		g_cfg.io.usio_mode.from_default();
 	}
 
 	// Disable incompatible settings
