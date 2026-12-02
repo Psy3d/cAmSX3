@@ -7,6 +7,8 @@ rem
 rem Needs: NDK 29.0.14206865 and CMake 3.30.5 in the SDK, Git for Windows (bash, for nested
 rem FetchContent steps), a MinGW-w64 gcc (LLVM's host tablegen) and Python 3.
 rem Set MINGW_BIN / GIT_ROOT to override where those are looked for.
+rem Keep MinGW's bin folder on PATH when running ninja as well: LLVM's host tools (llvm-min-tblgen,
+rem llvm-tblgen) are built with MinGW gcc and need libgcc_s_seh-1.dll / libstdc++-6.dll to run.
 setlocal
 set "SDK=%~1"
 set "BUILD_DIR=%~2"

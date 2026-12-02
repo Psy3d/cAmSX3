@@ -84,6 +84,14 @@ def fail(message):
     sys.exit(1)
 
 
+def split_command(command):
+    # cAmSX3: on a Windows host the compile database holds backslash paths (E:\...\clang++.exe),
+    # which POSIX shlex rules treat as escapes and strip. Split with Windows rules there.
+    if os.name != "nt":
+        return shlex.split(command)
+    return [a[1:-1] if len(a) >= 2 and a[0] == a[-1] == '"' else a for a in shlex.split(command, posix=False)]
+
+
 def preprocess(args, directory, unit):
     out, skip = [], False
     for a in args:
@@ -142,7 +150,7 @@ def main():
         entries = [e for e in db if os.path.normpath(e["file"]).endswith(os.path.normpath("/" + unit))]
         if len(entries) != 1:
             fail(f"{unit} is in {db_path} {len(entries)} times, expected once")
-        args = entries[0].get("arguments") or shlex.split(entries[0]["command"])
+        args = entries[0].get("arguments") or split_command(entries[0]["command"])
         fold(f"{unit}#command", json.dumps(args).encode())
         fold(unit, preprocess(args, entries[0]["directory"], unit))
 
