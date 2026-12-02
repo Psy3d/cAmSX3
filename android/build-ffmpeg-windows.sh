@@ -104,7 +104,13 @@ cd "$WORK/src"
 
 MAKE="$MINGW/mingw32-make.exe"
 SH="$(command -v sh)"
-"$MAKE" SHELL="$SH" -j"$JOBS" || "$MAKE" SHELL="$SH" -j1
+# V=1: ffmpeg's quiet mode prefixes recipe lines with "@printf ...;", which mingw32-make hands
+# to the shell verbatim ("@printf: command not found"), so the build runs verbose instead.
+# AS: on a case-insensitive file system make finds foo.s for every foo.S and takes the
+# no-preprocessor %.s rule, so the NEON macros (libavutil/aarch64/asm.S) are never expanded.
+# Make the assembler always run the C preprocessor first.
+AS_PP="$CC -x assembler-with-cpp"
+"$MAKE" SHELL="$SH" V=1 AS="$AS_PP" -j"$JOBS" || "$MAKE" SHELL="$SH" V=1 AS="$AS_PP" -j1
 
 LIBS=(libavcodec libavformat libavutil libswscale libswresample)
 for lib in "${LIBS[@]}"; do
@@ -116,7 +122,7 @@ for lib in "${LIBS[@]}"; do
 done
 
 rm -rf "$PREFIX"
-"$MAKE" SHELL="$SH" install-headers
+"$MAKE" SHELL="$SH" V=1 install-headers
 mkdir -p "$PREFIX/lib"
 for lib in "${LIBS[@]}"; do
 	cp "$lib/$lib.a" "$PREFIX/lib/"

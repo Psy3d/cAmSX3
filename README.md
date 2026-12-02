@@ -1,6 +1,8 @@
 cAmSX3
 ======
 
+<img src="docs/cAmSX3-icon.png" alt="cAmSX3" width="160" align="right">
+
 **cAmSX3** is an Android emulator for the Namco System 357 / 369 arcade games
 (the "cAm" set), built on [ARMSX3](https://github.com/ARMSX2/ARMSX3), the Android
 port of [RPCS3](https://github.com/RPCS3/rpcs3).
