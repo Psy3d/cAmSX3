@@ -16,7 +16,7 @@ import java.util.Locale
  *  - `usio.yml`                         arcade I/O board buttons (players 3/4 = light guns)
  *  - `usio_RZST00000.yml`               Razing Storm's own I/O layout
  *  - `custom_configs/config_<ID>.yml`   per-game USIO mode / Console PSID / precompilation / network
- *  - `dev_hdd1/caches/*.bin`            I/O board operator settings + Dark Escape's board record
+ *  - `dev_hdd1/caches/` .bin files      I/O board operator settings + Dark Escape's board record
  *
  * Config files are refreshed whenever the pack version changes (the previous file is kept once
  * as `<name>.bak-before-arcade`). The `.bin` files hold settings the games write back (coin
