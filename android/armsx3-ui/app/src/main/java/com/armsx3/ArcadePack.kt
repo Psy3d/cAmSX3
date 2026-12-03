@@ -32,7 +32,7 @@ import java.util.Locale
 object ArcadePack {
     private const val TAG = "cAmSX3-Arcade"
     private const val ASSET_ROOT = "arcade/config"
-    private const val VERSION = "2026-12-02.1"
+    private const val VERSION = "2026-12-04.1"
     private const val KEY_DIR = "usb_keys"
     private const val MARKER = ".arcade_pack_version"
     private const val LOG_FILE = "arcade_log.txt"
@@ -60,7 +60,7 @@ object ArcadePack {
                 log(configDir, "App start - arcade pack $VERSION already installed in ${configDir.absolutePath}")
             }
 
-            listOf("vfs.yml", "usio.yml", "usio_RZST00000.yml", "custom_configs", "dev_hdd1/caches/usiobackup.bin")
+            listOf("vfs.yml", "usio.yml", "usio_RZST00000.yml", "usio_TAIKOGRN0.yml", "custom_configs", "dev_hdd1/caches/usiobackup.bin")
                 .forEach { name ->
                     log(configDir, "  $name: ${if (File(configDir, name).exists()) "present" else "MISSING"}")
                 }

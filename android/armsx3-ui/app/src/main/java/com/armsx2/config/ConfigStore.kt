@@ -93,6 +93,7 @@ object ConfigStore {
     // The relaxed-ZCULL default was recorded as a raw core override as well, and the OFF
     // migration above only ever corrected the curated field.
     private const val KEY_RELAXED_ZCULL_OVERRIDE_PURGED = "config.migrated.relaxedZcullOverridePurged"
+    private const val KEY_CAMSX3_PPU_THREADS_PURGED = "config.migrated.camsx3PpuThreadsPurged"
     // Takes back the one per-title seed there was: Accurate SPU Reservations off for Spider-Man:
     // Web of Shadows (BLUS30218), seeded once in August because it cut vm::writer_lock time from
     // 8.06% to 0.96% then. The seed sat in the title's own settings, where All Core Settings
@@ -770,6 +771,14 @@ object ConfigStore {
                 )
             }
             MainActivityRuntime.prefs.edit { putBoolean(KEY_SHADOWING_OVERRIDES_PURGED, true) }
+        }
+
+        // cAmSX3: a recorded "Core@@PPU Threads" override (seen as 1 on the Odin 3) shadows the
+        // curated value of 2, and with 1 the SPURS-based arcade games stall. Forget it once so
+        // the Settings screen value (default 2) applies again; later user changes are kept.
+        if (!MainActivityRuntime.prefs.getBoolean(KEY_CAMSX3_PPU_THREADS_PURGED, false)) {
+            runCatching { CoreSettingOverrides.forgetEverywhere("Core@@PPU Threads") }
+            MainActivityRuntime.prefs.edit { putBoolean(KEY_CAMSX3_PPU_THREADS_PURGED, true) }
         }
 
         // The shader interpreter cannot compile on Adreno -- vkCreateGraphicsPipelines
