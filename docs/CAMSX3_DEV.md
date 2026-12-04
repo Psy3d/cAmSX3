@@ -45,6 +45,12 @@ The per-game control lines shown on the home screen live in `CamGames` (CabinetH
 
 ### ARMSX3 UI: `com/armsx2/`, slimmed and re-themed, not rewritten
 - `ui/theme/Theme.kt` has `ThemeMode.Cabinet`, `NamcoRed` and the one-time migration to Cabinet.
+- `ui/theme/Type.kt` sets `RussoOne` for display, headline, title and label styles. Body text stays on the system
+  font. All weights map to the one file, so there's no fake bold.
+- `ui/common/ArmsComponents.kt`: `ArmsLogo` draws the cAmSX3 mark (`drawable-nodpi/ic_camsx3_mark.png`) and the
+  red/white wordmark. It's used by the drawer header.
+- Branding rule (user): cAmSX3 is "ALL ARMSX3 plus our own sauce for the cAm games". UI text says cAmSX3, but
+  always keep the credit to ARMSX3 and RPCS3 (About, the XMB ARMSX3 column, the "ARMSX3 Textured" skin, licences).
 - `navigation/AppNavigation.kt` shows CabinetHome. The pref `camsx3.classicHome` switches back to the
   old library.
 - `ui/home/HomeScreen.kt` has `HomeInputController`. When `cabinet = true`, the pad goes to `CabinetState`.
