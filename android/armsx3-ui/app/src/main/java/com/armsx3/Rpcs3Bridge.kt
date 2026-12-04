@@ -353,6 +353,8 @@ object Rpcs3Bridge {
         // Cheap after the first success -- it is a single preference read once the
         // bundled revision matches.
         appContext?.let { com.armsx2.Ps3PatchRepo.ensureBundledPatches(it) }
+        // cAmSX3: each arcade game keeps its own I/O board backup (service-menu settings).
+        appContext?.let { ArcadePack.prepareBoardBackup(it, File(ARMSX3.rootDirectory, "config"), target) }
 
         // Before the core can draw a native overlay. cellSaveData's list is one, and it draws
         // its rows with save.png/new.png -- absent, the load menu a game opens never appeared.

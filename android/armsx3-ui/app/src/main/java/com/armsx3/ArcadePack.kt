@@ -78,6 +78,50 @@ object ArcadePack {
         }
     }
 
+    /** All 11 cAm games (title IDs = folder names). */
+    private val CAM_IDS = listOf(
+        "DE4D00000", "DPSE00000", "RZST00000", "SZAKB0000", "T6AR00000", "T6BR00000",
+        "TTT2A0000", "TTT2U0000", "DBZBR0000", "EXVSFB000", "TAIKOGRN0",
+    )
+
+    /**
+     * Give each game its own I/O board backup memory.
+     *
+     * `dev_hdd1/caches/usiobackup.bin` is the board's battery-backed memory, where the service-menu
+     * settings live (coin options, Dark Escape's 3D switch, ...). All games share that one file,
+     * and its header names the game that wrote it, so starting a different game re-formats it and
+     * the previous game's settings are lost (and a game can report a board error).
+     *
+     * Before every boot: park the live file as `usiobackup/<last game>.bin`, then put this game's
+     * own copy in place. A game with no copy yet gets its bundled default when there is one
+     * (`assets/arcade/backups/<ID>.bin`: Dark Escape ships with 3D turned off), otherwise the live
+     * file is left as it is and the game sets itself up as before.
+     */
+    fun prepareBoardBackup(context: Context, configDir: File, bootPath: String) {
+        val id = CAM_IDS.firstOrNull { bootPath.contains(it, ignoreCase = true) } ?: return
+        runCatching {
+            val caches = File(configDir, "dev_hdd1/caches").apply { mkdirs() }
+            val live = File(caches, "usiobackup.bin")
+            val store = File(caches, "usiobackup").apply { mkdirs() }
+            val lastFile = File(store, "last_game.txt")
+            val last = lastFile.takeIf(File::isFile)?.readText()?.trim()?.takeIf { it in CAM_IDS }
+            if (last == id) return
+            if (last != null && live.isFile) live.copyTo(File(store, "$last.bin"), overwrite = true)
+            val own = File(store, "$id.bin")
+            val source = when {
+                own.isFile -> "its own copy".also { own.copyTo(live, overwrite = true) }
+                else -> runCatching {
+                    context.assets.open("arcade/backups/$id.bin").use { input ->
+                        live.outputStream().use { input.copyTo(it) }
+                    }
+                    "the bundled default"
+                }.getOrNull() ?: "the shared file (no copy yet)"
+            }
+            lastFile.writeText(id)
+            log(configDir, "Board backup: $id uses $source (previous game: ${last ?: "unknown"})")
+        }.onFailure { log(configDir, "Board backup swap FAILED for $id: ${it.message}") }
+    }
+
     /** Appends one line to `arcade_log.txt`. */
     fun log(configDir: File, message: String) {
         runCatching {
