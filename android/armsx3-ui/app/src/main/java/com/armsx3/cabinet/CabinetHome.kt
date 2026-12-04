@@ -75,6 +75,9 @@ private val Ink = Color(0xFF0A0A0B)
 enum class CabinetSection(val label: String) { Arcade("Namco Arcade"), Ps3("PS3") }
 
 /** The Namco cAm set: title ID -> (control type, key controls). */
+/** Russo One (SIL OFL, docs/licenses/RussoOne-OFL.txt): the cabinet's display face. One weight only. */
+val CamDisplay = androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(com.armsx2.R.font.russo_one))
+
 object CamGames {
     data class Info(val kind: String, val controls: String)
 
@@ -285,8 +288,8 @@ private fun TopBar(section: CabinetSection, hasPs3: Boolean) {
         Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = 16.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("cAm", color = CamRed, fontSize = 22.sp, fontWeight = FontWeight.Black)
-        Text("SX3", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+        Text("cAm", color = CamRed, fontSize = 24.sp, fontFamily = CamDisplay)
+        Text("SX3", color = Color.White, fontSize = 24.sp, fontFamily = CamDisplay)
         Spacer(Modifier.width(28.dp))
         // Section switcher; PS3 only appears once a PS3 game exists.
         CabinetSection.entries.filter { it == CabinetSection.Arcade || hasPs3 }.forEach { s ->
@@ -298,8 +301,8 @@ private fun TopBar(section: CabinetSection, hasPs3: Boolean) {
                 Text(
                     s.label,
                     color = if (on) Color.White else Color.White.copy(alpha = 0.45f),
-                    fontSize = 15.sp,
-                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                    fontSize = 16.sp,
+                    fontFamily = CamDisplay,
                 )
                 Box(
                     Modifier.padding(top = 4.dp).width(if (on) 26.dp else 0.dp).height(2.dp).background(CamRed),
@@ -352,17 +355,17 @@ private fun GameFacts(game: GameInfo, modifier: Modifier) {
         Text(
             (info?.kind ?: "PlayStation 3").uppercase(),
             color = CamRed,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontSize = 14.sp,
+            fontFamily = CamDisplay,
             letterSpacing = 1.5.sp,
         )
         Spacer(Modifier.height(6.dp))
         Text(
             game.displayTitle(false),
             color = Color.White,
-            fontSize = 30.sp,
-            lineHeight = 34.sp,
-            fontWeight = FontWeight.Bold,
+            fontSize = 32.sp,
+            lineHeight = 38.sp,
+            fontFamily = CamDisplay,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
         )
@@ -456,7 +459,7 @@ private fun EmptyCabinet(scanning: Boolean) {
             if (scanning) "Looking for your games…" else "No cAm games found",
             color = Color.White,
             fontSize = 24.sp,
-            fontWeight = FontWeight.Bold,
+            fontFamily = CamDisplay,
         )
         if (!scanning) {
             Spacer(Modifier.height(8.dp))
