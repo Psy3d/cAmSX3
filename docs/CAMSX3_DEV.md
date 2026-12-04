@@ -1,0 +1,84 @@
+# cAmSX3 developer guide
+
+cAmSX3 is ARMSX3 (RPCS3 for Android) set up for the 11 Namco System 3xx arcade games. This file is for
+whoever works on it next, human or model. For project rules and quick commands, see `CLAUDE.md` in the
+working folder. For the current state and open items, see `projects\cAmSX3\NEXT_SESSION.md` in
+`E:\ClaudeAndroidToolBox`.
+
+## The games
+| Title ID  | Game | Control type |
+|-----------|------|--------------|
+| DE4D00000 | Dark Escape 4D | gun |
+| DPSE00000 | Deadstorm Pirates SE | gun + wheel |
+| RZST00000 | Razing Storm | gun + pedal |
+| SZAKB0000 | Sailor Zombie (AKB48) | gun |
+| T6AR00000 / T6BR00000 | Tekken 6 / BR | fighter |
+| TTT2A0000 / TTT2U0000 | Tekken Tag 2 / Unlimited | fighter |
+| DBZBR0000 | DBZ Zenkai Battle | fighter |
+| EXVSFB000 | Gundam Extreme VS Full Boost | versus |
+| TAIKOGRN0 | Taiko no Tatsujin | rhythm |
+
+The per-game control lines shown on the home screen live in `CamGames` (CabinetHome.kt).
+
+- The folder name matches the PARAM.SFO TITLE_ID, which becomes `GameInfo.serial`.
+- On the Odin 3 the games sit in `/storage/emulated/0/Roms/Namco System 3xx/`.
+- The config dir is `/storage/emulated/0/Android/data/io.github.psy3d.camsx3/files/config/`. It holds
+  `arcade_log.txt`, `games.yml` and `dev_hdd1/caches`.
+
+## Code map (paths under `android/armsx3-ui/app/src/main/java/`)
+### cAmSX3's own code: `com/armsx3/`
+- `cabinet/CabinetHome.kt` is the home screen.
+  - `CamRed`.
+  - `CamGames`: the title-ID table and the per-game "controls" line.
+  - `CabinetState`: pad navigation, with Namco Arcade and PS3 sections.
+  - The composable `CabinetHome`.
+- `cabinet/Hud.kt` is the performance HUD.
+  - The `Hud` object holds the preset, corner and background prefs (`camsx3.hud.*`).
+  - `HwStats` reads `/proc/stat`, kgsl and the thermal zones.
+  - `CamHud()` is drawn from `WindowImpl.kt`.
+- `cabinet/HwProbe.kt` logs which hardware files are readable (logcat tag `cAmSX3Hw`).
+- `FirmwareDownload.kt` downloads PS3 firmware 4.93 from Sony, checks its SHA-256, and falls back to the
+  Akamai edge with a Host header. It's used by `OnboardingViewModel`.
+- `ArcadePack.kt` handles the arcade asset pack. Bump `VERSION` whenever a file under `assets/arcade/`
+  changes. It also provides `prepareBoardBackup()`, the per-game `usiobackup.bin` swap.
+- `Rpcs3Bridge.kt` is the boot and shutdown bridge into the core. `boot()` calls the ArcadePack hooks.
+
+### ARMSX3 UI: `com/armsx2/`, slimmed and re-themed, not rewritten
+- `ui/theme/Theme.kt` has `ThemeMode.Cabinet`, `NamcoRed` and the one-time migration to Cabinet.
+- `navigation/AppNavigation.kt` shows CabinetHome. The pref `camsx3.classicHome` switches back to the
+  old library.
+- `ui/home/HomeScreen.kt` has `HomeInputController`. When `cabinet = true`, the pad goes to `CabinetState`.
+- `ui/emulation/EmulationMenuScreen.kt` is the pause menu.
+  - For arcade games, the disc and portal rows are hidden.
+  - The HUD rows sit in `OnScreenCard`.
+- `ui/touch/TouchControlsOverlay.kt` hides the touch pad when a gamepad is connected.
+- `runtime/MainActivityRuntime.kt` loads the driver and sets `Hud.driverLabel`. Prefs live in
+  `getSharedPreferences("ARMSX2")`.
+- `i18n/I18n.kt` holds the English strings (`str("key")`).
+
+### Assets: `android/armsx3-ui/app/src/main/assets/arcade/`
+- `config/custom_configs/config_<ID>.yml` holds the per-game core settings.
+- The USIO button maps are `usio.yml`, `usio_RZST00000.yml` and `usio_TAIKOGRN0.yml`.
+- `backups/<ID>.bin` is a game's default I/O board backup (service-menu settings).
+
+### Core changes (C++; touch only when the user asks)
+- `rpcs3/Emu/RSX/RSXFIFO.cpp`: the 1.7.6 "parked JUMP" rule is off. It froze TTT2.
+- `rpcs3/Emu/Cell/lv2/sys_game.cpp`: the watchdog is stretched.
+- `rpcs3/Emu/Cell/Modules/cellPad.cpp`: gun recoil is held for 150 ms, plus rumble diagnostics.
+- `rpcs3/Emu/Io/usio_config.h`: extra "<name> 2/3" bindings.
+- `android/src/armsx3-core.cpp`: pads 3 and 4 count as connected in Shooter mode, plus `getPadRumble`.
+
+## Testing on the device
+1. Run `build-camsx3.cmd apk`, then `adb install -r projects\cAmSX3\cAmSX3-latest.apk`.
+2. Launch with `adb shell monkey -p io.github.psy3d.camsx3 -c android.intent.category.LAUNCHER 1`.
+3. In the cabinet:
+   - `KEYCODE_BUTTON_A` boots the selected game, and D-pad left/right moves the selection.
+   - In a game, `KEYCODE_BACK` opens and closes the pause menu.
+4. Take screenshots with `screencap` on the device and `adb pull` them. Pin the regression baseline with
+   the tag `camsx3-stable-2026-12-04`.
+5. The app is a release build. `run-as` doesn't work, so change prefs through the UI.
+
+## Known quirks
+- On the Odin 3, kgsl `gpubusy` stays frozen while a game runs. The HUD shows the GPU clock instead.
+- The Odin 3's vibrator HAL drops repeating effects after 5 s. The rumble pump re-sends every 3 s.
+- Dark Escape still starts in 3D with the bundled 3D-off board backup. This is parked; see NEXT_SESSION.
