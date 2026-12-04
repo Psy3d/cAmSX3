@@ -35,9 +35,9 @@ android {
         // agree -- an APK that installs below its core's target is a dlopen failure at boot.
         minSdk = (project.findProperty("armsx3.minSdk") as String?)?.toInt() ?: 33
         targetSdk = 37
-        // cAmSX3 0.1.0, based on ARMSX3 1.7.6 (versionCode 122).
+        // cAmSX3 0.0.1 (user, 2026-12-05), based on ARMSX3 1.7.6 (versionCode 122).
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "0.0.1"
 
         // ARMSX2's UI reads these. STORAGE_ALL_FILES gates the all-files storage path in
         // onboarding; IN_APP_UPDATER gates the in-app GitHub-release updater.

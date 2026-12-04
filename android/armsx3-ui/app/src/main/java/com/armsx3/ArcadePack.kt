@@ -32,7 +32,7 @@ import java.util.Locale
 object ArcadePack {
     private const val TAG = "cAmSX3-Arcade"
     private const val ASSET_ROOT = "arcade/config"
-    private const val VERSION = "2026-12-04.3"
+    private const val VERSION = "2026-12-05.1"
     private const val KEY_DIR = "usb_keys"
     private const val MARKER = ".arcade_pack_version"
     private const val LOG_FILE = "arcade_log.txt"

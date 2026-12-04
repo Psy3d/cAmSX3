@@ -72,7 +72,7 @@ import com.armsx2.ui.home.HomeViewModel
 val CamRed = Color(0xFFED1C24) // Namco red
 private val Ink = Color(0xFF0A0A0B)
 
-enum class CabinetSection(val label: String) { Arcade("Namco Arcade"), Ps3("PS3") }
+enum class CabinetSection(val label: String) { Arcade("Namco Arcade System 3xx"), Ps3("PlayStation 3") }
 
 /** The Namco cAm set: title ID -> (control type, key controls). */
 /** Russo One (SIL OFL, docs/licenses/RussoOne-OFL.txt): the cabinet's display face. One weight only. */
@@ -113,6 +113,17 @@ object CabinetState {
     internal var launch: (GameInfo) -> Unit = {}
     internal var openOptions: (GameInfo) -> Unit = {}
     internal var openMenu: () -> Unit = {}
+    internal var refresh: () -> Unit = {}
+
+    /**
+     * A full rescan of the game folders. The scan result replaces the whole list, so games removed
+     * from disk drop out, and with no PS3 games left the PlayStation 3 section goes away.
+     */
+    fun rescan(): Boolean {
+        com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
+        refresh()
+        return true
+    }
 
     fun games(): List<GameInfo> = if (section.value == CabinetSection.Arcade) arcade else ps3
     private fun indexState() = if (section.value == CabinetSection.Arcade) arcadeIndex else ps3Index
@@ -189,7 +200,9 @@ fun CabinetHome(
     CabinetState.launch = viewModel::launch
     CabinetState.openOptions = onOpenGameSettings
     CabinetState.openMenu = onOpenMenu
-    if (ps3.isEmpty()) CabinetState.section.value = CabinetSection.Arcade
+    CabinetState.refresh = viewModel::refresh
+    // Only once the library has an answer, so a scan in progress doesn't flip the section.
+    if (ps3.isEmpty() && (state.initialized || all.isNotEmpty())) CabinetState.section.value = CabinetSection.Arcade
     CabinetState.select(
         (if (CabinetState.section.value == CabinetSection.Arcade) CabinetState.arcadeIndex
         else CabinetState.ps3Index).intValue,
@@ -276,7 +289,11 @@ fun CabinetHome(
                     onLongPress = { i -> games.getOrNull(i)?.let(onOpenGameSettings) },
                 )
                 Spacer(Modifier.height(10.dp))
-                HintBar(position = if (games.isEmpty()) "" else "${index + 1} / ${games.size}", hasPs3 = ps3.isNotEmpty())
+                HintBar(
+                    position = if (games.isEmpty()) "" else "${index + 1} / ${games.size}",
+                    hasPs3 = ps3.isNotEmpty(),
+                    scanning = state.scanning,
+                )
             }
         }
     }
@@ -428,7 +445,7 @@ private fun Marquees(
 }
 
 @Composable
-private fun HintBar(position: String, hasPs3: Boolean) {
+private fun HintBar(position: String, hasPs3: Boolean, scanning: Boolean) {
     Row(
         Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 28.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.spacedBy(22.dp),
@@ -436,6 +453,7 @@ private fun HintBar(position: String, hasPs3: Boolean) {
     ) {
         Hint("A", "Play")
         Hint("X", "Game settings")
+        Box(Modifier.tap { CabinetState.rescan() }) { Hint("Y", if (scanning) "Scanning…" else "Rescan") }
         if (hasPs3) Hint("↑↓", "Arcade / PS3")
         Hint("B", "Menu")
         Spacer(Modifier.weight(1f))

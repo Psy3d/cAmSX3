@@ -29,14 +29,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.armsx2.i18n.str
+import com.armsx2.navigation.openExternalUrl
 import com.armsx2.ui.common.ArmsBackdrop
 import com.armsx2.ui.common.ArmsLogo
 import com.armsx2.ui.common.ArmsTopBar
 import com.armsx2.ui.common.GlassPanel
 import com.armsx2.ui.common.RoundAction
 
-private const val RepositoryUrl = "https://github.com/ARMSX2/ARMSX3"
-private const val Rpcs3RepositoryUrl = "https://github.com/RPCS3/rpcs3"
+private const val RepositoryUrl = com.armsx2.navigation.GithubUrl
+private const val Armsx3RepositoryUrl = com.armsx2.navigation.Armsx3GithubUrl
+private const val Rpcs3RepositoryUrl = com.armsx2.navigation.Rpcs3GithubUrl
 
 @Composable
 fun AboutScreen(
@@ -45,7 +47,8 @@ fun AboutScreen(
     viewModel: AboutViewModel = viewModel(),
 ) {
     val state = viewModel.state.value
-    val uriHandler = LocalUriHandler.current
+    // openExternalUrl, not LocalUriHandler: that one crashes on a device with no browser.
+    val context = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) { viewModel.load() }
 
     ArmsBackdrop {
@@ -109,43 +112,56 @@ fun AboutScreen(
                         }
                         hardware(Modifier.fillMaxWidth())
                     }
-                    if (compact) {
+                    // cAmSX3 first, then the two projects it is built from (always credited).
+                    val camsx3Card: @Composable (Modifier) -> Unit = { m ->
                         ProjectCard(
                             title = str("about.repository.title"),
-                            repository = "ARMSX2/ARMSX3",
+                            repository = "Psy3d/cAmSX3",
                             description = str("about.repository.description"),
-                            glyph = "⌘",
-                            onOpen = { uriHandler.openUri(RepositoryUrl) },
+                            glyph = "cAm",
+                            modifier = m,
+                            onOpen = { openExternalUrl(context, RepositoryUrl) },
                         )
+                    }
+                    val armsx3Card: @Composable (Modifier) -> Unit = { m ->
+                        ProjectCard(
+                            title = str("about.armsx3.title"),
+                            repository = "ARMSX2/ARMSX3",
+                            description = str("about.armsx3.description"),
+                            glyph = "⌘",
+                            modifier = m,
+                            secondary = true,
+                            onOpen = { openExternalUrl(context, Armsx3RepositoryUrl) },
+                        )
+                    }
+                    val rpcs3Card: @Composable (Modifier) -> Unit = { m ->
                         ProjectCard(
                             title = str("about.rpcs3.title"),
                             repository = "RPCS3/rpcs3",
                             description = str("about.rpcs3.description"),
                             glyph = "PS3",
+                            modifier = m,
                             secondary = true,
-                            onOpen = { uriHandler.openUri(Rpcs3RepositoryUrl) },
+                            onOpen = { openExternalUrl(context, Rpcs3RepositoryUrl) },
                         )
+                    }
+                    if (compact) {
+                        camsx3Card(Modifier)
+                        armsx3Card(Modifier)
+                        rpcs3Card(Modifier)
                     } else {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            ProjectCard(
-                                title = str("about.repository.title"),
-                                repository = "ARMSX2/ARMSX3",
-                                description = str("about.repository.description"),
-                                glyph = "⌘",
-                                modifier = Modifier.weight(1f),
-                                onOpen = { uriHandler.openUri(RepositoryUrl) },
-                            )
-                            ProjectCard(
-                                title = str("about.rpcs3.title"),
-                                repository = "RPCS3/rpcs3",
-                                description = str("about.rpcs3.description"),
-                                glyph = "PS3",
-                                modifier = Modifier.weight(1f),
-                                secondary = true,
-                                onOpen = { uriHandler.openUri(Rpcs3RepositoryUrl) },
-                            )
+                            camsx3Card(Modifier.weight(1f))
+                            armsx3Card(Modifier.weight(1f))
+                            rpcs3Card(Modifier.weight(1f))
                         }
                     }
+                    Text(
+                        str("about.license.line"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    )
                     // Every third-party component in the APK and its license: BSD, MIT, Apache-2.0
                     // and the rest require their notices to ship with the binary.
                     ProjectCard(

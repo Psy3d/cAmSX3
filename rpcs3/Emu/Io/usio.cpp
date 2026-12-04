@@ -844,8 +844,14 @@ void usb_device_usio::interrupt_transfer(u32 buf_size, u8* buf, u32 endpoint, Us
 	}
 	case usio_endpoint::response_in:
 	{
-		const u32 size = std::min(buf_size, static_cast<u32>(response.size() - response_seek));
-		memcpy(buf, response.data() + response_seek, size);
+		// cAmSX3: response_seek is a function static, so it outlives the device and carries the
+		// last session's offset into a new boot whose response is still empty. Unchecked, the
+		// subtraction wrapped and memcpy read from response.data() (null) + seek: a SIGSEGV on
+		// the game's first board read (seen booting Dark Escape on Android, 2026-12-05).
+		const u32 avail = response_seek < response.size() ? static_cast<u32>(response.size() - response_seek) : 0;
+		const u32 size = std::min(buf_size, avail);
+		if (size)
+			memcpy(buf, response.data() + response_seek, size);
 		response_seek += size;
 		transfer->expected_count = size;
 		break;

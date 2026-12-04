@@ -41,6 +41,14 @@ The per-game control lines shown on the home screen live in `CamGames` (CabinetH
   Akamai edge with a Host header. It's used by `OnboardingViewModel`.
 - `ArcadePack.kt` handles the arcade asset pack. Bump `VERSION` whenever a file under `assets/arcade/`
   changes. It also provides `prepareBoardBackup()`, the per-game `usiobackup.bin` swap.
+  - A bundled `assets/arcade/backups/<ID>.bin` must carry that game's own header (DE4D: "DES100-…").
+    A wrong header makes the game re-format the board to defaults.
+- `ArcadeControls.kt` and `ui/settings/ArcadeControlsTab.kt` hold the player's button choices for each cAm game.
+  At boot, `apply()` writes `config/usio_<ID>.yml`, which the core prefers over `usio.yml`.
+- `ui/xmb/XmbMode.enabled` is the App-settings toggle, OFF by default. It hides the drawer row.
+- Save states are refused for cAm games (`Rpcs3Bridge.camRunning()`), and the pause menu hides the saves card.
+- **Core change since the stable tag:** `rpcs3/Emu/Io/usio.cpp` bounds-checks response reads (the stale static
+  `response_seek` crashed Dark Escape at boot).
 - `Rpcs3Bridge.kt` is the boot and shutdown bridge into the core. `boot()` calls the ArcadePack hooks.
 
 ### ARMSX3 UI: `com/armsx2/`, slimmed and re-themed, not rewritten

@@ -53,6 +53,8 @@ enum class SettingsCategory {
     Performance,
     Graphics,
     Audio,
+    // cAmSX3: player button choices for the cAm arcade games (ArcadeControlsTab).
+    ArcadeControls,
     Controls,
     Hotkeys,
     Network,

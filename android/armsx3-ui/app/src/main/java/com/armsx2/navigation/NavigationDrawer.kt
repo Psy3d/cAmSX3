@@ -76,9 +76,11 @@ private val ExitRed = Color(0xFFE60012)
 // Community/project links for the drawer's About section. Plain https on purpose: Android App
 // Links hand these to the Discord/GitHub apps when they're installed and fall back to the
 // browser when they aren't, so there's no app-specific scheme to special-case.
-internal const val DiscordUrl = "https://discord.gg/2Tynvwhc4A"
-internal const val GithubUrl = "https://github.com/ARMSX2/ARMSX3"
-internal const val WebsiteUrl = "https://armsx2.net/armsx3"
+// cAmSX3: our own repo. ARMSX3's Discord and website rows are gone (user, 2026-12-05); ARMSX3
+// and RPCS3 keep their credit and links on the About page.
+internal const val GithubUrl = "https://github.com/Psy3d/cAmSX3"
+internal const val Armsx3GithubUrl = "https://github.com/ARMSX2/ARMSX3"
+internal const val Rpcs3GithubUrl = "https://github.com/RPCS3/rpcs3"
 
 /**
  * Opens an external link, telling the user when nothing on the device can handle it.
@@ -206,7 +208,8 @@ private fun DrawerContent(selected: AppRoute, onNavigate: (AppRoute) -> Unit, on
     }
     // Intuitive glyphs that read as what they do — matching the in-game overlay's emoji-icon style
     // (the old box-drawing characters like ▦ ◉ ⌁ ✦ were unclear per tester feedback).
-    val primary = listOf(
+    val xmbEnabled = com.armsx2.ui.xmb.XmbMode.enabled.value
+    val primary = listOfNotNull(
         DrawerItem("games.section.library", "🎮", AppRoute.Home),
         // Boot any file without adding it to the library: an ISO, a playlist, an EBOOT, or a .pkg,
         // which installs first. Ported from ARMSX2's drawer.
@@ -215,7 +218,8 @@ private fun DrawerContent(selected: AppRoute, onNavigate: (AppRoute) -> Unit, on
         // below, which only points the emulator at your BIOS file.
         DrawerItem("bios.boot.title", "▶️", onAction = { MainActivityRuntime.startBios(); onDismiss() }),
         // The app itself laid out as the console's XMB, coming up with its boot animation.
-        DrawerItem("xmb.mode", "", onAction = { com.armsx2.ui.xmb.XmbMode.enter(); onDismiss() }, xmbWave = true),
+        // cAmSX3: only while App settings > XMB Mode is on (off by default, user 2026-12-05).
+        if (xmbEnabled) DrawerItem("xmb.mode", "", onAction = { com.armsx2.ui.xmb.XmbMode.enter(); onDismiss() }, xmbWave = true) else null,
         // ARMSX3: RetroAchievements removed - RA has no PS3 support at all, so
         // the screen could only ever be empty. PS3 TROPHIES take its slot: RPCS3
         // tracks the real ones the games unlock, and its own list is reachable only
@@ -263,11 +267,8 @@ private fun DrawerContent(selected: AppRoute, onNavigate: (AppRoute) -> Unit, on
     // Link-out rows: they reuse the existing onAction path (like Boot BIOS) rather than a
     // destination, so they leave the drawer via startActivity and close it behind them.
     val about = listOf(
-        DrawerItem("about.discord", "💬", iconRes = com.armsx2.R.drawable.ic_discord,
-            onAction = { openExternalUrl(context, DiscordUrl); onDismiss() }),
         DrawerItem("about.github", "🐙", iconRes = com.armsx2.R.drawable.ic_github,
             onAction = { openExternalUrl(context, GithubUrl); onDismiss() }),
-        DrawerItem("about.website", "🌐", onAction = { openExternalUrl(context, WebsiteUrl); onDismiss() }),
         // In-app release notes. A destination rather than a link-out because the point is to read
         // what changed without leaving for a browser — the GitHub row above is still there for
         // anyone who wants the repo itself.

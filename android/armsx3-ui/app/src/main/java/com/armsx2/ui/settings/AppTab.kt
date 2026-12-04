@@ -277,6 +277,14 @@ fun AppTab() {
         }
         ConfigDatabaseRow()
         GameFoldersRow()
+        // cAmSX3: XMB Mode is opt-in. Off (the default) hides its drawer row and keeps the
+        // cabinet's own pause menu in game; on brings the row back.
+        ToggleRow(
+            label = str("camsx3.xmbMode.label"),
+            value = com.armsx2.ui.xmb.XmbMode.enabled.value,
+            description = str("camsx3.xmbMode.desc"),
+            onChange = { com.armsx2.ui.xmb.XmbMode.setEnabled(it) },
+        )
         FrontendExportRow()
         // Issue #188: lets a library manager check what is installed (InstalledTitlesProvider).
         ToggleRow(

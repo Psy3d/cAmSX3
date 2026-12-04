@@ -2730,7 +2730,8 @@ object HomeInputController {
      *  clearing its caches...), which a controller had no way to open. The game is the one
      *  highlighted in the grid, or in the Recently Played row when that has the selector. */
     fun openSelectedMenu(): Boolean {
-        if (cabinet) return com.armsx3.cabinet.CabinetState.options()
+        // cAmSX3: Y on the cabinet rescans the game folders (X already opens game settings).
+        if (cabinet) return com.armsx3.cabinet.CabinetState.rescan()
         if (xmb()) return com.armsx2.ui.xmb.XmbInput.options()
         val viewModel = owner ?: return false
         val game = when (zone.value) {

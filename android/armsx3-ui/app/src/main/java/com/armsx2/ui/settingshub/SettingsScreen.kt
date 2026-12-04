@@ -444,6 +444,7 @@ private fun settingsSections() = listOf(
     SettingsSection(SettingsCategory.Performance, "tab.performance", "↯"),
     SettingsSection(SettingsCategory.Graphics, "tab.renderer", "◫"),
     SettingsSection(SettingsCategory.Audio, "tab.audio", "♫"),
+    SettingsSection(SettingsCategory.ArcadeControls, "tab.arcadeControls", "◉"),
     SettingsSection(SettingsCategory.Controls, "tab.controls", "⌁"),
     SettingsSection(SettingsCategory.Hotkeys, "tab.hotkeys", "⌘"),
     // Skins sits with the control-related tabs rather than after On-Screen: it is controller
@@ -464,6 +465,7 @@ internal fun CategoryContent(category: SettingsCategory, viewModel: SettingsView
         SettingsCategory.Performance -> PerformanceTab(viewModel.settings)
         SettingsCategory.Graphics -> RendererTab(viewModel.settings)
         SettingsCategory.Audio -> AudioTab(viewModel.settings)
+        SettingsCategory.ArcadeControls -> com.armsx2.ui.settings.ArcadeControlsTab(viewModel.uiState.value.game)
         SettingsCategory.Controls -> PadTab(viewModel.settings)
         SettingsCategory.Hotkeys -> HotkeysTab(viewModel.settings)
         SettingsCategory.Network -> NetworkTab(viewModel.settings)
@@ -491,6 +493,7 @@ internal fun categoryTitle(category: SettingsCategory): String = when (category)
     SettingsCategory.Performance -> str("tab.performance")
     SettingsCategory.Graphics -> str("tab.renderer")
     SettingsCategory.Audio -> str("tab.audio")
+    SettingsCategory.ArcadeControls -> str("tab.arcadeControls")
     SettingsCategory.Controls -> str("tab.controls")
     SettingsCategory.Hotkeys -> str("tab.hotkeys")
     SettingsCategory.Network -> str("tab.network")

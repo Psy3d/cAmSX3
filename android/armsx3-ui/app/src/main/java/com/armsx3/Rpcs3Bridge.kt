@@ -355,6 +355,8 @@ object Rpcs3Bridge {
         appContext?.let { com.armsx2.Ps3PatchRepo.ensureBundledPatches(it) }
         // cAmSX3: each arcade game keeps its own I/O board backup (service-menu settings).
         appContext?.let { ArcadePack.prepareBoardBackup(it, File(ARMSX3.rootDirectory, "config"), target) }
+        // cAmSX3: the player's Arcade Controls over the shipped button layout (usio_<ID>.yml).
+        appContext?.let { ArcadeControls.apply(it, File(ARMSX3.rootDirectory, "config"), target) }
 
         // Before the core can draw a native overlay. cellSaveData's list is one, and it draws
         // its rows with save.png/new.png -- absent, the load menu a game opens never appeared.
@@ -980,11 +982,23 @@ object Rpcs3Bridge {
      */
     @JvmStatic
     fun saveState(slot: Int): Boolean =
-        runCatching { ARMSX3.instance.saveStateToSlot(slot) }.getOrDefault(false)
+        if (camRunning()) false
+        else runCatching { ARMSX3.instance.saveStateToSlot(slot) }.getOrDefault(false)
 
     @JvmStatic
     fun loadState(slot: Int): Boolean =
-        runCatching { ARMSX3.instance.loadStateFromSlot(slot) }.getOrDefault(false)
+        if (camRunning()) false
+        else runCatching { ARMSX3.instance.loadStateFromSlot(slot) }.getOrDefault(false)
+
+    /**
+     * cAmSX3: save states don't work on the cAm arcade boards (loading one gives an I/O error, the
+     * USIO/board state isn't in RPCS3's savestate), so every save/load path is refused for them:
+     * pause menu, hotkeys, touch buttons. A core fix would break the stable-core rule.
+     */
+    @JvmStatic
+    fun camRunning(): Boolean =
+        com.armsx2.runtime.MainActivityRuntime.currentGame.value
+            ?.let { com.armsx3.cabinet.CamGames.isCam(it) } == true
 
     /** Whether this slot holds a state. */
     @JvmStatic

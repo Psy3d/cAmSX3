@@ -20,8 +20,9 @@ import java.net.URL
  */
 object News {
     private const val TAG = "News"
-    private const val RELEASES_URL = "https://api.github.com/repos/ARMSX2/ARMSX3/releases?per_page=20"
-    private const val CACHE_FILE = "releases.json"
+    // cAmSX3: our own releases. New cache name so ARMSX3's cached notes never show here.
+    private const val RELEASES_URL = "https://api.github.com/repos/Psy3d/cAmSX3/releases?per_page=20"
+    private const val CACHE_FILE = "camsx3_releases.json"
     private const val CACHE_TTL_MS = 6L * 60 * 60 * 1000 // 6h; releases are not frequent
     private const val MAX_BODY_BYTES = 512 * 1024
 

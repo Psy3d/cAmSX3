@@ -51,7 +51,11 @@ object XmbMode {
     /** Restore the mode an earlier run was closed in. Once, at startup, before the first frame. */
     fun load() {
         val prefs = MainActivityRuntime.prefs
-        val on = prefs.getBoolean(PREF_KEY, false)
+        // cAmSX3: XMB mode is opt-in from App settings (off by default, user 2026-12-05). While it is
+        // off the drawer has no XMB Mode row and a mode left on by an earlier build is cleared.
+        enabled.value = prefs.getBoolean(EnabledKey, false)
+        if (!enabled.value && prefs.getBoolean(PREF_KEY, false)) prefs.edit { putBoolean(PREF_KEY, false) }
+        val on = enabled.value && prefs.getBoolean(PREF_KEY, false)
         active.value = on
         booting.value = on
         LibraryBackgroundColorPreferences.xmbModeGl = on
@@ -63,6 +67,16 @@ object XmbMode {
         animatedIcons.value = prefs.getBoolean(IconsKey, true)
         gameMusic.value = prefs.getBoolean(GameMusicKey, true)
         XmbTheme.load()
+    }
+
+    /** cAmSX3: App settings switch. Off = no XMB Mode row in the drawer and no XMB pause menu. */
+    val enabled = mutableStateOf(false)
+    private const val EnabledKey = "camsx3.xmb.enabled"
+
+    fun setEnabled(on: Boolean) {
+        enabled.value = on
+        MainActivityRuntime.prefs.edit { putBoolean(EnabledKey, on) }
+        if (!on && active.value) exit()
     }
 
     fun setThemeColor(month: Int) {

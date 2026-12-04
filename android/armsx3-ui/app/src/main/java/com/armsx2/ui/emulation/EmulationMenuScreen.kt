@@ -962,7 +962,10 @@ private fun SessionPane(state: EmulationMenuUiState, viewModel: EmulationMenuVie
     val savesTitle = str("savestate.title.loadManage")
     val screenTitle = str("tab.overlay")
     // Load / Manage Saves right under the actions (below Close), above the long on-screen card.
+    // cAmSX3: save states don't work on the cAm boards (loading one gives an I/O error), so the
+    // saves card is PS3-only. The core is left alone (stable-core rule); see NEXT_SESSION.
     val order = SessionOrder.ordered(actions.map { it.key } + listOf(CARD_SAVES, CARD_SCREEN))
+        .filterNot { arcade && it == CARD_SAVES }
     val byKey = actions.associateBy { it.key }
     // What a pad press on the grid runs: the actions in the order shown, so the two cannot drift apart.
     val shownActions = order.mapNotNull { byKey[it] }

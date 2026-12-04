@@ -28,10 +28,8 @@ import com.armsx2.R
 import com.armsx2.i18n.I18n
 import com.armsx2.i18n.str
 import com.armsx2.navigation.AppRoute
-import com.armsx2.navigation.DiscordUrl
 import com.armsx2.navigation.GithubUrl
 import com.armsx2.navigation.UiNavigator
-import com.armsx2.navigation.WebsiteUrl
 import com.armsx2.navigation.openExternalUrl
 import com.armsx2.runtime.MainActivityRuntime
 import com.armsx2.ui.home.HomeUiState
@@ -318,8 +316,8 @@ private fun xmbHomeColumns(
         icon = XmbIcon("xmb_ingame", "tex_network", "🌐"),
         items = listOf(
             com.armsx2.remoteplay.xmbRemotePlayJoin(),
-            XmbNode.Action("net.browser", fw(full, "msg_browser", "xmb.browser"), XmbIcon("explore_category_network", "tex_browser", "🌐"), WebsiteUrl.removePrefix("https://").trimEnd('/')) {
-                openExternalUrl(context, WebsiteUrl)
+            XmbNode.Action("net.browser", fw(full, "msg_browser", "xmb.browser"), XmbIcon("explore_category_network", "tex_browser", "🌐"), GithubUrl.removePrefix("https://").trimEnd('/')) {
+                openExternalUrl(context, GithubUrl)
             },
         ),
     )
@@ -331,9 +329,6 @@ private fun xmbHomeColumns(
         icon = XmbIcon(bitmap = markBadge, glyph = "◉"),
         items = listOf(
             xmbNewsNode(),
-            XmbNode.Action("armsx3.discord", str("about.discord"), XmbIcon(model = R.drawable.ic_discord, glyph = "💬")) {
-                openExternalUrl(context, DiscordUrl)
-            },
             XmbNode.Action("armsx3.github", str("about.github"), XmbIcon(model = R.drawable.ic_github, glyph = "🐙")) {
                 openExternalUrl(context, GithubUrl)
             },
