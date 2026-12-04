@@ -132,6 +132,8 @@ object WindowImpl {
                 ) {
                     com.armsx2.ui.touch.TouchControlsOverlay()
                 }
+                // cAmSX3 performance HUD (presets in the in-game menu).
+                if (gameOnScreen && !showLibrary.value) com.armsx3.cabinet.CamHud()
 
                 // The keys the IME does not have (arrows, Esc, Tab, function row), shown only
                 // while the emulated keyboard is up. Outside the density override above: this

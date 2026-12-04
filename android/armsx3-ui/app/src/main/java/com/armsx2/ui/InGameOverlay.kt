@@ -205,6 +205,13 @@ object InGameOverlay {
     /** Advance the OSD cycle one step, apply it live, and return a short label for the
      *  on-screen note. Applies live-only — the saved per-stat Settings are never mutated. */
     fun cycleOsd(): String {
+        // cAmSX3: the OSD hotkey cycles the HUD presets.
+        com.armsx3.cabinet.Hud.cycle(1)
+        return "HUD: " + com.armsx3.cabinet.Hud.preset.value.label
+    }
+
+    @Suppress("unused")
+    private fun cycleOsdArmsx3(): String {
         ensureOsdLoaded()
         val next = osdCycle[(osdCycle.indexOf(osdMode.value) + 1) % osdCycle.size]
         setOsdMode(next)

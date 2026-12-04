@@ -983,7 +983,11 @@ open class MainActivityRuntime : ComponentActivity() {
                 } else null
             // Turnip options go into the environment before the device is created.
             com.armsx2.CustomDriver.applyDriverEnv()
-            if (ctx != null && !com.armsx2.CustomDriver.applyToNative(ctx, picked) && picked != null) {
+            val driverLoaded = ctx != null && com.armsx2.CustomDriver.applyToNative(ctx, picked)
+            // cAmSX3 HUD: name the driver that is really in use.
+            com.armsx3.cabinet.Hud.driverLabel =
+                if (picked != null && driverLoaded) picked.name else "System Vulkan driver"
+            if (ctx != null && !driverLoaded && picked != null) {
                 // The pack could not be loaded and the system driver runs in its place. Said here
                 // because nothing else would: the game starts and plays, on a driver the player
                 // did not pick, and a pack that never loaded gets reported as working.

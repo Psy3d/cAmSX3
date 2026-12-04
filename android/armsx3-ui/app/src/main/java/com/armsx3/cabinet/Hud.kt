@@ -1,0 +1,282 @@
+package com.armsx3.cabinet
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.Canvas
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.armsx2.EmuState
+import com.armsx2.runtime.MainActivityRuntime
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+
+/**
+ * cAmSX3 performance HUD, drawn over the game in Compose.
+ *
+ *   Off       nothing
+ *   Minimal   the FPS number, coloured green / amber / red
+ *   Standard  FPS, frame time, a frame-time sparkline, the GPU driver
+ *   Full      Standard plus CPU and GPU load and temperature, and battery
+ *   Debug     RPCS3's own performance overlay (the old one), for diagnosing
+ *
+ * Off to Full switch RPCS3's overlay off. All hardware numbers come from sysfs/procfs, which the
+ * Odin 3 lets the app read (HwProbe confirmed it); a row whose source is unreadable is left out.
+ */
+object Hud {
+    enum class Preset(val label: String) { Off("Off"), Minimal("Minimal"), Standard("Standard"), Full("Full"), Debug("Debug (RPCS3)") }
+    enum class Corner(val label: String) { TopLeft("Top left"), TopRight("Top right"), BottomLeft("Bottom left"), BottomRight("Bottom right") }
+
+    private const val KEY_PRESET = "camsx3.hud.preset"
+    private const val KEY_CORNER = "camsx3.hud.corner"
+
+    val preset = mutableStateOf(Preset.Minimal)
+    val corner = mutableStateOf(Corner.TopRight)
+
+    /** Set at boot by MainActivityRuntime from the driver it actually pinned. */
+    @Volatile var driverLabel: String = "System driver"
+
+    private var loaded = false
+
+    fun load() {
+        if (loaded) return
+        loaded = true
+        val prefs = MainActivityRuntime.prefs
+        val saved = prefs.getString(KEY_PRESET, null)
+        if (saved == null) {
+            // First run of the cAmSX3 HUD: the RPCS3 overlay was the only one, so turn it off once
+            // and start on Minimal. Afterwards this is the player's choice.
+            prefs.edit().putString(KEY_PRESET, Preset.Minimal.name).apply()
+            runCatching { com.armsx2.ui.InGameOverlay.setOsdMode(com.armsx2.ui.InGameOverlay.OsdMode.Off) }
+        }
+        preset.value = Preset.entries.firstOrNull { it.name == (saved ?: Preset.Minimal.name) } ?: Preset.Minimal
+        corner.value = Corner.entries.firstOrNull { it.name == prefs.getString(KEY_CORNER, null) } ?: Corner.TopRight
+    }
+
+    fun setPreset(p: Preset) {
+        load()
+        preset.value = p
+        MainActivityRuntime.prefs.edit().putString(KEY_PRESET, p.name).apply()
+        runCatching {
+            com.armsx2.ui.InGameOverlay.setOsdMode(
+                if (p == Preset.Debug) com.armsx2.ui.InGameOverlay.OsdMode.Full else com.armsx2.ui.InGameOverlay.OsdMode.Off,
+            )
+        }
+    }
+
+    fun cycle(step: Int) {
+        load()
+        val e = Preset.entries
+        setPreset(e[((preset.value.ordinal + step) % e.size + e.size) % e.size])
+    }
+
+    fun setCorner(c: Corner) {
+        corner.value = c
+        MainActivityRuntime.prefs.edit().putString(KEY_CORNER, c.name).apply()
+    }
+
+    fun cycleCorner(step: Int) {
+        load()
+        val e = Corner.entries
+        setCorner(e[((corner.value.ordinal + step) % e.size + e.size) % e.size])
+    }
+}
+
+/** One sample of everything the HUD shows. Null = not readable on this device. */
+private data class HudSample(
+    val fps: Float = 0f,
+    val cpuLoad: Int? = null,
+    val cpuTemp: Int? = null,
+    val gpuLoad: Int? = null,
+    val gpuTemp: Int? = null,
+    val battery: Int? = null,
+)
+
+private object HwStats {
+    private var lastTotal = 0L
+    private var lastIdle = 0L
+    private var cpuZones: List<File>? = null
+
+    fun cpuLoad(): Int? = runCatching {
+        val p = File("/proc/stat").bufferedReader().use { it.readLine() }
+            .trim().split(Regex("\\s+")).drop(1).map { it.toLong() }
+        val idle = p[3] + p.getOrElse(4) { 0 }
+        val total = p.sum()
+        val dt = total - lastTotal
+        val di = idle - lastIdle
+        lastTotal = total; lastIdle = idle
+        if (dt <= 0) null else ((dt - di) * 100 / dt).toInt().coerceIn(0, 100)
+    }.getOrNull()
+
+    /** Hottest CPU core zone, in degrees. */
+    fun cpuTemp(): Int? = runCatching {
+        val zones = cpuZones ?: File("/sys/class/thermal").listFiles { f -> f.name.startsWith("thermal_zone") }
+            .orEmpty().filter {
+                runCatching { File(it, "type").readText().trim() }.getOrDefault("").let { t -> t.startsWith("cpu-") || t.startsWith("cpuss") }
+            }.also { cpuZones = it }
+        zones.mapNotNull { runCatching { File(it, "temp").readText().trim().toLong() }.getOrNull() }
+            .maxOrNull()?.let { milli(it) }
+    }.getOrNull()
+
+    fun gpuLoad(): Int? = runCatching {
+        File("/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage").readText().trim().removeSuffix("%").trim().toInt()
+    }.getOrNull()
+
+    fun gpuTemp(): Int? = runCatching {
+        milli(File("/sys/class/kgsl/kgsl-3d0/temp").readText().trim().toLong())
+    }.getOrNull()
+
+    private fun milli(raw: Long): Int = when {
+        raw > 10_000 -> (raw / 1000).toInt()
+        raw > 1_000 -> (raw / 100).toInt()
+        else -> raw.toInt()
+    }
+}
+
+private val Good = Color(0xFF8BD450)
+private val Warn = Color(0xFFF2B33D)
+private val Bad = Color(0xFFFF5A55)
+private fun fpsColor(f: Float) = when { f >= 57f -> Good; f >= 45f -> Warn; else -> Bad }
+private fun tempColor(t: Int) = when { t < 65 -> Color.White.copy(alpha = 0.8f); t < 80 -> Warn; else -> Bad }
+
+@Composable
+fun CamHud() {
+    Hud.load()
+    val preset = Hud.preset.value
+    val state = MainActivityRuntime.eState.value
+    val running = state == EmuState.RUNNING
+    if (preset == Hud.Preset.Off || preset == Hud.Preset.Debug || !running) return
+    if (com.armsx2.ui.WindowImpl.overlayVisible.value) return
+
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val sample = remember { mutableStateOf(HudSample()) }
+    val frameTimes = remember { mutableStateOf(List(40) { 16.7f }) }
+    val tick = remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(preset) {
+        var lastFrames = runCatching { com.armsx3.core.ARMSX3.instance.getPresentedFrames() }.getOrDefault(0L)
+        var lastNs = System.nanoTime()
+        var slow = 0
+        while (true) {
+            delay(500)
+            val frames = runCatching { com.armsx3.core.ARMSX3.instance.getPresentedFrames() }.getOrDefault(lastFrames)
+            val now = System.nanoTime()
+            val fps = ((frames - lastFrames) * 1e9 / (now - lastNs).coerceAtLeast(1)).toFloat().coerceIn(0f, 240f)
+            lastFrames = frames; lastNs = now
+            var s = sample.value.copy(fps = fps)
+            if (preset == Hud.Preset.Full && slow++ % 2 == 0) {
+                // Once a second: the file reads.
+                s = withContext(Dispatchers.IO) {
+                    s.copy(
+                        cpuLoad = HwStats.cpuLoad(),
+                        cpuTemp = HwStats.cpuTemp(),
+                        gpuLoad = HwStats.gpuLoad(),
+                        gpuTemp = HwStats.gpuTemp(),
+                        battery = runCatching {
+                            (context.getSystemService(android.content.Context.BATTERY_SERVICE) as android.os.BatteryManager)
+                                .getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
+                        }.getOrNull(),
+                    )
+                }
+            }
+            sample.value = s
+            if (fps > 0.5f) frameTimes.value = frameTimes.value.drop(1) + (1000f / fps)
+            tick.intValue++
+        }
+    }
+
+    val align = when (Hud.corner.value) {
+        Hud.Corner.TopLeft -> Alignment.TopStart
+        Hud.Corner.TopRight -> Alignment.TopEnd
+        Hud.Corner.BottomLeft -> Alignment.BottomStart
+        Hud.Corner.BottomRight -> Alignment.BottomEnd
+    }
+    val s = sample.value
+    val mono = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, color = Color.White.copy(alpha = 0.85f))
+
+    Box(Modifier.fillMaxSize().padding(14.dp), contentAlignment = align) {
+        if (preset == Hud.Preset.Minimal) {
+            Text(
+                "%.0f".format(s.fps),
+                style = mono.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = fpsColor(s.fps)),
+                modifier = Modifier.background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 7.dp, vertical = 1.dp),
+            )
+            return@Box
+        }
+        Column(
+            Modifier.background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 7.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("%.0f".format(s.fps), style = mono.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = fpsColor(s.fps)))
+                Spacer(Modifier.width(4.dp))
+                Text("fps", style = mono.copy(fontSize = 11.sp, color = Color.White.copy(alpha = 0.5f)))
+                Spacer(Modifier.width(10.dp))
+                Text(if (s.fps > 0.5f) "%.1f ms".format(1000f / s.fps) else "-- ms", style = mono)
+            }
+            Spacer(Modifier.height(3.dp))
+            Sparkline(frameTimes.value)
+            Spacer(Modifier.height(3.dp))
+            Text(Hud.driverLabel, style = mono.copy(fontSize = 11.sp, color = Color.White.copy(alpha = 0.55f)), maxLines = 1)
+            if (preset == Hud.Preset.Full) {
+                Spacer(Modifier.height(4.dp))
+                StatRow("CPU", s.cpuLoad, s.cpuTemp, mono)
+                StatRow("GPU", s.gpuLoad, s.gpuTemp, mono)
+                s.battery?.let { Text("BAT %3d%%".format(it), style = mono) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatRow(name: String, load: Int?, temp: Int?, style: TextStyle) {
+    if (load == null && temp == null) return
+    Row {
+        Text("$name ${load?.let { "%3d%%".format(it) } ?: "  --"}", style = style)
+        if (temp != null) {
+            Spacer(Modifier.width(8.dp))
+            Text("$temp°C", style = style.copy(color = tempColor(temp)))
+        }
+    }
+}
+
+@Composable
+private fun Sparkline(values: List<Float>) {
+    Canvas(Modifier.width(120.dp).height(18.dp)) {
+        // Spikes point up: 0 ms at the bottom, 33.3 ms (30 fps) at the top; 16.7 ms drawn faintly.
+        fun y(ms: Float) = size.height * (1f - (ms / 33.3f).coerceIn(0f, 1f))
+        drawLine(Color.White.copy(alpha = 0.15f), Offset(0f, y(16.7f)), Offset(size.width, y(16.7f)), 1f)
+        if (values.size < 2) return@Canvas
+        val path = Path()
+        values.forEachIndexed { i, v ->
+            val x = size.width * i / (values.size - 1)
+            if (i == 0) path.moveTo(x, y(v)) else path.lineTo(x, y(v))
+        }
+        drawPath(path, CamRed, style = Stroke(width = 1.5.dp.toPx()))
+    }
+}

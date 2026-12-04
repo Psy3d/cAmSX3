@@ -1040,16 +1040,17 @@ private fun OnScreenCard(state: EmulationMenuUiState, viewModel: EmulationMenuVi
         // OSD mode selector — one control (Full / Minimal / Custom / Off) in place of the old
         // master + simple toggles, cycled here and by the "Cycle Perf Stats (OSD)" hotkey. Custom
         // = the detailed per-stat selection from All Settings > On-Screen.
-        val osdModes = com.armsx2.ui.InGameOverlay.OsdMode.entries
-        val osdModeIndex = osdModes.indexOf(com.armsx2.ui.InGameOverlay.osdMode.value).coerceAtLeast(0)
+        // cAmSX3: the HUD presets replace ARMSX3's OSD modes here; "Debug" is RPCS3's own overlay.
+        com.armsx3.cabinet.Hud.load()
         MenuCycleRow(
-            title = str("overlay.master.label"),
-            valueLabel = com.armsx2.ui.InGameOverlay.osdModeLabel(osdModes[osdModeIndex]),
-        ) { step ->
-            val size = osdModes.size
-            val next = ((osdModeIndex + step) % size + size) % size
-            com.armsx2.ui.InGameOverlay.setOsdMode(osdModes[next])
-        }
+            title = "Performance HUD",
+            valueLabel = com.armsx3.cabinet.Hud.preset.value.label,
+        ) { step -> com.armsx3.cabinet.Hud.cycle(step) }
+        Spacer(Modifier.height(6.dp))
+        MenuCycleRow(
+            title = "HUD position",
+            valueLabel = com.armsx3.cabinet.Hud.corner.value.label,
+        ) { step -> com.armsx3.cabinet.Hud.cycleCorner(step) }
         Spacer(Modifier.height(6.dp))
     // Removed: PS2 GS download mode.
         Spacer(Modifier.height(6.dp))

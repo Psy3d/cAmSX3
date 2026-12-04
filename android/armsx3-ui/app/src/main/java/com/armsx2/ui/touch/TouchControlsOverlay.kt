@@ -305,6 +305,30 @@ fun TouchControlsOverlay() {
             }
         }
 
+        // cAmSX3: in Auto, a connected gamepad (the Odin 3's own controls, or an external pad)
+        // hides the touch pad from the start, not only after its first button press. Unplugging
+        // the last gamepad brings it back; a screen tap still reveals it as before.
+        if (visMode == 11 && !edit) {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            androidx.compose.runtime.DisposableEffect(Unit) {
+                val im = ctx.getSystemService(android.content.Context.INPUT_SERVICE) as android.hardware.input.InputManager
+                fun gamepadPresent(): Boolean = im.inputDeviceIds.any { id ->
+                    val d = im.getInputDevice(id) ?: return@any false
+                    !d.isVirtual && (d.sources and android.view.InputDevice.SOURCE_GAMEPAD == android.view.InputDevice.SOURCE_GAMEPAD ||
+                        d.sources and android.view.InputDevice.SOURCE_JOYSTICK == android.view.InputDevice.SOURCE_JOYSTICK)
+                }
+                fun apply() { TouchControls.visible.value = !gamepadPresent() }
+                apply()
+                val listener = object : android.hardware.input.InputManager.InputDeviceListener {
+                    override fun onInputDeviceAdded(id: Int) = apply()
+                    override fun onInputDeviceRemoved(id: Int) = apply()
+                    override fun onInputDeviceChanged(id: Int) {}
+                }
+                im.registerInputDeviceListener(listener, android.os.Handler(android.os.Looper.getMainLooper()))
+                onDispose { im.unregisterInputDeviceListener(listener) }
+            }
+        }
+
         val showPad = edit || (visMode != 0 && TouchControls.visible.value)
         if (!showPad) return@BoxWithConstraints
 
