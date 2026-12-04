@@ -2923,8 +2923,14 @@ static bool initVirtualPad(const std::shared_ptr<Pad> &pad) {
   // conflated them: every port came up CONNECTED, so games saw SEVEN pads permanently attached.
   // Reported on LittleBigPlanet 2, which reacts to the connected count -- it behaved as though
   // 4+ controllers were present at all times.
+  //
+  // cAmSX3: the Namco light-gun games (USIO "Shooter Games") send their gun recoil to pads 3 and 4
+  // with cellPadSetActDirect, which drops it for a pad that is not connected. Report those two
+  // connected for those games so the recoil reaches _armsx3_getPadRumble (it folds 3/4 into pad 1).
+  const bool arcade_gun_pad = g_cfg.io.usio_mode == usio_handler_mode::shooter_games &&
+                              (pad->m_player_id == 2 || pad->m_player_id == 3);
   const u32 initial_status =
-      pad->m_player_id == 0 ? CELL_PAD_STATUS_CONNECTED : 0;
+      (pad->m_player_id == 0 || arcade_gun_pad) ? CELL_PAD_STATUS_CONNECTED : 0;
 
   // Say what this port is about to claim to be.
   //

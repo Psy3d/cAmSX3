@@ -149,9 +149,11 @@ data class Ps3Settings(
     val frameGenFlowScale: Int = 100,
     /** Hz to hold, or 0 for the fixed multiplier. Non-zero selects adaptive pacing. */
     val frameGenTargetRate: Int = 0,
-    val writeColorBuffers: Boolean = false,
+    // cAmSX3: Write and Read Color Buffers default ON (the arcade games render wrong without them
+    // on the Odin 3). Only the default: a player who turns them off keeps that choice.
+    val writeColorBuffers: Boolean = true,
     val writeDepthBuffer: Boolean = false,
-    val readColorBuffers: Boolean = false,
+    val readColorBuffers: Boolean = true,
     val readDepthBuffer: Boolean = false,
     val strictRendering: Boolean = false,
     // Fixes > Display Fixes. Off = the picture is drawn already turned for a screen mounted
