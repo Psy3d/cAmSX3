@@ -1,6 +1,8 @@
 #include <sys/prctl.h>
 #include <array>
 #include <charconv>
+#include <cmath>
+#include <numbers>
 #include <fstream>
 #include <cstring>
 #include "Crypto/unpkg.h"
@@ -3198,6 +3200,28 @@ extern "C" bool _armsx3_overlayPadData(int port, int digital1, int digital2,
   pad->m_sticks[1].m_value = leftStickY;
   pad->m_sticks[2].m_value = rightStickX;
   pad->m_sticks[3].m_value = rightStickY;
+
+  // cAmSX3: the stick angle, as every desktop pad handler sets it (PadHandlerBase::get_mapping).
+  // USIO turns its change into the gun games' wheel rotation: Deadstorm Pirates' ship wheel is
+  // turned by spinning a stick in circles. This path never set it, so the wheel never moved.
+  // Same math as ConvertToSquirclePoint + ConvertAngleToU8, on the stick values before the
+  // Y flip the desktop handlers apply (y = 255 - m_sticks[odd]).
+  const auto stick_angle = [](int x_value, int y_value) -> u8 {
+    constexpr f32 radius = 127.5f;
+    const f32 x = (static_cast<f32>(x_value) - radius) / radius;
+    const f32 y = (static_cast<f32>(255 - y_value) - radius) / radius;
+    if (std::sqrt(x * x + y * y) < 0.5f) {
+      return 0;
+    }
+    constexpr f32 two_pi = std::numbers::pi_v<f32> * 2;
+    f32 angle = -std::atan2(y, x);
+    if (angle < 0) {
+      angle += two_pi;
+    }
+    return static_cast<u8>(std::round(angle / two_pi * 0x100));
+  };
+  pad->m_angles[0] = stick_angle(leftStickX, leftStickY);
+  pad->m_angles[1] = stick_angle(rightStickX, rightStickY);
   return true;
 }
 
@@ -7161,6 +7185,8 @@ extern "C" void _armsx3_setPadDeviceClasses(const int *classes, int count) {
 // running, so a caller that keeps polling after the game stops simply sees silence.
 //
 // Fix contributed by mariobob (PR #200)
+u32 cams_held_rumble(u32 port_no); // cellPad.cpp
+
 extern "C" int _armsx3_getPadRumble(int port) {
   std::lock_guard lock(g_virtual_pad_mutex);
 
@@ -7191,6 +7217,20 @@ extern "C" int _armsx3_getPadRumble(int port) {
       }
       large = std::max(large, static_cast<int>(config.get_large_motor_speed(other->m_vibrate_motors)));
       small = std::max(small, static_cast<int>(config.get_small_motor_speed(other->m_vibrate_motors)));
+    }
+
+    // Each recoil kick stays on for at least 150 ms (cellPad.cpp), so a kick shorter than the
+    // app's poll interval (Dark Escape, Sailor Zombie) is still felt.
+    for (u32 i = 0; i < g_virtual_pads.size(); i++) {
+      const u32 held = cams_held_rumble(i);
+      if (!held) {
+        continue;
+      }
+      std::array<VibrateMotor, 2> motors{VibrateMotor(true), VibrateMotor(false)};
+      motors[0].value = static_cast<u8>(held >> 8);
+      motors[1].value = static_cast<u8>(held & 0xff);
+      large = std::max(large, static_cast<int>(config.get_large_motor_speed(motors)));
+      small = std::max(small, static_cast<int>(config.get_small_motor_speed(motors)));
     }
   }
 
