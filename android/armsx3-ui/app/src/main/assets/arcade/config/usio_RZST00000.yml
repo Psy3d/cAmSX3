@@ -58,6 +58,7 @@ Player 3:
   Tekken Button 5: Mouse Button 8
   Card Tapping: Mouse Button 8
   Gun: Left Stick
+  Tekken Button 2 2: R1
 Player 4:
   Test: Mouse Button 8
   Coin: Mouse Button 8
@@ -78,3 +79,5 @@ Player 4:
   Tekken Button 5: Mouse Button 8
   Card Tapping: Mouse Button 8
   Gun: Right Stick
+  Right 2: Square
+  Right 3: Cross

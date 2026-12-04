@@ -1810,6 +1810,8 @@ object Rpcs3Bridge {
     private var rumbleThread: Thread? = null
     @Volatile private var rumbleRunning = false
     @Volatile private var rumbleDiagLeft = 10
+    /** Under the 5 s chunk after which the Odin 3's vibrator HAL stops a held rumble. */
+    private const val RUMBLE_REFRESH_MS = 3000L
 
     // NativeApp.sRumbleEnabled is the flag, not a copy of it. There used to be a private
     // `rumbleEnabled` here as well: the settings toggle wrote sRumbleEnabled, which nothing
@@ -2161,6 +2163,7 @@ object Rpcs3Bridge {
             // changed underneath us -- otherwise unplugging a pad mid-rumble leaves it buzzing.
             val active = arrayOfNulls<RumbleTarget>(PadRouter.MAX_PADS)
             val announced = arrayOfNulls<String>(PadRouter.MAX_PADS)
+            val playedAt = LongArray(PadRouter.MAX_PADS)
             while (rumbleRunning) {
                 for (port in 0 until PadRouter.MAX_PADS) {
                     // Port 0 is always polled: touch controls and a pad yet to send its first
@@ -2191,7 +2194,15 @@ object Rpcs3Bridge {
                     val wantLarge = if (gated) 0 else large
                     val wantSmall = if (gated) 0 else small
 
-                    if (wantLarge == lastLarge[port] && wantSmall == lastSmall[port]) continue
+                    // cAmSX3: a held rumble is re-sent every few seconds. Android plays a repeating
+                    // effect as 5 s HAL on() chunks, and the Odin 3's Qualcomm HAL answers the
+                    // second on() with "Haptics is already active, skipping" after its own 5 s timer
+                    // has already stopped the motor -- so any rumble held past 5 s (Deadstorm's
+                    // cannons) went dead. A fresh vibrate() gets a clean off/on every time.
+                    val now = android.os.SystemClock.uptimeMillis()
+                    val unchanged = wantLarge == lastLarge[port] && wantSmall == lastSmall[port]
+                    val holding = wantLarge > 0 || wantSmall > 0
+                    if (unchanged && !(holding && now - playedAt[port] >= RUMBLE_REFRESH_MS)) continue
 
                     runCatching {
                         // Resolved per change, not once at startup: a pad connected mid-session
@@ -2214,6 +2225,7 @@ object Rpcs3Bridge {
                         } else {
                             vib.play(wantLarge, wantSmall)
                             active[port] = vib
+                            playedAt[port] = now
                         }
                     }
                     lastLarge[port] = wantLarge
