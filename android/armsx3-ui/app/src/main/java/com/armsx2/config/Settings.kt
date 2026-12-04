@@ -332,8 +332,9 @@ data class Ps3Settings(
     val debugConsoleMode: Boolean = false,
     val resolution: Int = 2,
     val anisoFilter: Int = 0,
-    /** Index into Rpcs3Settings.AUDIO_RENDERERS. 4 = Oboe, the Android default (see node_audio). */
-    val audioRenderer: Int = 4,
+    /** Index into Rpcs3Settings.AUDIO_RENDERERS. cAmSX3 (2026-12-05): 2 = Cubeb, what EmuCoreC
+     *  ships. Oboe (4) crackled in Soulcalibur IV on the Odin 3. ConfigStore moves old defaults once. */
+    val audioRenderer: Int = 2,
     /**
      * Output aspect override in permille (1778 = 16:9, 1333 = 4:3), 0 = follow the game.
      *
@@ -424,8 +425,9 @@ data class Settings(
      *  Limit %. 0 = off. When > 0 the native side caps the DISPLAY frame rate by
      *  dropping presents on the GS thread while emulation keeps running full
      *  speed — it does NOT slow the game. Adaptive: a game already at/below the
-     *  target is unaffected (no over-skip). */
-    val fpsLimit: Int = 0,
+     *  target is unaffected (no over-skip).
+     *  cAmSX3 (2026-12-05): default -1 = PS3 Native, matching EmuCoreC. */
+    val fpsLimit: Int = -1,
     /** Deprecated Android-only frame skip. Kept for JSON compatibility only. */
     val frameSkip: Int = 0,
 

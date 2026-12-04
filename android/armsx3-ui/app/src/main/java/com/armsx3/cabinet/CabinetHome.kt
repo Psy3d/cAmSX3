@@ -72,7 +72,16 @@ import com.armsx2.ui.home.HomeViewModel
 val CamRed = Color(0xFFED1C24) // Namco red
 private val Ink = Color(0xFF0A0A0B)
 
-enum class CabinetSection(val label: String) { Arcade("Namco Arcade System 3xx"), Ps3("PlayStation 3") }
+/** Top to bottom; Up/Down walk this order. Recent and PS3 only show when they have games. */
+enum class CabinetSection(val label: String) {
+    Recent("Recently Played"), Arcade("Namco Arcade System 3xx"), Ps3("PlayStation 3"),
+}
+
+/** How many games Recently Played keeps on the cabinet. */
+private const val RECENT_LIMIT = 10
+
+/** PlayStation blue, lifted for a near-black background: the system label of PS3 games. */
+val Ps3Blue = Color(0xFF3D9BFF)
 
 /** The Namco cAm set: title ID -> (control type, key controls). */
 /** Russo One (SIL OFL, docs/licenses/RussoOne-OFL.txt): the cabinet's display face. One weight only. */
@@ -105,11 +114,15 @@ object CamGames {
 /** Pad state for the cabinet, driven from MainActivityRuntime through HomeInputController. */
 object CabinetState {
     val section = mutableStateOf(CabinetSection.Arcade)
+    val recentIndex = mutableIntStateOf(0)
     val arcadeIndex = mutableIntStateOf(0)
     val ps3Index = mutableIntStateOf(0)
 
+    internal var recent: List<GameInfo> = emptyList()
     internal var arcade: List<GameInfo> = emptyList()
     internal var ps3: List<GameInfo> = emptyList()
+    /** Opens on Recently Played once per app start, when there is something in it. */
+    internal var openedOnRecent = false
     internal var launch: (GameInfo) -> Unit = {}
     internal var openOptions: (GameInfo) -> Unit = {}
     internal var openMenu: () -> Unit = {}
@@ -125,8 +138,22 @@ object CabinetState {
         return true
     }
 
-    fun games(): List<GameInfo> = if (section.value == CabinetSection.Arcade) arcade else ps3
-    private fun indexState() = if (section.value == CabinetSection.Arcade) arcadeIndex else ps3Index
+    fun gamesOf(s: CabinetSection): List<GameInfo> = when (s) {
+        CabinetSection.Recent -> recent
+        CabinetSection.Arcade -> arcade
+        CabinetSection.Ps3 -> ps3
+    }
+    fun indexOf(s: CabinetSection) = when (s) {
+        CabinetSection.Recent -> recentIndex
+        CabinetSection.Arcade -> arcadeIndex
+        CabinetSection.Ps3 -> ps3Index
+    }
+    /** The sections that have games. Arcade always shows, even empty, to carry the empty message. */
+    fun available(): List<CabinetSection> =
+        CabinetSection.entries.filter { it == CabinetSection.Arcade || gamesOf(it).isNotEmpty() }
+
+    fun games(): List<GameInfo> = gamesOf(section.value)
+    private fun indexState() = indexOf(section.value)
     fun selected(): GameInfo? = games().getOrNull(indexState().intValue)
 
     fun select(i: Int) {
@@ -143,10 +170,11 @@ object CabinetState {
         return true
     }
 
-    /** Up/Down (and the shoulders) flip between Arcade and PS3, when there are PS3 games. */
+    /** Up/Down (and the shoulders) step through Recently Played, Arcade and PS3, skipping empty ones. */
     fun switchSection(dir: Int): Boolean {
-        if (ps3.isEmpty()) return true
-        val target = if (dir > 0) CabinetSection.Ps3 else CabinetSection.Arcade
+        val list = available()
+        val at = list.indexOf(section.value).coerceAtLeast(0)
+        val target = list[(at + dir.coerceIn(-1, 1)).coerceIn(0, list.size - 1)]
         if (section.value != target) {
             section.value = target
             com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.NAV)
@@ -154,10 +182,16 @@ object CabinetState {
         return true
     }
 
+    /** Starting a game puts it first in Recently Played, so the cursor there goes back to the front. */
+    fun play(g: GameInfo) {
+        recentIndex.intValue = 0
+        launch(g)
+    }
+
     fun confirm(): Boolean {
         val g = selected() ?: return false
         com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
-        launch(g)
+        play(g)
         return true
     }
 
@@ -194,19 +228,27 @@ fun CabinetHome(
     val all = state.allGames.filterNot { it.extension.equals("pkg", ignoreCase = true) }
     val arcade = all.filter(CamGames::isCam).sortedBy { it.displayTitle(false).lowercase() }
     val ps3 = all.filterNot(CamGames::isCam).sortedBy { it.displayTitle(false).lowercase() }
+    // Most recent first, only games still in the library (the repository already drops the rest).
+    val recent = state.recentGames
+        .filterNot { it.extension.equals("pkg", ignoreCase = true) }
+        .take(RECENT_LIMIT)
 
+    CabinetState.recent = recent
     CabinetState.arcade = arcade
     CabinetState.ps3 = ps3
     CabinetState.launch = viewModel::launch
     CabinetState.openOptions = onOpenGameSettings
     CabinetState.openMenu = onOpenMenu
     CabinetState.refresh = viewModel::refresh
+    if (!CabinetState.openedOnRecent && recent.isNotEmpty()) {
+        CabinetState.openedOnRecent = true
+        CabinetState.section.value = CabinetSection.Recent
+    }
     // Only once the library has an answer, so a scan in progress doesn't flip the section.
-    if (ps3.isEmpty() && (state.initialized || all.isNotEmpty())) CabinetState.section.value = CabinetSection.Arcade
-    CabinetState.select(
-        (if (CabinetState.section.value == CabinetSection.Arcade) CabinetState.arcadeIndex
-        else CabinetState.ps3Index).intValue,
-    )
+    if (CabinetState.section.value !in CabinetState.available() && (state.initialized || all.isNotEmpty())) {
+        CabinetState.section.value = CabinetSection.Arcade
+    }
+    CabinetState.select(CabinetState.indexOf(CabinetState.section.value).intValue)
 
     DisposableEffect(viewModel) {
         HomeInputController.bind(viewModel, onOpenMenu) { onOpenGameSettings(it) }
@@ -218,9 +260,10 @@ fun CabinetHome(
     }
 
     val section = CabinetState.section.value
-    val games = if (section == CabinetSection.Arcade) arcade else ps3
-    val index = (if (section == CabinetSection.Arcade) CabinetState.arcadeIndex else CabinetState.ps3Index).intValue
+    val games = CabinetState.gamesOf(section)
+    val index = CabinetState.indexOf(section).intValue
     val selected = games.getOrNull(index)
+    val sections = CabinetState.available()
 
     Box(Modifier.fillMaxSize().background(Ink)) {
         // Backdrop: the selected game's own art, blurred and darkened.
@@ -251,7 +294,7 @@ fun CabinetHome(
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val h = maxHeight
             Column(Modifier.fillMaxSize()) {
-                TopBar(section, hasPs3 = ps3.isNotEmpty())
+                TopBar(section, sections)
 
                 // Hero: big art on the left, what the game is on the right.
                 Row(
@@ -268,7 +311,7 @@ fun CabinetHome(
                                     .aspectRatio(320f / 176f, matchHeightConstraintsFirst = true)
                                     .clip(RoundedCornerShape(14.dp))
                                     .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)), RoundedCornerShape(14.dp))
-                                    .tap { viewModel.launch(selected) },
+                                    .tap { CabinetState.play(selected) },
                             ) { GameArt(selected) }
                         }
                         Spacer(Modifier.width(28.dp))
@@ -284,14 +327,14 @@ fun CabinetHome(
                     selectedIndex = index,
                     tileHeight = h * 0.24f,
                     onTap = { i ->
-                        if (i == index) games.getOrNull(i)?.let(viewModel::launch) else CabinetState.select(i)
+                        if (i == index) games.getOrNull(i)?.let(CabinetState::play) else CabinetState.select(i)
                     },
                     onLongPress = { i -> games.getOrNull(i)?.let(onOpenGameSettings) },
                 )
                 Spacer(Modifier.height(10.dp))
                 HintBar(
                     position = if (games.isEmpty()) "" else "${index + 1} / ${games.size}",
-                    hasPs3 = ps3.isNotEmpty(),
+                    multiSection = sections.size > 1,
                     scanning = state.scanning,
                 )
             }
@@ -300,7 +343,7 @@ fun CabinetHome(
 }
 
 @Composable
-private fun TopBar(section: CabinetSection, hasPs3: Boolean) {
+private fun TopBar(section: CabinetSection, sections: List<CabinetSection>) {
     Row(
         Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = 16.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -308,11 +351,16 @@ private fun TopBar(section: CabinetSection, hasPs3: Boolean) {
         Text("cAm", color = CamRed, fontSize = 24.sp, fontFamily = CamDisplay)
         Text("SX3", color = Color.White, fontSize = 24.sp, fontFamily = CamDisplay)
         Spacer(Modifier.width(28.dp))
-        // Section switcher; PS3 only appears once a PS3 game exists.
-        CabinetSection.entries.filter { it == CabinetSection.Arcade || hasPs3 }.forEach { s ->
+        // Section switcher; Recently Played and PS3 only appear once they have games.
+        sections.forEach { s ->
             val on = s == section
             Column(
-                Modifier.padding(end = 20.dp).tap { CabinetState.switchSection(if (s == CabinetSection.Ps3) 1 else -1) },
+                Modifier.padding(end = 20.dp).tap {
+                    if (CabinetState.section.value != s) {
+                        CabinetState.section.value = s
+                        com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.NAV)
+                    }
+                },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
@@ -371,7 +419,8 @@ private fun GameFacts(game: GameInfo, modifier: Modifier) {
     Column(modifier) {
         Text(
             (info?.kind ?: "PlayStation 3").uppercase(),
-            color = CamRed,
+            // Namco red for the cAm set, PlayStation blue for PS3 games.
+            color = if (info != null) CamRed else Ps3Blue,
             fontSize = 14.sp,
             fontFamily = CamDisplay,
             letterSpacing = 1.5.sp,
@@ -445,7 +494,7 @@ private fun Marquees(
 }
 
 @Composable
-private fun HintBar(position: String, hasPs3: Boolean, scanning: Boolean) {
+private fun HintBar(position: String, multiSection: Boolean, scanning: Boolean) {
     Row(
         Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 28.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.spacedBy(22.dp),
@@ -454,7 +503,7 @@ private fun HintBar(position: String, hasPs3: Boolean, scanning: Boolean) {
         Hint("A", "Play")
         Hint("X", "Game settings")
         Box(Modifier.tap { CabinetState.rescan() }) { Hint("Y", if (scanning) "Scanning…" else "Rescan") }
-        if (hasPs3) Hint("↑↓", "Arcade / PS3")
+        if (multiSection) Hint("↑↓", "Section")
         Hint("B", "Menu")
         Spacer(Modifier.weight(1f))
         Text(position, color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)

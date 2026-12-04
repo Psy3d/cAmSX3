@@ -104,6 +104,21 @@ fun PerformanceTab(state: MutableState<Settings>) {
         }
         HelpText(str("perf.speedhackProfile.help"))
         SettingsDivider()
+        // cAmSX3: the frame limit, which the player looks for as "VSync". Before this it lived only
+        // in the pause menu's Display FPS Cap. Same field (fpsLimit): -1 = PS3 Native (EmuCoreC's
+        // default and ours since 2026-12-05), 0 = 60 Hz (Auto), others = fixed cap.
+        run {
+            val values = listOf(-1, 0, 30)
+            SegmentedRow(
+                label = str("perf.frameLimit.label"),
+                options = listOf(str("perf.displayFpsCap.ps3"), "60 Hz", "30 FPS"),
+                selectedIndex = values.indexOf(s.fpsLimit),
+                description = str("perf.frameLimit.description"),
+                onChange = { apply(s.copy(fpsLimit = values[it])) },
+                notDefault = s.notDefault { it.fpsLimit },
+            )
+        }
+        SettingsDivider()
         // ---- Display Resolution (HW scaler), NetherSX2-style ----------------
         // Shrinks the game's OUTPUT surface (hardware-composer upscales to the
         // screen) to cut GPU present cost, heat and battery. Global pref (not a

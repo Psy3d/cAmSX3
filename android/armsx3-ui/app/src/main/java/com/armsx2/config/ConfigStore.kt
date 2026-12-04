@@ -65,6 +65,9 @@ object ConfigStore {
     private const val KEY_PRECISE_SPU_OFF = "config.migrated.preciseSpuVerifyOff"
     // Oboe became the Android default in 0.7.2; move anyone still on the old Cubeb default.
     private const val KEY_AUDIO_OBOE = "config.migrated.audioOboeDefault"
+    // cAmSX3: EmuCoreC's audio and pacing defaults (Cubeb, Frame limit PS3 Native). Only players
+    // still on the old defaults move; a deliberate choice is kept.
+    private const val KEY_CAMSX3_EMUC_DEFAULTS = "camsx3.migrated.emucDefaults"
     private const val KEY_ATOMIC_DMA_OFF = "config.migrated.atomicDmaStoresOff"
     // Bumped: the first pass recorded only Vblank Rate, which did not hold on its own.
     private const val KEY_VBLANK_60 = "config.migrated.frameCap60"
@@ -426,6 +429,21 @@ object ConfigStore {
                 dirty = true
             }
             MainActivityRuntime.prefs.edit { putBoolean(KEY_AUDIO_OBOE, true) }
+        }
+
+        // cAmSX3 (2026-12-05): move from the ARMSX3 defaults (Oboe, FPS cap 0 = Auto/60) to
+        // EmuCoreC's (Cubeb, PS3 Native). The user reported Soulcalibur IV crackling here and not
+        // in EmuCoreC. Only the old default values are moved.
+        if (!MainActivityRuntime.prefs.getBoolean(KEY_CAMSX3_EMUC_DEFAULTS, false)) {
+            if (raw != null && parsed.ps3.audioRenderer == 4) {
+                parsed = parsed.copy(ps3 = parsed.ps3.copy(audioRenderer = 2))
+                dirty = true
+            }
+            if (raw != null && parsed.fpsLimit == 0) {
+                parsed = parsed.copy(fpsLimit = -1)
+                dirty = true
+            }
+            MainActivityRuntime.prefs.edit { putBoolean(KEY_CAMSX3_EMUC_DEFAULTS, true) }
         }
 
         // The ARM64 block checksum is fixed, so the full-compare workaround can go.
