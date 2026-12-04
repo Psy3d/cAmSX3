@@ -124,22 +124,16 @@ fun ArmsBackdrop(
 @Composable
 fun ArmsLogo(modifier: Modifier = Modifier, showWordmark: Boolean = true, iconSize: Dp = 42.dp) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-        // The ARMSX3 mark, circle-cropped so its dark square corners don't show —
-        // matches the round hero render.
+        // cAmSX3: the metal app icon, circle-cropped, and the red/white wordmark.
         Image(
-            painter = painterResource(id = R.drawable.ic_armsx3_mark),
-            contentDescription = "ARMSX3",
+            painter = painterResource(id = R.drawable.ic_camsx3_mark),
+            contentDescription = "cAmSX3",
             modifier = Modifier.size(iconSize).clip(CircleShape),
         )
         if (showWordmark) {
             Spacer(Modifier.width(12.dp))
-            Text(
-                text = "ARMSX3",
-                color = MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Black,
-                letterSpacing = 1.2.sp,
-            )
+            Text("cAm", color = com.armsx2.ui.theme.NamcoRed, style = MaterialTheme.typography.titleLarge, fontSize = 22.sp)
+            Text("SX3", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleLarge, fontSize = 22.sp)
         }
     }
 }
