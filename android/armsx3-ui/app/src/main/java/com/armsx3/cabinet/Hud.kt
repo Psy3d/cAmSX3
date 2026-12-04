@@ -54,9 +54,14 @@ object Hud {
 
     private const val KEY_PRESET = "camsx3.hud.preset"
     private const val KEY_CORNER = "camsx3.hud.corner"
+    private const val KEY_BACKING = "camsx3.hud.backing"
 
     val preset = mutableStateOf(Preset.Minimal)
     val corner = mutableStateOf(Corner.TopRight)
+
+    /** How dark the plate behind the HUD is. The numbers themselves stay fully opaque. */
+    enum class Backing(val label: String, val alpha: Float) { None("None", 0f), Light("Light", 0.3f), Medium("Medium", 0.55f), Dark("Dark", 0.8f) }
+    val backing = mutableStateOf(Backing.Medium)
 
     /** Set at boot by MainActivityRuntime from the driver it actually pinned. */
     @Volatile var driverLabel: String = "System driver"
@@ -76,6 +81,7 @@ object Hud {
         }
         preset.value = Preset.entries.firstOrNull { it.name == (saved ?: Preset.Minimal.name) } ?: Preset.Minimal
         corner.value = Corner.entries.firstOrNull { it.name == prefs.getString(KEY_CORNER, null) } ?: Corner.TopRight
+        backing.value = Backing.entries.firstOrNull { it.name == prefs.getString(KEY_BACKING, null) } ?: Backing.Medium
     }
 
     fun setPreset(p: Preset) {
@@ -100,6 +106,13 @@ object Hud {
         MainActivityRuntime.prefs.edit().putString(KEY_CORNER, c.name).apply()
     }
 
+    fun cycleBacking(step: Int) {
+        load()
+        val e = Backing.entries
+        backing.value = e[((backing.value.ordinal + step) % e.size + e.size) % e.size]
+        MainActivityRuntime.prefs.edit().putString(KEY_BACKING, backing.value.name).apply()
+    }
+
     fun cycleCorner(step: Int) {
         load()
         val e = Corner.entries
@@ -114,6 +127,7 @@ private data class HudSample(
     val cpuTemp: Int? = null,
     val gpuLoad: Int? = null,
     val gpuTemp: Int? = null,
+    val gpuMhz: Int? = null,
     val battery: Int? = null,
 )
 
@@ -143,8 +157,19 @@ private object HwStats {
             .maxOrNull()?.let { milli(it) }
     }.getOrNull()
 
+    private var lastGpuTotal = -1L
+
+    /** Busy share from kgsl's "busy total" counters. Null when the driver leaves them frozen,
+     *  which the Odin 3 does while a game runs; the HUD then shows the GPU clock instead. */
     fun gpuLoad(): Int? = runCatching {
-        File("/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage").readText().trim().removeSuffix("%").trim().toInt()
+        val (busy, total) = File("/sys/class/kgsl/kgsl-3d0/gpubusy").readText().trim().split(Regex("\\s+")).map { it.toLong() }
+        val live = total > 0 && total != lastGpuTotal
+        lastGpuTotal = total
+        if (live) (busy * 100 / total).toInt().coerceIn(0, 100) else null
+    }.getOrNull()
+
+    fun gpuMhz(): Int? = runCatching {
+        (File("/sys/class/kgsl/kgsl-3d0/gpuclk").readText().trim().toLong() / 1_000_000).toInt()
     }.getOrNull()
 
     fun gpuTemp(): Int? = runCatching {
@@ -197,6 +222,7 @@ fun CamHud() {
                         cpuTemp = HwStats.cpuTemp(),
                         gpuLoad = HwStats.gpuLoad(),
                         gpuTemp = HwStats.gpuTemp(),
+                        gpuMhz = HwStats.gpuMhz(),
                         battery = runCatching {
                             (context.getSystemService(android.content.Context.BATTERY_SERVICE) as android.os.BatteryManager)
                                 .getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
@@ -224,13 +250,13 @@ fun CamHud() {
             Text(
                 "%.0f".format(s.fps),
                 style = mono.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = fpsColor(s.fps)),
-                modifier = Modifier.background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
+                modifier = Modifier.background(Color.Black.copy(alpha = Hud.backing.value.alpha * 0.7f), RoundedCornerShape(6.dp))
                     .padding(horizontal = 7.dp, vertical = 1.dp),
             )
             return@Box
         }
         Column(
-            Modifier.background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 7.dp),
+            Modifier.background(Color.Black.copy(alpha = Hud.backing.value.alpha), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 7.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("%.0f".format(s.fps), style = mono.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = fpsColor(s.fps)))
@@ -245,8 +271,8 @@ fun CamHud() {
             Text(Hud.driverLabel, style = mono.copy(fontSize = 11.sp, color = Color.White.copy(alpha = 0.55f)), maxLines = 1)
             if (preset == Hud.Preset.Full) {
                 Spacer(Modifier.height(4.dp))
-                StatRow("CPU", s.cpuLoad, s.cpuTemp, mono)
-                StatRow("GPU", s.gpuLoad, s.gpuTemp, mono)
+                StatRow("CPU", s.cpuLoad?.let { "%3d%%".format(it) }, s.cpuTemp, mono)
+                StatRow("GPU", s.gpuLoad?.let { "%3d%%".format(it) } ?: s.gpuMhz?.let { "$it MHz" }, s.gpuTemp, mono)
                 s.battery?.let { Text("BAT %3d%%".format(it), style = mono) }
             }
         }
@@ -254,10 +280,10 @@ fun CamHud() {
 }
 
 @Composable
-private fun StatRow(name: String, load: Int?, temp: Int?, style: TextStyle) {
+private fun StatRow(name: String, load: String?, temp: Int?, style: TextStyle) {
     if (load == null && temp == null) return
     Row {
-        Text("$name ${load?.let { "%3d%%".format(it) } ?: "  --"}", style = style)
+        Text("$name ${load ?: "  --"}", style = style)
         if (temp != null) {
             Spacer(Modifier.width(8.dp))
             Text("$temp°C", style = style.copy(color = tempColor(temp)))

@@ -29,7 +29,7 @@ import androidx.core.content.edit
  * NAME, so an existing user's saved "Dark" no longer matches any entry and falls through to the
  * [Blue] default in [ThemePreferences.load]: same colours, no migration step, nothing to reset.
  */
-enum class ThemeMode { System, MaterialYou, Rgb, Custom, Light, Blue, Purple, Pink, Red, Orange, Green, Teal, Cyan, Black, Oled;
+enum class ThemeMode { Cabinet, System, MaterialYou, Rgb, Custom, Light, Blue, Purple, Pink, Red, Orange, Green, Teal, Cyan, Black, Oled;
 
     /** Wallpaper-derived dynamic colour. Needs Android 12; the picker hides it below that. */
     val requiresDynamicColor: Boolean get() = this == MaterialYou
@@ -49,14 +49,23 @@ object ThemePreferences {
     // System, which resolves to the blue Night scheme and made the whole app look
     // like ARMSX2. Users can still pick anything in Settings; this is only the
     // value a fresh install starts on.
-    val mode = mutableStateOf(ThemeMode.Purple)
+    // cAmSX3: the black + Namco red "Cabinet" theme is the default.
+    val mode = mutableStateOf(ThemeMode.Cabinet)
+    private const val CabinetMigrationKey = "camsx3.theme.cabinetDefault"
 
     fun load() {
+        val prefs = MainActivityRuntime.prefs
+        // One-time move to the cAmSX3 theme (ARMSX3's purple default was never a player's choice).
+        // Afterwards the player can pick any theme in Settings and it sticks.
+        if (!prefs.getBoolean(CabinetMigrationKey, false)) {
+            prefs.edit {
+                putString(PreferenceKey, ThemeMode.Cabinet.name)
+                putBoolean(CabinetMigrationKey, true)
+            }
+        }
         // Name-matched rather than hand-enumerated, so adding a colour needs no change here.
-        // Anything unrecognised — including the legacy "Dark" — resolves to Blue, which is
-        // exactly what "Dark" used to render as.
-        val stored = MainActivityRuntime.prefs.getString(PreferenceKey, ThemeMode.Purple.name)
-        mode.value = ThemeMode.entries.firstOrNull { it.name == stored } ?: ThemeMode.Purple
+        val stored = prefs.getString(PreferenceKey, ThemeMode.Cabinet.name)
+        mode.value = ThemeMode.entries.firstOrNull { it.name == stored } ?: ThemeMode.Cabinet
         loadCustomColor()
         loadOledBase()
     }
@@ -480,6 +489,14 @@ private fun tintedDark(
     outlineVariant = outline,
 )
 
+/** cAmSX3 house colours: near-black chrome with Namco red (#ED1C24) as the one accent. */
+val NamcoRed = Color(0xFFED1C24)
+private val CabinetScheme = tintedDark(
+    accent = NamcoRed, accentContainer = Color(0xFF4A0B0E), onAccentContainer = Color(0xFFFFDAD6),
+    background = Color(0xFF0A0A0A), surface = Color(0xFF121212), surfaceRaised = Color(0xFF1C1C1C),
+    outline = Color(0xFF3A2224),
+).copy(onPrimary = Color.White, onSecondary = Color.White)
+
 private val PurpleScheme = tintedDark(
     accent = Color(0xFFC7A6FF), accentContainer = Color(0xFF3A2A63), onAccentContainer = Color(0xFFEADDFF),
     background = Color(0xFF120E1B), surface = Color(0xFF171223), surfaceRaised = Color(0xFF221A33),
@@ -580,6 +597,7 @@ fun Armsx2Theme(content: @Composable () -> Unit) {
             isSystemInDarkTheme() -> dynamicDarkColorScheme(context)
             else -> dynamicLightColorScheme(context)
         }
+        ThemeMode.Cabinet -> CabinetScheme
         ThemeMode.Blue -> NightScheme
         ThemeMode.Light -> DayScheme
         ThemeMode.Black -> BlackScheme

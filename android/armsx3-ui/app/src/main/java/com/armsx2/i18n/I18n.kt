@@ -557,6 +557,7 @@ val EN: Map<String, String> = mapOf(
     "app.theme.green" to "Green",
     "app.theme.teal" to "Teal",
     "app.theme.cyan" to "Cyan",
+    "app.theme.cabinet" to "cAmSX3",
     "app.theme.black" to "Black",
     "app.theme.oled" to "OLED",
     "app.theme.oledBase" to "OLED black",

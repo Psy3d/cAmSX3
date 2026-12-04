@@ -69,7 +69,7 @@ import com.armsx2.ui.home.HomeViewModel
  */
 
 /** cAmSX3 red, from the icon. */
-val CamRed = Color(0xFFE0262B)
+val CamRed = Color(0xFFED1C24) // Namco red
 private val Ink = Color(0xFF0A0A0B)
 
 enum class CabinetSection(val label: String) { Arcade("Namco Arcade"), Ps3("PS3") }

@@ -938,19 +938,21 @@ private fun SessionPane(state: EmulationMenuUiState, viewModel: EmulationMenuVie
     // one, which the core reports as it runs; see DiscSection.
     var discCard by remember { mutableStateOf<Boolean?>(null) }
     val canSwap = remember { com.armsx3.Rpcs3Bridge.discSwapState() != 0 }
+    // cAmSX3: arcade boards have no disc tray and no toy portal, so those rows are PS3-only.
+    val arcade = MainActivityRuntime.currentGame.value?.let { com.armsx3.cabinet.CamGames.isCam(it) } == true
     val actions = buildList {
         add(MenuAction(str("action.resume"), str("action.play"), "▶", Success, key = "resume", action = viewModel::resume))
         add(MenuAction(str("memcard.restart"), str("action.reset"), "↻", null, key = "restart", action = MainActivityRuntime::restart))
-        add(MenuAction(str("action.changeDisc"), str("action.changeDisc.detail"), "⏏", null, key = "changeDisc") {
+        if (!arcade) add(MenuAction(str("action.changeDisc"), str("action.changeDisc.detail"), "⏏", null, key = "changeDisc") {
             discCard = if (discCard == false) null else false
         })
-        if (canSwap) {
+        if (canSwap && !arcade) {
             add(MenuAction(str("action.swapDisc"), str("action.swapDisc.detail"), "⇄", null, key = "swapDisc") {
                 discCard = if (discCard == true) null else true
             })
         }
         // Skylanders, Disney Infinity and LEGO Dimensions figures (ToyPortalPanel)
-        if (onOpenPortal != null) {
+        if (onOpenPortal != null && !arcade) {
             add(MenuAction(str("portal.button"), "Skylanders, Disney Infinity, LEGO Dimensions", "\u25CE", null, key = "portal", action = onOpenPortal))
         }
         add(MenuAction(str("action.close"), MainActivityRuntime.currentGame.value?.title.orEmpty(), "■", Danger, key = "close") {
@@ -1052,6 +1054,11 @@ private fun OnScreenCard(state: EmulationMenuUiState, viewModel: EmulationMenuVi
             valueLabel = com.armsx3.cabinet.Hud.corner.value.label,
         ) { step -> com.armsx3.cabinet.Hud.cycleCorner(step) }
         Spacer(Modifier.height(6.dp))
+        MenuCycleRow(
+            title = "HUD background",
+            valueLabel = com.armsx3.cabinet.Hud.backing.value.label,
+        ) { step -> com.armsx3.cabinet.Hud.cycleBacking(step) }
+        Spacer(Modifier.height(6.dp))
     // Removed: PS2 GS download mode.
         Spacer(Modifier.height(6.dp))
         // Removed: fast-forward speed. Speed control is PCSX2's -- speedhackLimitermode is an
@@ -1064,6 +1071,9 @@ private fun OnScreenCard(state: EmulationMenuUiState, viewModel: EmulationMenuVi
         // Writes RPCS3's overlay body colour. It used to write `osdColor`, i.e. PCSX2's
         // EmuCore/GS/OsdColor plus a stubbed NativeApp.osdSetColor(), so cycling this row in a
         // game changed nothing whatsoever — the most visible place for a control that did not work.
+        // cAmSX3: colour and position of RPCS3's own overlay only matter when the HUD is on Debug.
+        val rpcs3Osd = com.armsx3.cabinet.Hud.preset.value == com.armsx3.cabinet.Hud.Preset.Debug
+        if (rpcs3Osd) {
         val osdColorIndex = com.armsx2.ui.settings.osdPresetIndex(state.settings.ps3.overlayBodyColor)
         MenuCycleRow(
             title = str("overlay.osdColor.label"),
@@ -1080,6 +1090,7 @@ private fun OnScreenCard(state: EmulationMenuUiState, viewModel: EmulationMenuVi
             }
         }
         Spacer(Modifier.height(6.dp))
+        }
         // The compile notices, here because this is where someone turns off what is on screen.
         // Plain switches with their own callbacks, like the rest of this card, so they cannot shift
         // the action grid's controller dispatch above.
@@ -1106,7 +1117,7 @@ private fun OnScreenCard(state: EmulationMenuUiState, viewModel: EmulationMenuVi
             "overlay.position.bottomLeft", "overlay.position.bottomRight",
         )
         val osdPositionIndex = state.settings.ps3.overlayPosition.coerceIn(0, 3)
-        MenuCycleRow(
+        if (rpcs3Osd) MenuCycleRow(
             title = str("overlay.position.label"),
             valueLabel = str(osdPositionLabels[osdPositionIndex]),
         ) { step ->
