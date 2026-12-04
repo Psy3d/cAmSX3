@@ -2556,6 +2556,9 @@ object HomeInputController {
      *  time the library (re)opens it starts at the top again. */
     var userNavigated = false
 
+    /** cAmSX3: true while the cabinet home is on screen; the pad then drives CabinetState. */
+    @Volatile var cabinet = false
+
     fun bind(viewModel: HomeViewModel, onOpenMenu: () -> Unit, onGameMenu: (GameInfo) -> Unit) {
         owner = viewModel
         openMenu = onOpenMenu
@@ -2620,6 +2623,7 @@ object HomeInputController {
     }
 
     fun move(dx: Int, dy: Int): Boolean {
+        if (cabinet) return com.armsx3.cabinet.CabinetState.move(dx, dy)
         if (xmb()) return com.armsx2.ui.xmb.XmbInput.move(dx, dy)
         val viewModel = owner ?: return false
         userNavigated = true
@@ -2695,6 +2699,7 @@ object HomeInputController {
     }
 
     fun confirm(): Boolean {
+        if (cabinet) return com.armsx3.cabinet.CabinetState.confirm()
         if (xmb()) return com.armsx2.ui.xmb.XmbInput.confirm()
         val viewModel = owner ?: return false
         // As in move(): a first press only shows the selection, so it cannot launch a game that
@@ -2714,6 +2719,7 @@ object HomeInputController {
     }
 
     fun openSelectedSettings(): Boolean {
+        if (cabinet) return com.armsx3.cabinet.CabinetState.options()
         if (xmb()) return com.armsx2.ui.xmb.XmbInput.square()
         val game = owner?.selectedGame() ?: return false
         com.armsx2.navigation.UiNavigator.navigate(com.armsx2.navigation.AppRoute.Settings(game = game))
@@ -2724,6 +2730,7 @@ object HomeInputController {
      *  clearing its caches...), which a controller had no way to open. The game is the one
      *  highlighted in the grid, or in the Recently Played row when that has the selector. */
     fun openSelectedMenu(): Boolean {
+        if (cabinet) return com.armsx3.cabinet.CabinetState.options()
         if (xmb()) return com.armsx2.ui.xmb.XmbInput.options()
         val viewModel = owner ?: return false
         val game = when (zone.value) {
@@ -2736,6 +2743,7 @@ object HomeInputController {
     }
 
     fun scroll(velocity: Float): Boolean {
+        if (cabinet) return true
         if (xmb()) return true
         if (owner == null) return false
         scrollVelocity.floatValue = if (abs(velocity) > 0.08f) velocity.coerceIn(-1f, 1f) else 0f
@@ -2743,6 +2751,7 @@ object HomeInputController {
     }
 
     fun back(): Boolean {
+        if (cabinet) return com.armsx3.cabinet.CabinetState.back()
         if (xmb()) return com.armsx2.ui.xmb.XmbInput.back()
         com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.BACK)
         // B in the Recents / Toolbar zone drops back to the grid; on the grid it
@@ -2759,6 +2768,7 @@ object HomeInputController {
      *  controller direct access to all three view modes without needing to reach
      *  the touch-only toolbar toggle. */
     fun cycleLayout(): Boolean {
+        if (cabinet) return com.armsx3.cabinet.CabinetState.switchSection(1)
         // The XMB has no layouts to cycle; R1 pages down, as on the console.
         if (xmb()) return com.armsx2.ui.xmb.XmbInput.page(1)
         val viewModel = owner ?: return false
@@ -2768,6 +2778,7 @@ object HomeInputController {
 
     /** Cycle the library sort order (bound to L1). */
     fun cycleSort(): Boolean {
+        if (cabinet) return com.armsx3.cabinet.CabinetState.switchSection(-1)
         if (xmb()) return com.armsx2.ui.xmb.XmbInput.page(-1)
         val viewModel = owner ?: return false
         val entries = HomeSort.entries

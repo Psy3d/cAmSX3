@@ -83,10 +83,19 @@ fun AppNavigation() {
             label = "app-route",
         ) { destination ->
             when (destination) {
-                AppRoute.Home -> HomeScreen(
-                    onOpenMenu = { UiNavigator.drawerOpen.value = true },
-                    onOpenGameSettings = { UiNavigator.navigate(AppRoute.Settings(game = it)) },
-                )
+                // cAmSX3: the cabinet is the home screen. ARMSX3's library stays in the code and
+                // comes back with the "camsx3.classicHome" pref, as a fallback while the GUI grows.
+                AppRoute.Home -> if (com.armsx2.runtime.MainActivityRuntime.prefs.getBoolean("camsx3.classicHome", false)) {
+                    HomeScreen(
+                        onOpenMenu = { UiNavigator.drawerOpen.value = true },
+                        onOpenGameSettings = { UiNavigator.navigate(AppRoute.Settings(game = it)) },
+                    )
+                } else {
+                    com.armsx3.cabinet.CabinetHome(
+                        onOpenMenu = { UiNavigator.drawerOpen.value = true },
+                        onOpenGameSettings = { UiNavigator.navigate(AppRoute.Settings(game = it)) },
+                    )
+                }
                 is AppRoute.Settings -> SettingsScreen(
                     initialCategory = destination.category,
                     game = destination.game,

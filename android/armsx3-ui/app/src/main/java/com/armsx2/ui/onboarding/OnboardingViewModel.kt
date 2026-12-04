@@ -49,6 +49,8 @@ data class OnboardingUiState(
     // leaves ARMSX3 -- same shape as ARMSX2's multi-BIOS picker.
     val firmwareOptions: List<FirmwareCandidate> = emptyList(),
     val firmwareScanned: Boolean = false,
+    // cAmSX3: progress of the download from Sony, 0..1, or null when not downloading.
+    val downloadProgress: Float? = null,
     val gameFolders: List<String> = emptyList(),
     val busy: Boolean = false,
     val error: String? = null,
@@ -161,7 +163,43 @@ class OnboardingViewModel(application: Application) : AndroidViewModel(applicati
     fun installFirmware(file: java.io.File) =
         installFirmware(FirmwareCandidate(file.name, Uri.fromFile(file), file.length()))
 
-    fun installFirmware(candidate: FirmwareCandidate) {
+    /**
+     * cAmSX3: fetch Sony's official PS3UPDAT.PUP (see FirmwareDownload) and install it through
+     * the same path as a picked file. The cached copy is deleted once the core has it.
+     */
+    fun downloadFirmware() {
+        if (state.value.busy) return
+        state.value = state.value.copy(busy = true, error = null, downloadProgress = 0f)
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    com.armsx3.FirmwareDownload.download(app) { p ->
+                        viewModelScope.launch(Dispatchers.Main) {
+                            state.value = state.value.copy(downloadProgress = p)
+                        }
+                    }
+                }
+            }
+            state.value = state.value.copy(busy = false, downloadProgress = null)
+            result.fold(
+                onSuccess = { file ->
+                    installFirmware(FirmwareCandidate(file.name, Uri.fromFile(file), file.length())) {
+                        com.armsx3.FirmwareDownload.cleanup(app)
+                    }
+                },
+                onFailure = { e ->
+                    state.value = state.value.copy(
+                        error = e.message ?: "The firmware download failed. Try again.",
+                    )
+                },
+            )
+        }
+    }
+
+    fun installFirmware(candidate: FirmwareCandidate) = installFirmware(candidate) {}
+
+    private fun installFirmware(candidate: FirmwareCandidate, afterInstall: () -> Unit) {
         if (state.value.busy) return
 
         // The emulator core is dlopen()ed separately and normally comes up from
@@ -201,6 +239,7 @@ class OnboardingViewModel(application: Application) : AndroidViewModel(applicati
                     }
                 }.getOrDefault(false)
             }
+            afterInstall()
 
             state.value = if (ok && FirmwareRepository.status.value != FirmwareStatus.None) {
                 state.value.copy(

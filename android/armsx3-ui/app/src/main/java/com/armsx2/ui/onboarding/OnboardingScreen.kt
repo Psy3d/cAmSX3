@@ -331,7 +331,12 @@ private fun WizardPage(
     when (page) {
         0 -> WelcomePage(compact = true)
         1 -> StoragePage(state, compact = true, viewModel::selectStorage, onCustomStorage)
-        2 -> FirmwarePage(state, onPick = biosPicker, onInstall = viewModel::installFirmware)
+        2 -> FirmwarePage(
+            state,
+            onPick = biosPicker,
+            onInstall = { viewModel.installFirmware(it) },
+            onDownload = viewModel::downloadFirmware,
+        )
         3 -> GamesPage(state, folderPicker, viewModel::removeGameFolder)
         else -> ReadyPage(state, compact = true, onConfigDatabase = viewModel::setConfigDatabase)
     }
@@ -539,8 +544,40 @@ private fun FirmwarePage(
     state: OnboardingUiState,
     onPick: () -> Unit,
     onInstall: (FirmwareCandidate) -> Unit,
+    onDownload: () -> Unit,
 ) {
-    SetupPage(str("setup.page.bios.title"), str("setup.step.bios.description")) {
+    SetupPage(
+        str("setup.page.bios.title"),
+        "cAmSX3 can download the official PS3 system software (${com.armsx3.FirmwareDownload.VERSION}) " +
+            "straight from Sony, or you can pick a PS3UPDAT.PUP you already have.",
+    ) {
+        // cAmSX3: one-tap download from Sony, offered until firmware is installed.
+        if (!state.firmwareInstalled) {
+            val progress = state.downloadProgress
+            Button(
+                onClick = onDownload,
+                enabled = !state.busy,
+                modifier = Modifier.fillMaxWidth().height(56.dp).padFocusRing(),
+            ) {
+                Text(
+                    if (progress != null) {
+                        "Downloading from Sony… ${(progress * 100).toInt()}%"
+                    } else {
+                        "Download firmware from Sony (${com.armsx3.FirmwareDownload.VERSION}, " +
+                            "${com.armsx3.FirmwareDownload.SIZE_BYTES / (1024 * 1024)} MB)"
+                    },
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            if (progress != null) {
+                Spacer(Modifier.height(8.dp))
+                androidx.compose.material3.LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+        }
         when {
             state.firmwareInstalled -> {
                 Surface(
@@ -600,7 +637,7 @@ private fun FirmwarePage(
             }
         }
 
-        if (state.busy) {
+        if (state.busy && state.downloadProgress == null) {
             Spacer(Modifier.height(18.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)

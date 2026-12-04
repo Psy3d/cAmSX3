@@ -1,0 +1,482 @@
+package com.armsx3.cabinet
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
+import com.armsx2.GameInfo
+import com.armsx2.runtime.MainActivityRuntime
+import com.armsx2.ui.common.GameCoverArt
+import com.armsx2.ui.home.HomeInputController
+import com.armsx2.ui.home.HomeViewModel
+
+/**
+ * cAmSX3 home: the "cabinet". The cAm arcade games get their own section, and any other PS3
+ * game lives in a second section that only appears once one is found, so the two never mix.
+ *
+ * Library scanning, launching and per-game settings are ARMSX3's own (HomeViewModel); this file
+ * is presentation and pad navigation only.
+ */
+
+/** cAmSX3 red, from the icon. */
+val CamRed = Color(0xFFE0262B)
+private val Ink = Color(0xFF0A0A0B)
+
+enum class CabinetSection(val label: String) { Arcade("Namco Arcade"), Ps3("PS3") }
+
+/** The Namco cAm set: title ID -> (control type, key controls). */
+object CamGames {
+    data class Info(val kind: String, val controls: String)
+
+    private const val FIGHT = "D-pad move · X Y A B = 1 2 3 4 · RB = 5"
+    private const val GUN = "Left stick aim · LT fire · LB start · 2P on right stick / RT"
+
+    val all: Map<String, Info> = mapOf(
+        "T6AR00000" to Info("Fighter", FIGHT),
+        "T6BR00000" to Info("Fighter", FIGHT),
+        "TTT2A0000" to Info("Fighter", FIGHT),
+        "TTT2U0000" to Info("Fighter", FIGHT),
+        "DBZBR0000" to Info("Fighter", "D-pad · X Y A B RB = 1–5 · LB = card"),
+        "EXVSFB000" to Info("Versus", "D-pad lever · X shoot · Y melee · RB jump · A search"),
+        "TAIKOGRN0" to Info("Rhythm", "X / A = Don · LB / RB = Ka"),
+        "RZST00000" to Info("Gun · pedal", "Left stick aim · RT fire · LT pedal"),
+        "DPSE00000" to Info("Gun · wheel", "$GUN · spin stick = wheel"),
+        "DE4D00000" to Info("Gun", "$GUN · Y = 2D / 3D"),
+        "SZAKB0000" to Info("Gun", GUN),
+    )
+
+    fun isCam(game: GameInfo): Boolean = game.serial?.uppercase() in all
+    fun info(game: GameInfo): Info? = all[game.serial?.uppercase()]
+}
+
+/** Pad state for the cabinet, driven from MainActivityRuntime through HomeInputController. */
+object CabinetState {
+    val section = mutableStateOf(CabinetSection.Arcade)
+    val arcadeIndex = mutableIntStateOf(0)
+    val ps3Index = mutableIntStateOf(0)
+
+    internal var arcade: List<GameInfo> = emptyList()
+    internal var ps3: List<GameInfo> = emptyList()
+    internal var launch: (GameInfo) -> Unit = {}
+    internal var openOptions: (GameInfo) -> Unit = {}
+    internal var openMenu: () -> Unit = {}
+
+    fun games(): List<GameInfo> = if (section.value == CabinetSection.Arcade) arcade else ps3
+    private fun indexState() = if (section.value == CabinetSection.Arcade) arcadeIndex else ps3Index
+    fun selected(): GameInfo? = games().getOrNull(indexState().intValue)
+
+    fun select(i: Int) {
+        val n = games().size
+        if (n == 0) return
+        indexState().intValue = i.coerceIn(0, n - 1)
+    }
+
+    fun move(dx: Int, dy: Int): Boolean {
+        if (dy != 0) return switchSection(dy)
+        val before = indexState().intValue
+        select(before + dx)
+        if (indexState().intValue != before) com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.NAV)
+        return true
+    }
+
+    /** Up/Down (and the shoulders) flip between Arcade and PS3, when there are PS3 games. */
+    fun switchSection(dir: Int): Boolean {
+        if (ps3.isEmpty()) return true
+        val target = if (dir > 0) CabinetSection.Ps3 else CabinetSection.Arcade
+        if (section.value != target) {
+            section.value = target
+            com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.NAV)
+        }
+        return true
+    }
+
+    fun confirm(): Boolean {
+        val g = selected() ?: return false
+        com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
+        launch(g)
+        return true
+    }
+
+    fun options(): Boolean {
+        val g = selected() ?: return false
+        openOptions(g)
+        return true
+    }
+
+    fun back(): Boolean {
+        com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.BACK)
+        openMenu()
+        return true
+    }
+}
+
+@Composable
+fun CabinetHome(
+    onOpenMenu: () -> Unit,
+    onOpenGameSettings: (GameInfo) -> Unit,
+    viewModel: HomeViewModel = viewModel(),
+) {
+    val state = viewModel.state.value
+    val directories = MainActivityRuntime.romsDirs.value
+    val nativeReady = MainActivityRuntime.nativeReady.value
+
+    LaunchedEffect(directories, nativeReady) { viewModel.load(directories, nativeReady) }
+    LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { HwProbe.run() } }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        viewModel.checkForChanges()
+    }
+
+    // The cabinet ignores ARMSX3's library search/sort/filters: always every game, by title.
+    val all = state.allGames.filterNot { it.extension.equals("pkg", ignoreCase = true) }
+    val arcade = all.filter(CamGames::isCam).sortedBy { it.displayTitle(false).lowercase() }
+    val ps3 = all.filterNot(CamGames::isCam).sortedBy { it.displayTitle(false).lowercase() }
+
+    CabinetState.arcade = arcade
+    CabinetState.ps3 = ps3
+    CabinetState.launch = viewModel::launch
+    CabinetState.openOptions = onOpenGameSettings
+    CabinetState.openMenu = onOpenMenu
+    if (ps3.isEmpty()) CabinetState.section.value = CabinetSection.Arcade
+    CabinetState.select(
+        (if (CabinetState.section.value == CabinetSection.Arcade) CabinetState.arcadeIndex
+        else CabinetState.ps3Index).intValue,
+    )
+
+    DisposableEffect(viewModel) {
+        HomeInputController.bind(viewModel, onOpenMenu) { onOpenGameSettings(it) }
+        HomeInputController.cabinet = true
+        onDispose {
+            HomeInputController.cabinet = false
+            HomeInputController.unbind(viewModel)
+        }
+    }
+
+    val section = CabinetState.section.value
+    val games = if (section == CabinetSection.Arcade) arcade else ps3
+    val index = (if (section == CabinetSection.Arcade) CabinetState.arcadeIndex else CabinetState.ps3Index).intValue
+    val selected = games.getOrNull(index)
+
+    Box(Modifier.fillMaxSize().background(Ink)) {
+        // Backdrop: the selected game's own art, blurred and darkened.
+        AnimatedContent(
+            targetState = selected,
+            transitionSpec = { fadeIn(tween(350)) togetherWith fadeOut(tween(350)) },
+            label = "cabinet-backdrop",
+        ) { g ->
+            if (g != null) {
+                AsyncImage(
+                    model = g.discIconFile ?: g.coverModel,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().blur(36.dp).graphicsLayer { alpha = 0.55f },
+                )
+            }
+        }
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0f to Ink.copy(alpha = 0.55f),
+                    0.55f to Ink.copy(alpha = 0.35f),
+                    1f to Ink.copy(alpha = 0.92f),
+                ),
+            ),
+        )
+
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val h = maxHeight
+            Column(Modifier.fillMaxSize()) {
+                TopBar(section, hasPs3 = ps3.isNotEmpty())
+
+                // Hero: big art on the left, what the game is on the right.
+                Row(
+                    Modifier.fillMaxWidth().height(h * 0.50f).padding(horizontal = 28.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (selected != null) {
+                        Box(
+                            Modifier.weight(1.15f).fillMaxHeight().padding(vertical = 10.dp),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            Box(
+                                Modifier
+                                    .aspectRatio(320f / 176f, matchHeightConstraintsFirst = true)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)), RoundedCornerShape(14.dp))
+                                    .tap { viewModel.launch(selected) },
+                            ) { GameArt(selected) }
+                        }
+                        Spacer(Modifier.width(28.dp))
+                        GameFacts(selected, Modifier.weight(1f))
+                    } else {
+                        EmptyCabinet(scanning = state.scanning || !state.initialized)
+                    }
+                }
+
+                Spacer(Modifier.weight(1f))
+                Marquees(
+                    games = games,
+                    selectedIndex = index,
+                    tileHeight = h * 0.24f,
+                    onTap = { i ->
+                        if (i == index) games.getOrNull(i)?.let(viewModel::launch) else CabinetState.select(i)
+                    },
+                    onLongPress = { i -> games.getOrNull(i)?.let(onOpenGameSettings) },
+                )
+                Spacer(Modifier.height(10.dp))
+                HintBar(position = if (games.isEmpty()) "" else "${index + 1} / ${games.size}", hasPs3 = ps3.isNotEmpty())
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopBar(section: CabinetSection, hasPs3: Boolean) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = 16.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("cAm", color = CamRed, fontSize = 22.sp, fontWeight = FontWeight.Black)
+        Text("SX3", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+        Spacer(Modifier.width(28.dp))
+        // Section switcher; PS3 only appears once a PS3 game exists.
+        CabinetSection.entries.filter { it == CabinetSection.Arcade || hasPs3 }.forEach { s ->
+            val on = s == section
+            Column(
+                Modifier.padding(end = 20.dp).tap { CabinetState.switchSection(if (s == CabinetSection.Ps3) 1 else -1) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    s.label,
+                    color = if (on) Color.White else Color.White.copy(alpha = 0.45f),
+                    fontSize = 15.sp,
+                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                )
+                Box(
+                    Modifier.padding(top = 4.dp).width(if (on) 26.dp else 0.dp).height(2.dp).background(CamRed),
+                )
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        BatteryLabel()
+    }
+}
+
+@Composable
+private fun BatteryLabel() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val pct = remember { mutableIntStateOf(-1) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            pct.intValue = runCatching {
+                val bm = context.getSystemService(android.content.Context.BATTERY_SERVICE) as android.os.BatteryManager
+                bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
+            }.getOrDefault(-1)
+            kotlinx.coroutines.delay(60_000)
+        }
+    }
+    if (pct.intValue >= 0) {
+        Text("${pct.intValue}%", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+    }
+}
+
+@Composable
+private fun GameArt(game: GameInfo) {
+    // The game's own ICON0.PNG first (arcade folders all have one), ARMSX3's cover chain after.
+    val icon = game.discIconFile
+    if (icon != null) {
+        AsyncImage(
+            model = icon,
+            contentDescription = game.title,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+    } else {
+        GameCoverArt(game, Modifier.fillMaxSize())
+    }
+}
+
+@Composable
+private fun GameFacts(game: GameInfo, modifier: Modifier) {
+    val info = CamGames.info(game)
+    Column(modifier) {
+        Text(
+            (info?.kind ?: "PlayStation 3").uppercase(),
+            color = CamRed,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 1.5.sp,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            game.displayTitle(false),
+            color = Color.White,
+            fontSize = 30.sp,
+            lineHeight = 34.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(10.dp))
+        if (info != null) {
+            Text(info.controls, color = Color.White.copy(alpha = 0.72f), fontSize = 14.sp, lineHeight = 20.sp)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Back = Test · LS click = Coin · RS click = Service",
+                color = Color.White.copy(alpha = 0.45f),
+                fontSize = 13.sp,
+            )
+        } else {
+            game.serial?.let { Text(it, color = Color.White.copy(alpha = 0.45f), fontSize = 13.sp) }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Marquees(
+    games: List<GameInfo>,
+    selectedIndex: Int,
+    tileHeight: androidx.compose.ui.unit.Dp,
+    onTap: (Int) -> Unit,
+    onLongPress: (Int) -> Unit,
+) {
+    val list = rememberLazyListState()
+    LaunchedEffect(selectedIndex, games.size) {
+        if (games.isNotEmpty()) {
+            // Keep the selection roughly centred.
+            val visible = list.layoutInfo.visibleItemsInfo.size.coerceAtLeast(1)
+            list.animateScrollToItem((selectedIndex - visible / 2).coerceAtLeast(0))
+        }
+    }
+    LazyRow(
+        state = list,
+        contentPadding = PaddingValues(horizontal = 28.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier.fillMaxWidth().height(tileHeight + 20.dp),
+    ) {
+        itemsIndexed(games, key = { _, g -> g.uri.toString() }) { i, g ->
+            val on = i == selectedIndex
+            val scale by animateFloatAsState(if (on) 1.06f else 0.94f, tween(180), label = "tile")
+            val dim by animateFloatAsState(if (on) 1f else 0.55f, tween(180), label = "dim")
+            Box(
+                Modifier
+                    .height(tileHeight)
+                    .aspectRatio(320f / 176f)
+                    .graphicsLayer { scaleX = scale; scaleY = scale; alpha = dim }
+                    .clip(RoundedCornerShape(10.dp))
+                    .border(
+                        BorderStroke(if (on) 2.5.dp else 0.dp, if (on) CamRed else Color.Transparent),
+                        RoundedCornerShape(10.dp),
+                    )
+                    .tap(onLongPress = { onLongPress(i) }) { onTap(i) },
+            ) { GameArt(g) }
+        }
+    }
+}
+
+@Composable
+private fun HintBar(position: String, hasPs3: Boolean) {
+    Row(
+        Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 28.dp, vertical = 9.dp),
+        horizontalArrangement = Arrangement.spacedBy(22.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Hint("A", "Play")
+        Hint("X", "Game settings")
+        if (hasPs3) Hint("↑↓", "Arcade / PS3")
+        Hint("B", "Menu")
+        Spacer(Modifier.weight(1f))
+        Text(position, color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
+    }
+}
+
+@Composable
+private fun Hint(key: String, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(key, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.width(6.dp))
+        Text(label, color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+    }
+}
+
+@Composable
+private fun EmptyCabinet(scanning: Boolean) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            if (scanning) "Looking for your games…" else "No cAm games found",
+            color = Color.White,
+            fontSize = 24.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        if (!scanning) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Add the folder that holds your game folders (like RZST00000) from the menu (B) → Settings.",
+                color = Color.White.copy(alpha = 0.6f),
+                fontSize = 14.sp,
+            )
+        }
+    }
+}
+
+/**
+ * Tap handling that never takes Android focus. clickable() makes a node focusable, and the
+ * first D-pad press then went to focusing it instead of moving the cabinet selection.
+ */
+private fun Modifier.tap(onLongPress: (() -> Unit)? = null, onTap: () -> Unit): Modifier =
+    this.pointerInput(onTap, onLongPress) {
+        detectTapGestures(
+            onTap = { onTap() },
+            onLongPress = onLongPress?.let { lp -> { _: androidx.compose.ui.geometry.Offset -> lp() } },
+        )
+    }
