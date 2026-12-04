@@ -40,6 +40,22 @@ namespace rsx::parked_jump
 			return;
 		}
 
+		// cAmSX3: not a JUMP to offset 0. The word at PUT while the FIFO is empty has not been
+		// submitted yet, and 0x00000001 (a new-style JUMP to 0) is what stale memory there often
+		// holds. With a target of 0, "PUT is in the frame the JUMP leads to" (stood) is true for any
+		// PUT below 1MB, so once the guest wrapped its ring buffer the RSX took that phantom JUMP
+		// over the real commands the guest had since written there and ran from 0 into a RET with no
+		// CALL. Tekken Tag Tournament 2 and Unlimited froze on it within a minute (ARMSX3 1.7.6).
+		const u32 target = (word & RSX_METHOD_OLD_JUMP_CMD_MASK) == RSX_METHOD_OLD_JUMP_CMD
+			? (word & RSX_METHOD_OLD_JUMP_OFFSET_MASK)
+			: (word & RSX_METHOD_NEW_JUMP_OFFSET_MASK);
+
+		if (target == 0)
+		{
+			s_pos = umax;
+			return;
+		}
+
 		s_pos = pos;
 		s_word = word;
 		s_from = from;
@@ -115,7 +131,15 @@ namespace rsx::parked_jump
 		// PUT in the frame the noted JUMP leads to, and not just past pos, where the commands there now
 		// would have led: the guest moved PUT past the JUMP, then wrote over it. Ridge Racer 7 writes
 		// the frame after next over the buffer the RSX is leaving as soon as PUT is in the other one.
-		if (put - jump_target(noted) < frame_span && put - pos >= frame_span)
+		//
+		// cAmSX3: off. The word noted at PUT while the FIFO ran dry is often not a JUMP the guest
+		// wrote but whatever stood past the end of its commands, and small values decode as JUMPs to
+		// low offsets (0x00000001, 0x00000005, 0x00010001 in Tekken Tag Tournament 2). With the
+		// ring buffer wrapped, PUT is near the start, so this rule took those phantom JUMPs over the
+		// real commands the guest had written there, and TTT2 / TTT2 Unlimited froze ("RET found
+		// without corresponding CALL"). A valid command there now runs from memory, as before 1.7.5.
+		// Kept for reference: Ridge Racer 7, which it was written for, is not a cAm game.
+		if (false && put - jump_target(noted) < frame_span && put - pos >= frame_span)
 		{
 			return noted;
 		}

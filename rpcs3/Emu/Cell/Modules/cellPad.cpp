@@ -926,8 +926,8 @@ static void cams_log_act(u32 port_no, vm::ptr<CellPadActParam> param, error_code
 		return;
 
 	g_cams_rumble_logged++;
-	cellPad.warning("cAmSX3 rumble: cellPadSetActDirect(port=%d, small=%d, large=%d) -> %s",
-		port_no, param ? param->motor[0] : 0, param ? param->motor[1] : 0, result);
+	cellPad.warning("cAmSX3 rumble: cellPadSetActDirect(port=%d, small=%d, large=%d) -> 0x%x",
+		port_no, param ? param->motor[0] : 0, param ? param->motor[1] : 0, static_cast<u32>(static_cast<s32>(result)));
 }
 
 error_code cellPadSetActDirect(u32 port_no, vm::ptr<CellPadActParam> param)

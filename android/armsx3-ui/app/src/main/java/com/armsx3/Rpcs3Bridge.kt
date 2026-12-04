@@ -392,6 +392,11 @@ object Rpcs3Bridge {
         // stopped-notification to the JNI layer; at 100 ms it costs nothing next
         // to a running PS3 emulator.
         stopRequested = false
+        // cAmSX3: a fresh boot is never paused. Quitting from the pause menu goes through
+        // shutdown() without resume(), which left this set and gated rumble off for every
+        // game booted after it in the same app session.
+        paused = false
+        rumbleDiagLeft = 10
 
         var settleMs = 0L
         while (!stopRequested && ARMSX3.getState() == EmulatorState.Stopped &&
@@ -1804,6 +1809,7 @@ object Rpcs3Bridge {
 
     private var rumbleThread: Thread? = null
     @Volatile private var rumbleRunning = false
+    @Volatile private var rumbleDiagLeft = 10
 
     // NativeApp.sRumbleEnabled is the flag, not a copy of it. There used to be a private
     // `rumbleEnabled` here as well: the settings toggle wrote sRumbleEnabled, which nothing
@@ -2174,6 +2180,14 @@ object Rpcs3Bridge {
                     // pause does not do. Folding pause in here makes it a normal transition: the
                     // motor stops on pause and resumes on unpause, through the existing path.
                     val gated = !rumbleEnabled || paused
+                    // cAmSX3 rumble diagnostic: the first few requests and what gates them.
+                    if (packed != 0 && rumbleDiagLeft > 0) {
+                        rumbleDiagLeft--
+                        logRumble(
+                            "player ${port + 1} asked large=$large small=$small enabled=$rumbleEnabled " +
+                                "paused=$paused scale=${NativeApp.sHapticScale}",
+                        )
+                    }
                     val wantLarge = if (gated) 0 else large
                     val wantSmall = if (gated) 0 else small
 

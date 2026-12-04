@@ -7271,11 +7271,22 @@ extern "C" int _armsx3_getPadRumble(int port) {
 
   const auto &pad = g_virtual_pads[port];
 
+  // cAmSX3 rumble diagnostic: say once why player 1 gets no rumble at all.
+  static atomic_t<bool> s_said_why{false};
+
   if (!pad || pad->m_vibrate_motors.size() < 2) {
+    if (port == 0 && !s_said_why.exchange(true)) {
+      armsx3_android.warning("cAmSX3 rumble: getPadRumble(0) has no pad (%d) or motors (%u)",
+                             !!pad, pad ? static_cast<u32>(pad->m_vibrate_motors.size()) : 0u);
+    }
     return 0;
   }
 
   if (static_cast<usz>(port) >= g_cfg_input.player.size() || !g_cfg_input.player[port]) {
+    if (port == 0 && !s_said_why.exchange(true)) {
+      armsx3_android.warning("cAmSX3 rumble: getPadRumble(0) has no player config (%u players)",
+                             static_cast<u32>(g_cfg_input.player.size()));
+    }
     return 0;
   }
 
@@ -7306,6 +7317,13 @@ extern "C" int _armsx3_getPadRumble(int port) {
       motors[1].value = static_cast<u8>(held & 0xff);
       large = std::max(large, static_cast<int>(config.get_large_motor_speed(motors)));
       small = std::max(small, static_cast<int>(config.get_small_motor_speed(motors)));
+    }
+
+    // cAmSX3 rumble diagnostic: the first few non-zero answers the app's rumble pump gets.
+    static atomic_t<u32> s_logged{0};
+    if ((large || small) && s_logged < 20) {
+      s_logged++;
+      armsx3_android.warning("cAmSX3 rumble: getPadRumble(0) -> large=%d small=%d", large, small);
     }
   }
 
