@@ -1216,6 +1216,7 @@ val EN: Map<String, String> = mapOf(
     "games.compilingFirmware.count" to "%s of %s",
     "games.compilingFirmware.countTime" to "%s of %s, about %s s left",
     "games.compilingFirmware.title" to "Compiling firmware",
+    "games.compilingFirmware.wait" to "Getting ready. Try again in a moment.",
     "games.compilingFirmware.body" to "cAmSX3 is compiling the firmware you just installed. This happens once. Your games and their covers will be ready when it finishes.",
     "games.search.hint" to "D-pad move · A type · Done = keep filter · B close & clear",
     "games.search.placeholder" to "Search games…",

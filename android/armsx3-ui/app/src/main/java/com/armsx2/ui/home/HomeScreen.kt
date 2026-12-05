@@ -450,7 +450,9 @@ fun HomeScreen(
                     title = str("games.section.library"),
                     // The firmware compile after setup first: until it ends the core reads no disc,
                     // so titles and covers wait on it, and a scan says nothing about why.
-                    subtitle = com.armsx2.FirmwareCompile.progress.value?.let(com.armsx2.FirmwareCompile::headerLine) ?: if (state.scanning) {
+                    subtitle = com.armsx2.FirmwareCompile.progress.value
+                        ?.takeIf { com.armsx2.ui.InGameOverlay.settingsState.value.ps3.showSpuCompileHint }
+                        ?.let(com.armsx2.FirmwareCompile::headerLine) ?: if (state.scanning) {
                         str("games.scanningRoms")
                     } else {
                         "${str("games.library.totalGames")}: ${state.allGames.size}"
@@ -1249,7 +1251,11 @@ fun HomeScreen(
             },
         )
     }
-    com.armsx2.FirmwareCompile.progress.value?.let { FirmwareCompileDialog(it) }
+    // cAmSX3: clutter-free. The firmware compile runs without a dialog; a launch during it is
+    // refused with a short toast instead (MainActivityRuntime.launchGame).
+    if (com.armsx2.ui.InGameOverlay.settingsState.value.ps3.showSpuCompileHint) {
+        com.armsx2.FirmwareCompile.progress.value?.let { FirmwareCompileDialog(it) }
+    }
     if (screensaverDelay) {
         val minutesText = str("app.screensaver.minutes")
         AlertDialog(

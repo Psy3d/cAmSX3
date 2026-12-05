@@ -1098,6 +1098,18 @@ open class MainActivityRuntime : ComponentActivity() {
                 com.armsx2.LicencePrompt.ask(info)
                 return
             }
+            // cAmSX3: the firmware compile after setup runs with no dialog, and a game booted during
+            // it tears the compile down halfway (see FirmwareCompile). Refuse quietly instead.
+            if (com.armsx2.FirmwareCompile.progress.value != null) {
+                println("@@ANDROID_LAUNCH_REJECT@@ reason=firmware_compiling title=${info?.title ?: ""}")
+                val wait = com.armsx2.i18n.I18n.get("games.compilingFirmware.wait")
+                instance?.let { a ->
+                    a.runOnUiThread {
+                        android.widget.Toast.makeText(a.applicationContext, wait, android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }
+                return
+            }
             // Remember the game for a post-exit re-launch from the Save Manager (#374).
             if (info != null) contextGame.value = info
             println(
