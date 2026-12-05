@@ -131,6 +131,7 @@
             android:hardwareAccelerated="true"
             android:exported="true"
             android:resizeableActivity="true"
+            android:screenOrientation="sensorLandscape"
             android:theme="@style/Theme.ARMSX2.Boot">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -152,7 +153,8 @@
             android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|density"
             android:hardwareAccelerated="true"
             android:exported="true"
-            android:resizeableActivity="true">
+            android:resizeableActivity="true"
+            android:screenOrientation="sensorLandscape">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

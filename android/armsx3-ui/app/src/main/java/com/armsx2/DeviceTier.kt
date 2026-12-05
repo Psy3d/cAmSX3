@@ -42,6 +42,28 @@ object DeviceTier {
         false
     }
 
+    /**
+     * cAmSX3: the default "Max LLVM Compile Threads", from total RAM (user, 2026-12-06).
+     * Each in-flight compile holds a whole LLVM module. ARMSX3 saw 8 at once run an 8 GB device out
+     * of memory, so it chose 2. Here it's 4 at 12 GB and up (Odin 3 12/16/24 GB), 3 on 8 GB class
+     * devices (they report ~7.3 GB), and 2 below that. Compiling is mostly a first-boot cost, and past
+     * 4 the game's own threads compete for the cores anyway.
+     */
+    val llvmThreadsDefault: Int by lazy {
+        val kb = try {
+            java.io.File("/proc/meminfo").useLines { lines ->
+                lines.firstOrNull { it.startsWith("MemTotal:") }
+                    ?.split(Regex("\\s+"))?.getOrNull(1)?.toLongOrNull()
+            }
+        } catch (_: Throwable) { null }
+        val gb = (kb ?: 0L) / (1024.0 * 1024.0)
+        when {
+            gb >= 11.0 -> 4
+            gb >= 6.5 -> 3
+            else -> 2
+        }
+    }
+
     /** Total physical RAM in bytes, or Long.MAX_VALUE if it can't be read (so a
      *  bad read never trips the low-RAM branch). */
     private fun totalMemBytes(context: Context): Long = try {

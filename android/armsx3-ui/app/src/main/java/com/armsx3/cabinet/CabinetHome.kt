@@ -118,9 +118,12 @@ object CamGames {
      * The cAm folders are named after their title IDs (DE4D00000 and so on), so the folder name
      * classifies them as soon as they appear.
      */
-    fun info(game: GameInfo): Info? =
-        all[game.serial?.uppercase()]
-            ?: game.uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':')?.uppercase()?.let(all::get)
+    fun info(game: GameInfo): Info? = id(game)?.let(all::get)
+
+    /** The cAm title ID (serial, else folder name), or null for anything else. */
+    fun id(game: GameInfo): String? =
+        game.serial?.uppercase()?.takeIf(all::containsKey)
+            ?: game.uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':')?.uppercase()?.takeIf(all::containsKey)
 }
 
 /** Pad state for the cabinet, driven from MainActivityRuntime through HomeInputController. */
@@ -210,6 +213,14 @@ object CabinetState {
     fun options(): Boolean {
         val g = selected() ?: return false
         openOptions(g)
+        return true
+    }
+
+    /** Select (Back) on a gun game: flip its "Always fire". False when the selection isn't a gun game. */
+    fun toggleAutoFire(): Boolean {
+        val id = selected()?.let(CamGames::id) ?: return false
+        if (!com.armsx3.AutoFire.toggle(id)) return false
+        com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
         return true
     }
 
@@ -351,6 +362,7 @@ fun CabinetHome(
                     position = if (games.isEmpty()) "" else "${index + 1} / ${games.size}",
                     multiSection = sections.size > 1,
                     scanning = state.scanning,
+                    autoFireId = selected?.let(CamGames::id)?.takeIf(com.armsx3.AutoFire::supports),
                 )
             }
         }
@@ -596,6 +608,17 @@ private fun GameFacts(game: GameInfo, modifier: Modifier, compact: Boolean = fal
                 fontSize = if (compact) 11.sp else 13.sp,
                 lineHeight = if (compact) 15.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
             )
+            com.armsx3.AutoFire.revision.intValue
+            if (com.armsx3.AutoFire.enabled(CamGames.id(game))) {
+                Spacer(Modifier.height(if (compact) 6.dp else 8.dp))
+                Text(
+                    "ALWAYS FIRE ON",
+                    color = CamRed,
+                    fontSize = if (compact) 11.sp else 13.sp,
+                    fontFamily = CamDisplay,
+                    letterSpacing = 1.5.sp,
+                )
+            }
         } else {
             game.serial?.let { Text(it, color = Color.White.copy(alpha = 0.45f), fontSize = 13.sp) }
         }
@@ -646,7 +669,7 @@ private fun Marquees(
 }
 
 @Composable
-private fun HintBar(position: String, multiSection: Boolean, scanning: Boolean) {
+private fun HintBar(position: String, multiSection: Boolean, scanning: Boolean, autoFireId: String? = null) {
     Row(
         Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 28.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.spacedBy(22.dp),
@@ -657,6 +680,25 @@ private fun HintBar(position: String, multiSection: Boolean, scanning: Boolean) 
         Box(Modifier.tap { CabinetState.rescan() }) { Hint("Y", if (scanning) "Scanning…" else "Rescan") }
         if (multiSection) Hint("↑↓", "Section")
         Hint("B", "Menu")
+        // Gun games only: Back flips "Always fire" (com.armsx3.AutoFire).
+        if (autoFireId != null) {
+            com.armsx3.AutoFire.revision.intValue
+            val on = com.armsx3.AutoFire.enabled(autoFireId)
+            Box(Modifier.tap { CabinetState.toggleAutoFire() }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Back", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Always fire", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        if (on) "ON" else "OFF",
+                        color = if (on) CamRed else Color.White.copy(alpha = 0.45f),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
         Spacer(Modifier.weight(1f))
         Text(position, color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
     }

@@ -357,6 +357,8 @@ object Rpcs3Bridge {
         appContext?.let { ArcadePack.prepareBoardBackup(it, File(ARMSX3.rootDirectory, "config"), target) }
         // cAmSX3: the player's Arcade Controls over the shipped button layout (usio_<ID>.yml).
         appContext?.let { ArcadeControls.apply(it, File(ARMSX3.rootDirectory, "config"), target) }
+        // cAmSX3: "Always fire" for the gun games (per-game toggle on the cabinet home).
+        appContext?.let { AutoFire.arm(it, File(ARMSX3.rootDirectory, "config"), target) }
 
         // Before the core can draw a native overlay. cellSaveData's list is one, and it draws
         // its rows with save.png/new.png -- absent, the load menu a game opens never appeared.
@@ -574,6 +576,7 @@ object Rpcs3Bridge {
         // it never reports as Stopped, and the app's stop path is synchronous --
         // if boot() is still parked when this returns, Close does nothing.
         stopRequested = true
+        AutoFire.disarm()
         runCatching { ARMSX3.instance.kill() }
         resetPadState()
 

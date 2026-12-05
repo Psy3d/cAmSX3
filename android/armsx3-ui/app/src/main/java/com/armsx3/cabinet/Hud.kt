@@ -102,6 +102,14 @@ object Hud {
         setPreset(e[((preset.value.ordinal + step) % e.size + e.size) % e.size])
     }
 
+    /** "Reset all settings": Minimal, top right, no plate. */
+    fun resetToDefaults() {
+        setPreset(Preset.Minimal)
+        setCorner(Corner.TopRight)
+        backing.value = Backing.None
+        MainActivityRuntime.prefs.edit().putString(KEY_BACKING, Backing.None.name).apply()
+    }
+
     fun setCorner(c: Corner) {
         corner.value = c
         MainActivityRuntime.prefs.edit().putString(KEY_CORNER, c.name).apply()
@@ -197,8 +205,6 @@ private val deviceName: String by lazy {
     }
 }
 
-/** Bandai Namco logo orange: the HUD's driver line. */
-private val NamcoOrange = Color(0xFFF39800)
 private val Good = Color(0xFF8BD450)
 private val Warn = Color(0xFFF2B33D)
 private val Bad = Color(0xFFFF5A55)
@@ -302,9 +308,9 @@ fun CamHud() {
             Spacer(Modifier.height(3.dp))
             // Version, device, driver: the bigger lines. Red version, PS3-blue device, orange driver.
             OsdLine(osd, "cAmSX3 " to CamRed, com.armsx2.BuildConfig.VERSION_NAME to CamRed)
-            // PS3 blue: white value on a white label didn't read (user, 2026-12-05).
-            OsdLine(osd, "Device - " to label, deviceName to Ps3Blue)
-            OsdLine(osd, "Driver - " to label, Hud.driverLabel to NamcoOrange)
+            // Device and driver in plain white (user, 2026-12-06).
+            OsdLine(osd, "Device - " to label, deviceName to Color.White)
+            OsdLine(osd, "Driver - " to label, Hud.driverLabel to Color.White)
             if (preset == Hud.Preset.Full) {
                 Spacer(Modifier.height(3.dp))
                 // CPU / GPU / BAT: the small lines.

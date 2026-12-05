@@ -91,8 +91,10 @@ data class Ps3Settings(
      * and eight at once ran an 8 GB device out of memory mid-precompilation
      * (scudo::dieOnMapUnmapError -> abort). Precompiling takes longer, but it
      * finishes.
+     *
+     * cAmSX3: by RAM, 4 at 12 GB+, 3 on 8 GB, else 2 (DeviceTier.llvmThreadsDefault).
      */
-    val llvmThreads: Int = 2,
+    val llvmThreads: Int = com.armsx2.DeviceTier.llvmThreadsDefault,
     val preferredSpuThreads: Int = 0,
     val maxSpursThreads: Int = 6,
     val spuLoopDetection: Boolean = false,
@@ -159,7 +161,9 @@ data class Ps3Settings(
     // Fixes > Display Fixes. Off = the picture is drawn already turned for a screen mounted
     // sideways (the core's swapchain pre-rotation); on hands the turning back to the system.
     val disableSwapchainPrerotation: Boolean = false,
-    val multithreadedRsx: Boolean = false,
+    // cAmSX3: on by default for the handhelds we tune for (DeviceTier.isMtRsxHandheld), so a
+    // "Reset all settings" lands on the same values as a fresh install.
+    val multithreadedRsx: Boolean = com.armsx2.DeviceTier.isMtRsxHandheld(),
     val disableZcull: Boolean = false,
     /**
      * Relaxed ZCULL sync. OFF.

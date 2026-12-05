@@ -103,14 +103,6 @@ fun CamBootSplash(onDone: () -> Unit) {
                             ),
                     )
                 }
-                Text(
-                    "CLONE ARCADE MACHINE",
-                    fontFamily = CamDisplay,
-                    fontSize = 14.sp,
-                    letterSpacing = 6.sp,
-                    color = Color(0xFF9A9AA0),
-                    modifier = Modifier.padding(top = 14.dp).alpha(bar.value),
-                )
             }
         }
     }

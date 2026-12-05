@@ -2451,19 +2451,10 @@ open class MainActivityRuntime : ComponentActivity() {
      *  game boot (applyRendererPrefs) and on exit-to-library — emulationOwnsOrientation decides
      *  the tier: emulation gets the renderer rotation, the library/menus get the launcher one. */
     fun applyEmulationOrientation() {
-        // Emulation (game OR BIOS) uses the renderer rotation, resolved per-game when there is a
-        // game and global otherwise; the launcher/library uses its own app-level rotation
-        // (AetherSX2-style split). Both share the 0/1/2/3 mapping below.
-        val orientation = if (emulationOwnsOrientation)
-            com.armsx2.config.ConfigStore.resolveForGame(currentGame.value?.settingsKey).orientation
-        else
-            com.armsx2.ui.theme.LauncherOrientationPreferences.mode.value
-        val requested = when (orientation) {
-            1 -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            2 -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
-            3 -> ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
-            else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        }
+        // cAmSX3: always landscape, for games and the launcher alike (user, 2026-12-06). The
+        // ARMSX3 per-game/launcher orientation prefs are ignored and their rows are hidden.
+        // SENSOR_LANDSCAPE still allows the 180° flip.
+        val requested = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         // ★ Only ASSIGN when it actually changes. Writing requestedOrientation makes Android
         // re-evaluate orientation even when the value is identical, and with the default
         // SCREEN_ORIENTATION_UNSPECIFIED there is no lock to hold it — so a handheld device can
@@ -3590,6 +3581,17 @@ open class MainActivityRuntime : ComponentActivity() {
                 com.armsx2.ui.settings.SettingsControllerNav.activeLayer.value == null &&
                 com.armsx2.ui.home.HomeInputController.active()
             ) {
+                // cAmSX3: Select (Back) on a gun game flips its "Always fire" (AutoFire).
+                if (kc == KeyEvent.KEYCODE_BUTTON_SELECT &&
+                    com.armsx2.ui.home.HomeInputController.cabinet &&
+                    com.armsx3.cabinet.CabinetState.selected()
+                        ?.let(com.armsx3.cabinet.CamGames::id)
+                        ?.let(com.armsx3.AutoFire::supports) == true
+                ) {
+                    if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0)
+                        com.armsx3.cabinet.CabinetState.toggleAutoFire()
+                    return true
+                }
                 // Square button (or the Menu hotkey) opens settings for the
                 // highlighted cover.
                 if (ControllerMappings.hotkeyFor(kc) == ControllerMappings.SysHotkey.MENU ||

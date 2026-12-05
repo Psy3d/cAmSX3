@@ -1034,22 +1034,7 @@ private fun AppTabRest() {
             onChange = { ToolbarPositionPreferences.set(it == 1) },
         )
 
-        // Launcher/library rotation — independent of the per-game renderer rotation (Renderer tab).
-        SegmentedRow(
-            label = str("app.launcherRotation"),
-            options = listOf(
-                str("app.launcherRotation.device"),
-                str("app.launcherRotation.landscape"),
-                str("app.launcherRotation.portrait"),
-                str("app.launcherRotation.auto"),
-            ),
-            selectedIndex = LauncherOrientationPreferences.mode.value.coerceIn(0, 3),
-            description = str("app.launcherRotation.desc"),
-            onChange = {
-                LauncherOrientationPreferences.set(it)
-                MainActivityRuntime.instance?.applyEmulationOrientation()  // live-apply (no game running)
-            },
-        )
+        // cAmSX3: no launcher rotation row. The app is always landscape (applyEmulationOrientation).
 
         if (library) ToggleRow(
             label = str("app.library.search"),
@@ -1087,7 +1072,8 @@ private fun AppTabRest() {
 
         // Moved off the library overflow menu, where it was the odd one out: every other
         // library-appearance preference already lives here beside cover size and opacity.
-        if (library) ToggleRow(
+        // cAmSX3: the cabinet home has no grid, so this row only shows with the classic library.
+        if (library && com.armsx2.runtime.MainActivityRuntime.prefs.getBoolean("camsx3.classicHome", false)) ToggleRow(
             label = str("games.overflow.gridNames"),
             value = com.armsx2.GridLabels.show.value,
             description = str("app.library.gridNames.desc"),
@@ -1523,6 +1509,8 @@ private fun ResetAllSettingsRow() {
                 // a vblank rate only in All Core Settings.
                 com.armsx2.config.ConfigStore.forgetPerGameDecoders()
                 runCatching { com.armsx2.config.CoreSettingOverrides.forgetAll() }
+                // cAmSX3: our own HUD prefs go back to Minimal / top right / no plate.
+                runCatching { com.armsx3.cabinet.Hud.resetToDefaults() }
 
                 // Push straight to the core when a game is live, the same way the per-tab reset
                 // does. Without this the UI shows defaults while the running VM keeps the old

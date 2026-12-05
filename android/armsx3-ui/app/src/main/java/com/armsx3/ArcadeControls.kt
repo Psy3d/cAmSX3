@@ -194,6 +194,16 @@ object ArcadeControls {
         return bound.joinToString(" / ") { label(it) }
     }
 
+    /** The pad button (yml name) an action is on now: the player's choice, else the shipped one. Null when unbound. */
+    fun boundButton(context: Context, gameId: String, actionKey: String): String? {
+        val action = game(gameId)?.actions?.firstOrNull { it.key == actionKey } ?: return null
+        override(gameId, actionKey)?.let { return it.takeIf { b -> b != NONE } }
+        val t = action.targets.first()
+        val player = runCatching { shippedLayout(context, gameId) }.getOrNull()
+            ?.firstOrNull { it.first == "Player ${t.player}" }?.second ?: return null
+        return player[t.function]?.takeIf { it != NONE }
+    }
+
     /**
      * Before a boot (and after each change): write `usio_<ID>.yml` for the game in [bootPath].
      * Without choices a game that ships its own file gets that file back, and any other game's

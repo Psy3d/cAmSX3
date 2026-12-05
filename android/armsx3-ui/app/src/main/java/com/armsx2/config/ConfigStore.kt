@@ -49,6 +49,8 @@ object ConfigStore {
     private const val KEY_CAMSX3_LANDSCAPE = "config.migrated.camsx3Landscape"
     // cAmSX3: one-time Multithreaded RSX on for the handhelds we test on.
     private const val KEY_CAMSX3_MTRSX = "config.migrated.camsx3MtRsx"
+    // cAmSX3: one-time LLVM compile threads by RAM.
+    private const val KEY_CAMSX3_LLVM = "config.migrated.camsx3LlvmThreads"
     // One-time flip of existing saves to the new Adreno framebuffer-fetch default-on.
     // One-time seed of the (now per-game) output-scaler fields from their legacy
     // global-only prefs, so updating doesn't reset a user's display resolution.
@@ -888,6 +890,16 @@ object ConfigStore {
                 dirty = true
             }
             MainActivityRuntime.prefs.edit { putBoolean(KEY_CAMSX3_MTRSX, true) }
+        }
+
+        // cAmSX3: LLVM compile threads by RAM (DeviceTier.llvmThreadsDefault), once, for saves
+        // still on ARMSX3's old default of 2. A later choice of the player's is kept.
+        if (!MainActivityRuntime.prefs.getBoolean(KEY_CAMSX3_LLVM, false)) {
+            if (parsed.ps3.llvmThreads == 2 && com.armsx2.DeviceTier.llvmThreadsDefault != 2) {
+                parsed = parsed.copy(ps3 = parsed.ps3.copy(llvmThreads = com.armsx2.DeviceTier.llvmThreadsDefault))
+                dirty = true
+            }
+            MainActivityRuntime.prefs.edit { putBoolean(KEY_CAMSX3_LLVM, true) }
         }
 
         // Adreno framebuffer-fetch is now default-on. Flip existing global saves that

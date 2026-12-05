@@ -299,23 +299,7 @@ fun RendererTab(state: MutableState<Settings>) {
             // Emulation Screen Orientation — Android activity orientation, now scope-aware
             // (global ∘ per-game) like the rest of this tab. applyEmulationOrientation resolves
             // the running game's value at boot and reverts to global on exit-to-library.
-            SegmentedRow(
-                label = str("renderer.orientation.label"),
-                options = listOf(
-                    str("renderer.orientation.device"),
-                    str("renderer.orientation.landscape"),
-                    str("renderer.orientation.portrait"),
-                    str("renderer.orientation.autoRotate"),
-                ),
-                selectedIndex = s.orientation.coerceIn(0, 3),
-                description = str("renderer.orientation.description"),
-                onChange = {
-                    apply(s.copy(orientation = it))
-                    MainActivityRuntime.instance?.applyEmulationOrientation()
-                },
-                notDefault = s.notDefault { it.orientation },
-            )
-            SettingsDivider()
+            // cAmSX3: no orientation row. Games are always landscape (applyEmulationOrientation).
             // GitHub #375: where the render sits in a PORTRAIT window. Top (default) frees the
             // bottom half for touch controls; Center keeps the old vertical-centered behavior.
             // Live via NativeApp.setPortraitRenderTop (through applyTo); only affects portrait.
