@@ -296,12 +296,15 @@ fun CabinetHome(
 
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val h = maxHeight
+            // 4:3-ish screens (Retroid Pocket Nova, 640x480 dp) get a compact layout: a two-row
+            // header, tighter facts and smaller tiles. 16:9 (Odin 3) keeps the original layout.
+            val compact = maxWidth / maxHeight < 1.6f
             Column(Modifier.fillMaxSize()) {
-                TopBar(section, sections)
+                if (compact) TopBarCompact(section, sections) else TopBar(section, sections)
 
                 // Hero: big art on the left, what the game is on the right.
                 Row(
-                    Modifier.fillMaxWidth().height(h * 0.47f).padding(horizontal = 28.dp),
+                    Modifier.fillMaxWidth().height(h * (if (compact) 0.44f else 0.47f)).padding(horizontal = 28.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (selected != null) {
@@ -317,8 +320,8 @@ fun CabinetHome(
                                     .tap { CabinetState.play(selected) },
                             ) { GameArt(selected) }
                         }
-                        Spacer(Modifier.width(28.dp))
-                        GameFacts(selected, Modifier.weight(1f))
+                        Spacer(Modifier.width(if (compact) 20.dp else 28.dp))
+                        GameFacts(selected, Modifier.weight(1f), compact)
                     } else {
                         EmptyCabinet(scanning = state.scanning || !state.initialized)
                     }
@@ -328,7 +331,7 @@ fun CabinetHome(
                 Marquees(
                     games = games,
                     selectedIndex = index,
-                    tileHeight = h * 0.24f,
+                    tileHeight = h * (if (compact) 0.19f else 0.24f),
                     onTap = { i ->
                         if (i == index) games.getOrNull(i)?.let(CabinetState::play) else CabinetState.select(i)
                     },
@@ -358,25 +361,59 @@ private fun TopBar(section: CabinetSection, sections: List<CabinetSection>) {
     ) {
         // Shifted down so the wordmark (not wordmark + version) sits on the row's centre line,
         // level with the tabs and the battery; the version hangs underneath.
-        Column(Modifier.offset(y = 6.dp)) {
-            Row {
-                Text("cAm", color = CamRed, fontSize = 28.sp, lineHeight = 30.sp, fontFamily = CamDisplay)
-                Text("SX3", color = Color.White, fontSize = 28.sp, lineHeight = 30.sp, fontFamily = CamDisplay)
-            }
-            Text(
-                "v${com.armsx2.BuildConfig.VERSION_NAME}",
-                color = Color.White.copy(alpha = 0.4f),
-                fontSize = 10.sp,
-                lineHeight = 12.sp,
-                letterSpacing = 1.sp,
-                modifier = Modifier.padding(start = 2.dp),
-            )
-        }
+        Logo(Modifier.offset(y = 6.dp))
 
         // Section switcher; Recently Played and PS3 only appear once they have games.
         // Equal space on both sides of the LB … RB group, so it sits midway between the logo and
         // the battery (centring on the screen left it looking pushed towards the logo).
         Spacer(Modifier.weight(1f))
+        SectionTabs(section, sections, fontSize = 15, gap = 22)
+
+        Spacer(Modifier.weight(1f))
+        BatteryLabel()
+    }
+}
+
+/**
+ * The 4:3 header: the logo and battery share the first row, and the section tabs get a centred
+ * row of their own. On one row they don't fit a 640 dp wide screen.
+ */
+@Composable
+private fun TopBarCompact(section: CabinetSection, sections: List<CabinetSection>) {
+    Column(Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = 8.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Logo()
+            Spacer(Modifier.weight(1f))
+            BatteryLabel()
+        }
+        Spacer(Modifier.height(4.dp))
+        Box(Modifier.fillMaxWidth().height(36.dp), contentAlignment = Alignment.Center) {
+            SectionTabs(section, sections, fontSize = 14, gap = 18)
+        }
+    }
+}
+
+@Composable
+private fun Logo(modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Row {
+            Text("cAm", color = CamRed, fontSize = 28.sp, lineHeight = 30.sp, fontFamily = CamDisplay)
+            Text("SX3", color = Color.White, fontSize = 28.sp, lineHeight = 30.sp, fontFamily = CamDisplay)
+        }
+        Text(
+            "v${com.armsx2.BuildConfig.VERSION_NAME}",
+            color = Color.White.copy(alpha = 0.4f),
+            fontSize = 10.sp,
+            lineHeight = 12.sp,
+            letterSpacing = 1.sp,
+            modifier = Modifier.padding(start = 2.dp),
+        )
+    }
+}
+
+/** LB, the section names, RB. LB/RB only when there is more than one section. */
+@Composable
+private fun SectionTabs(section: CabinetSection, sections: List<CabinetSection>, fontSize: Int, gap: Int) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (sections.size > 1) {
                 Bumper("LB") { CabinetState.switchSection(-1) }
@@ -384,11 +421,13 @@ private fun TopBar(section: CabinetSection, sections: List<CabinetSection>) {
             }
             sections.forEachIndexed { i, s ->
                 val on = s == section
-                if (i > 0) Spacer(Modifier.width(22.dp))
+                if (i > 0) Spacer(Modifier.width(gap.dp))
                 Text(
                     s.label,
                     color = if (on) Color.White else Color.White.copy(alpha = 0.45f),
-                    fontSize = 15.sp,
+                    fontSize = fontSize.sp,
+                    maxLines = 1,
+                    softWrap = false,
                     fontFamily = CamDisplay,
                     modifier = Modifier
                         // The red underline is drawn, not laid out, so every tab keeps the same
@@ -416,10 +455,6 @@ private fun TopBar(section: CabinetSection, sections: List<CabinetSection>) {
                 Bumper("RB") { CabinetState.switchSection(1) }
             }
         }
-
-        Spacer(Modifier.weight(1f))
-        BatteryLabel()
-    }
 }
 
 /**
@@ -492,9 +527,9 @@ private fun BatteryLabel() {
     }
     if (pct.intValue >= 0) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Battery", color = Color.White.copy(alpha = 0.45f), fontSize = 13.sp, fontFamily = CamDisplay)
+            Text("Battery", color = Color.White.copy(alpha = 0.45f), fontSize = 13.sp, fontFamily = CamDisplay, maxLines = 1, softWrap = false)
             Spacer(Modifier.width(6.dp))
-            Text("${pct.intValue}%", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, fontFamily = CamDisplay)
+            Text("${pct.intValue}%", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, fontFamily = CamDisplay, maxLines = 1, softWrap = false)
         }
     }
 }
@@ -516,35 +551,41 @@ private fun GameArt(game: GameInfo) {
 }
 
 @Composable
-private fun GameFacts(game: GameInfo, modifier: Modifier) {
+private fun GameFacts(game: GameInfo, modifier: Modifier, compact: Boolean = false) {
     val info = CamGames.info(game)
     Column(modifier) {
         Text(
             (info?.kind ?: "PlayStation 3").uppercase(),
             // Namco red for the cAm set, PlayStation blue for PS3 games.
             color = if (info != null) CamRed else Ps3Blue,
-            fontSize = 14.sp,
+            fontSize = if (compact) 12.sp else 14.sp,
             fontFamily = CamDisplay,
             letterSpacing = 1.5.sp,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(if (compact) 4.dp else 6.dp))
         Text(
             game.displayTitle(false),
             color = Color.White,
-            fontSize = 32.sp,
-            lineHeight = 38.sp,
+            fontSize = if (compact) 24.sp else 32.sp,
+            lineHeight = if (compact) 28.sp else 38.sp,
             fontFamily = CamDisplay,
-            maxLines = 3,
+            maxLines = if (compact) 2 else 3,
             overflow = TextOverflow.Ellipsis,
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(if (compact) 8.dp else 10.dp))
         if (info != null) {
-            Text(info.controls, color = Color.White.copy(alpha = 0.72f), fontSize = 14.sp, lineHeight = 20.sp)
+            Text(
+                info.controls,
+                color = Color.White.copy(alpha = 0.72f),
+                fontSize = if (compact) 12.sp else 14.sp,
+                lineHeight = if (compact) 16.sp else 20.sp,
+            )
             Spacer(Modifier.height(4.dp))
             Text(
                 "Back = Test · LS click = Coin · RS click = Service",
                 color = Color.White.copy(alpha = 0.45f),
-                fontSize = 13.sp,
+                fontSize = if (compact) 11.sp else 13.sp,
+                lineHeight = if (compact) 15.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
             )
         } else {
             game.serial?.let { Text(it, color = Color.White.copy(alpha = 0.45f), fontSize = 13.sp) }
