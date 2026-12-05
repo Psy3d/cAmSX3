@@ -134,7 +134,8 @@ private fun XmbIntroVideo(onDone: () -> Unit) {
             TextureView(ctx).apply {
                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                     override fun onSurfaceTextureAvailable(st: SurfaceTexture, width: Int, height: Int) {
-                        val custom = com.armsx2.BootIntro.installed(ctx)
+                        // No bundled intro in cAmSX3: without a user video there is nothing to play.
+                        val custom = com.armsx2.BootIntro.installed(ctx) ?: run { onDone(); return }
                         val view = this@apply
                         runCatching {
                             player = MediaPlayer().apply {
@@ -144,12 +145,11 @@ private fun XmbIntroVideo(onDone: () -> Unit) {
                                         .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
                                         .build(),
                                 )
-                                if (custom != null) setDataSource(custom.absolutePath)
-                                else setDataSource(ctx, Uri.parse("android.resource://${ctx.packageName}/${R.raw.boot_intro}"))
+                                setDataSource(custom.absolutePath)
                                 setSurface(Surface(st))
                                 isLooping = false
                                 setOnPreparedListener {
-                                    scale(view, it, width, height, fill = custom == null)
+                                    scale(view, it, width, height, fill = false)
                                     start()
                                 }
                                 setOnCompletionListener { onDone() }
@@ -163,7 +163,7 @@ private fun XmbIntroVideo(onDone: () -> Unit) {
                     }
 
                     override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, width: Int, height: Int) {
-                        player?.let { scale(this@apply, it, width, height, fill = com.armsx2.BootIntro.installed(ctx) == null) }
+                        player?.let { scale(this@apply, it, width, height, fill = false) }
                     }
 
                     override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean = true

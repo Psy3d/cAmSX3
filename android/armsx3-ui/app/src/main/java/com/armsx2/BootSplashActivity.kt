@@ -13,13 +13,13 @@ import android.view.TextureView
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.setContent
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 
 /**
- * Boot splash: plays the bundled ARMSX2 intro video (res/raw/boot_intro.mp4), or the user's
- * own from [BootIntro], once per process, then hands off to Main. Tapping, the Back button, a
+ * Boot splash: plays the user's own intro from [BootIntro] (cAmSX3 bundles none), once per process, then hands off to Main. Tapping, the Back button, a
  * hard timeout, and any playback error all fall through to the app so a bad codec or slow
  * decode never strands the user on a black screen. The splash is opt-out via the "ui.bootLogo"
  * preference (App settings, default on) — when disabled it launches Main immediately.
@@ -57,6 +57,13 @@ class BootSplashActivity : ComponentActivity() {
             override fun handleOnBackPressed() = leave()
         })
 
+        // No user video: cAmSX3's own splash (red ribbons + wordmark). The inherited ARMSX3 "3"
+        // intro video was removed from the app.
+        if (BootIntro.installed(this) == null) {
+            setContent { com.armsx3.cabinet.CamBootSplash(onDone = ::leave) }
+            return
+        }
+
         setContentView(R.layout.activity_boot_splash)
         rootView = findViewById(R.id.boot_splash_root)
         val textureView = findViewById<TextureView?>(R.id.boot_splash_video)
@@ -89,10 +96,10 @@ class BootSplashActivity : ComponentActivity() {
     }
 
     private fun startPlayback(view: TextureView, surface: Surface, width: Int, height: Int) {
-        val custom = BootIntro.installed(this)
-        // The bundled intro is square with the mark centred, so it is cropped to fill. A user's
-        // video is shown whole: its edges may carry text, and on a black splash the bars vanish.
-        fillScreen = custom == null
+        val custom = BootIntro.installed(this) ?: run { leave(); return }
+        // A user's video is shown whole: its edges may carry text, and on a black splash the
+        // bars vanish.
+        fillScreen = false
         try {
             player = MediaPlayer().apply {
                 // The intro has an AAC track and it is meant to be heard. Declare
@@ -105,14 +112,7 @@ class BootSplashActivity : ComponentActivity() {
                         .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
                         .build()
                 )
-                if (custom != null) {
-                    setDataSource(custom.absolutePath)
-                } else {
-                    setDataSource(
-                        this@BootSplashActivity,
-                        Uri.parse("android.resource://$packageName/${R.raw.boot_intro}"),
-                    )
-                }
+                setDataSource(custom.absolutePath)
                 setSurface(surface)
                 setVolume(1f, 1f)
                 isLooping = false
