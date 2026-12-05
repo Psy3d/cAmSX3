@@ -2,7 +2,6 @@
 #include "shader_loading_dialog.h"
 #include "Emu/emu_callbacks.h"
 #include "Emu/System.h"
-#include "Emu/system_config.h"
 #include "Emu/Cell/Modules/cellMsgDialog.h"
 
 #include "util/asm.hpp"
@@ -11,12 +10,6 @@ namespace rsx
 {
 	void shader_loading_dialog::create(const std::string& msg, const std::string& title)
 	{
-		// cAmSX3: no dialog unless the compile notices are on; the other methods skip a null dlg.
-		if (!g_cfg.misc.show_ppu_compilation_hint)
-		{
-			return;
-		}
-
 		dlg = g_emu_callbacks.get_msg_dialog();
 		if (dlg)
 		{

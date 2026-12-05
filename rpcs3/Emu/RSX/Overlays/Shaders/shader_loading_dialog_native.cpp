@@ -4,7 +4,6 @@
 #include "../overlay_message_dialog.h"
 #include "Emu/RSX/RSXThread.h"
 #include "Emu/System.h"
-#include "Emu/system_config.h"
 #include "Emu/Cell/ErrorCodes.h"
 
 namespace rsx
@@ -16,13 +15,6 @@ namespace rsx
 
 	void shader_loading_dialog_native::create(const std::string& msg, const std::string&/* title*/)
 	{
-		// cAmSX3: the shader cache still loads, but the dialog shows only with the compile notices
-		// turned on (they are off by default). Every method below treats a missing dialog as a no-op.
-		if (!g_cfg.misc.show_ppu_compilation_hint)
-		{
-			return;
-		}
-
 		MsgDialogType type = {};
 		type.se_mute_on     = true;
 		type.disable_cancel = true;
@@ -42,48 +34,41 @@ namespace rsx
 
 	void shader_loading_dialog_native::update_msg(u32 index, std::string msg)
 	{
-		if (!dlg) return;
 		dlg->progress_bar_set_message(index, std::move(msg));
 		owner->flip({});
 	}
 
 	void shader_loading_dialog_native::inc_value(u32 index, u32 value)
 	{
-		if (!dlg) return;
 		dlg->progress_bar_increment(index, static_cast<f32>(value));
 		owner->flip({});
 	}
 
 	void shader_loading_dialog_native::set_value(u32 index, u32 value)
 	{
-		if (!dlg) return;
 		dlg->progress_bar_set_value(index, static_cast<f32>(value));
 		owner->flip({});
 	}
 
 	void shader_loading_dialog_native::set_limit(u32 index, u32 limit)
 	{
-		if (!dlg) return;
 		dlg->progress_bar_set_limit(index, limit);
 		owner->flip({});
 	}
 
 	void shader_loading_dialog_native::refresh()
 	{
-		if (!dlg) return;
 		dlg->refresh();
 	}
 
 	void shader_loading_dialog_native::close()
 	{
-		if (!dlg) return;
 		dlg->return_code = CELL_OK;
 		dlg->close(false, false);
 	}
 
 	void shader_loading_dialog_native::enable_hold_to_skip()
 	{
-		if (!dlg) return;
 		dlg->show_gauge_button(true, [skip_requested = m_skip_requested]()
 		{
 			rsx_log.notice("User requested to skip shader loading");

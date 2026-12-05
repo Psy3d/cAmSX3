@@ -85,13 +85,6 @@ void progress_dialog_server::operator()()
 				}
 			}
 
-			// cAmSX3: no progress dialog ("Compiling PPU Modules", "Building SPU Cache") unless the
-			// player turned the compile notices on. The work and its bookkeeping run the same.
-			if (!g_cfg.misc.show_ppu_compilation_hint)
-			{
-				return;
-			}
-
 			if (manager)
 			{
 				MsgDialogType type{};
@@ -161,7 +154,7 @@ void progress_dialog_server::operator()()
 
 		create_native_dialog(text0, &show_overlay_message);
 
-		if (!show_overlay_message && !native_dlg && g_cfg.misc.show_ppu_compilation_hint && (dlg = g_emu_callbacks.get_msg_dialog()))
+		if (!show_overlay_message && !native_dlg && (dlg = g_emu_callbacks.get_msg_dialog()))
 		{
 			dlg->type.se_normal          = true;
 			dlg->type.bg_invisible       = true;

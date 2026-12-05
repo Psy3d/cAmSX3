@@ -606,7 +606,7 @@ val EN: Map<String, String> = mapOf(
     "overlay.shaderHint.label" to "Show when shaders compile",
     "overlay.shaderHint.desc" to "A spinner in the bottom-left corner while new shaders compile, which is what a first-run stutter usually is.",
     "overlay.spuHint.label" to "Show when game code compiles",
-    "overlay.spuHint.desc" to "\"Compiling SPU / PPU\" notices while a game's code compiles the first time it runs.",
+    "overlay.spuHint.desc" to "Small \"Compiling\" notices that pop up during play. The progress screen on a game's first boot always shows.",
     "packages.licence.remove" to "Remove",
     "app.savedata.manage" to "Manage save data",
     "app.savedata.manage.desc" to "Delete saved games. Nothing else on the device can remove them.",
