@@ -156,6 +156,8 @@ private val LICENSE_FILES = listOf(
     "licenses/open_source_licenses.json",
     // Only the GitHub flavor has this one; the Play build does not bundle what it lists.
     "licenses/open_source_licenses_github.json",
+    // cAmSX3's own additions (the Russo One font, OFL-1.1, which asks for its licence to ship with it).
+    "licenses/camsx3_licenses.json",
 )
 
 private fun loadLicenses(context: Context): List<License> =

@@ -269,6 +269,12 @@ fun CamHud() {
             Sparkline(frameTimes.value)
             Spacer(Modifier.height(3.dp))
             Text(Hud.driverLabel, style = mono.copy(fontSize = 11.sp, color = Ps3Blue), maxLines = 1)
+            // Our build's version, in Namco red.
+            Text(
+                "cAmSX3 ${com.armsx2.BuildConfig.VERSION_NAME}",
+                style = mono.copy(fontSize = 11.sp, color = CamRed),
+                maxLines = 1,
+            )
             if (preset == Hud.Preset.Full) {
                 Spacer(Modifier.height(4.dp))
                 StatRow("CPU", s.cpuLoad?.let { "%3d%%".format(it) }, s.cpuTemp, mono)
