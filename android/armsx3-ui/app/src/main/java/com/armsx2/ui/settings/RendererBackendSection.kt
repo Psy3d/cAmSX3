@@ -49,11 +49,12 @@ fun RendererBackendSection(state: MutableState<Settings>) {
         }
     }
     // No Software: RPCS3 has no PS3 software renderer (that was ARMSX2's PCSX2 one). A title
-    // still saved with it boots Vulkan, and shows here as Auto, which is the same thing.
-    val rendererIds = listOf("auto", "opengl", "vulkan")
+    // still saved with it boots Vulkan. No Auto either: cAmSX3 runs Vulkan unless the player picks
+    // OpenGL, so a leftover "auto" (or "software") shows as Vulkan.
+    val rendererIds = listOf("vulkan", "opengl")
     SegmentedRow(
         label = str("backend.graphicsApi.label"),
-        options = listOf(str("backend.renderer.auto"), "OpenGL", "Vulkan"),
+        options = listOf("Vulkan", "OpenGL"),
         selectedIndex = rendererIds.indexOf(settings.renderer).coerceAtLeast(0),
         // The Vulkan driver pick stays when another renderer is chosen. Clearing it here (an ARMSX2
         // leftover) put a game back on the stock driver the moment someone tried OpenGL, and

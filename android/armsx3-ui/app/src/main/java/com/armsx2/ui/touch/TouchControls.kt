@@ -38,6 +38,7 @@ object TouchControls {
     /** Legacy show/hide pref — only read now, to seed [KEY_PAUSE_TAP_REVEAL] once. */
     private const val KEY_SHOW_PAUSE = "touch.showPauseButton"
     private const val KEY_PAUSE_TAP_REVEAL = "touch.pauseTapToReveal"
+    private const val KEY_PAUSE_TAP_REVEAL_MIGRATED = "touch.migrated.pauseTapRevealOn"
     /** Pass 1 missed per-game layouts, pass 2 swept them, pass 3 moves the button inboard of the
      *  R1/R2 column — the corner spot pass 2 used sat on top of R2. */
     private const val KEY_PAUSE_TOPRIGHT_MIGRATED_3 = "touch.migrated.pauseTopRight3"
@@ -932,8 +933,15 @@ object TouchControls {
         // #357: show/hide became tap-to-reveal (inverted). Seed the new pref from the old one so
         // anyone who had the button hidden keeps it hidden — now as tap-to-reveal, which still
         // opens the menu. Defaults chain to false (glyph visible) for everyone else.
-        pauseTapToReveal.value = MainActivityRuntime.prefs.getBoolean(
-            KEY_PAUSE_TAP_REVEAL, !MainActivityRuntime.prefs.getBoolean(KEY_SHOW_PAUSE, true))
+        // cAmSX3: tap to reveal is the default (clean screen for arcade play). One-time migration
+        // turns it on for existing installs too; after that the player's own choice sticks.
+        if (!MainActivityRuntime.prefs.getBoolean(KEY_PAUSE_TAP_REVEAL_MIGRATED, false)) {
+            MainActivityRuntime.prefs.edit()
+                .putBoolean(KEY_PAUSE_TAP_REVEAL, true)
+                .putBoolean(KEY_PAUSE_TAP_REVEAL_MIGRATED, true)
+                .apply()
+        }
+        pauseTapToReveal.value = MainActivityRuntime.prefs.getBoolean(KEY_PAUSE_TAP_REVEAL, true)
 
         // One-shot 2.4.7 defaults migration: existing users have saved prefs/layouts
         // that predate the new defaults (multi-touch was off, the Pressure button was

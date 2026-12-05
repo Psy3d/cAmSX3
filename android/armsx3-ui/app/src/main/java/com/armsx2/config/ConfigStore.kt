@@ -989,6 +989,33 @@ object ConfigStore {
         if (g.vsyncQueueSize == 0) saveGlobal(g.copy(vsyncQueueSize = 2))
     }
 
+    private const val KEY_RENDERER_VULKAN_MIGRATED = "config.migrated.rendererVulkan"
+    /**
+     * One-time: the Auto renderer is gone and Vulkan is the default. Moves a global "auto" (or the
+     * dead "software") to Vulkan and drops per-game "auto" entries, so those titles follow the
+     * global again. An explicit OpenGL pick, global or per-game, is left alone.
+     */
+    fun migrateRendererVulkan() {
+        val prefs = MainActivityRuntime.prefs
+        if (prefs.getBoolean(KEY_RENDERER_VULKAN_MIGRATED, false)) return
+        prefs.edit().putBoolean(KEY_RENDERER_VULKAN_MIGRATED, true).apply()
+        if (prefs.getString(KEY_GLOBAL, null) != null) {
+            val g = loadGlobal()
+            if (g.renderer != "opengl" && g.renderer != "vulkan") saveGlobal(g.copy(renderer = "vulkan"))
+        }
+        var changed = false
+        for ((key, raw) in prefs.all) {
+            if (!key.startsWith("config.game.") || raw !is String) continue
+            val stored = runCatching { JSONObject(raw) }.getOrNull() ?: continue
+            val r = stored.optString("renderer", "")
+            if (r != "auto" && r != "software") continue
+            stored.remove("renderer")
+            prefs.edit { if (stored.length() == 0) remove(key) else putString(key, stored.toString()) }
+            changed = true
+        }
+        if (changed) writeBackupMirror()
+    }
+
     /** Load the sparse per-game override blob, or null if there are none. */
     fun loadOverrides(serial: String): JSONObject? {
         val raw = MainActivityRuntime.prefs.getString(keyForGame(serial), null) ?: return null

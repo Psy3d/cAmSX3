@@ -179,7 +179,7 @@ open class MainActivityRuntime : ComponentActivity() {
         // Software cycle, plus Mali/Adreno-specific paths once those land).
         // `upscale` (1.0..5.0) still persists; it's exposed in the in-game
         // overlay's Renderer tab.
-        val renderer = mutableStateOf("auto")
+        val renderer = mutableStateOf("vulkan")
         val upscale = androidx.compose.runtime.mutableFloatStateOf(1.0f)
 
         /** Active custom Vulkan driver id (matches `CustomDriver.InstalledDriver.id`).
@@ -2187,6 +2187,8 @@ open class MainActivityRuntime : ComponentActivity() {
         runCatching { com.armsx2.config.ConfigStore.seedFreshInstallDefaults(applicationContext) }
         // One-time: existing capable devices also get the Low Latency default (matches fresh installs).
         runCatching { com.armsx2.config.ConfigStore.migrateLowLatencyOff(applicationContext) }
+        // One-time: Auto renderer removed, existing installs move to Vulkan.
+        runCatching { com.armsx2.config.ConfigStore.migrateRendererVulkan() }
         // Steer the renderer's Auto resolution to Vulkan HW on Adreno (tile-memory framebuffer-fetch
         // fast path); Mali/others stay on OpenGL. Sets a native flag GSUtil::GetPreferredRenderer reads
         // before the GS starts, so an explicit GL/SW pick still wins. Re-asserted each launch.
