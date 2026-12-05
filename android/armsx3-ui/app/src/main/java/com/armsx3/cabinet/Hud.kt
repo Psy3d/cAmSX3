@@ -280,7 +280,8 @@ fun CamHud() {
             shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.9f), Offset(1.5f, 1.5f), 3f),
         )
         val small = osd.copy(fontSize = 11.sp)
-        val label = Color.White.copy(alpha = 0.55f)
+        // Labels in full white: the dim grey looked dull (user, 2026-12-05).
+        val label = Color.White
         Column(
             Modifier.background(Color.Black.copy(alpha = Hud.backing.value.alpha * 0.6f), RoundedCornerShape(8.dp))
                 .padding(horizontal = 8.dp, vertical = 5.dp),
@@ -299,9 +300,10 @@ fun CamHud() {
                 Sparkline(frameTimes.value)
             }
             Spacer(Modifier.height(3.dp))
-            // Version, device, driver: the bigger lines, in Bandai Namco's logo colours.
+            // Version, device, driver: the bigger lines. Red version, PS3-blue device, orange driver.
             OsdLine(osd, "cAmSX3 " to CamRed, com.armsx2.BuildConfig.VERSION_NAME to CamRed)
-            OsdLine(osd, "Device:" to label, deviceName to Color.White)
+            // PS3 blue: white value on a white label didn't read (user, 2026-12-05).
+            OsdLine(osd, "Device:" to label, deviceName to Ps3Blue)
             OsdLine(osd, "Driver:" to label, Hud.driverLabel to NamcoOrange)
             if (preset == Hud.Preset.Full) {
                 Spacer(Modifier.height(3.dp))
