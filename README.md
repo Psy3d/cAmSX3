@@ -20,8 +20,7 @@ Requirements
 Supported devices
 -----------------
 
-- **Focus: high-end Snapdragon only.** That means a Qualcomm QCS8550 with an Adreno 740 GPU, or something
-  stronger.
+- **Focus: high-end Snapdragon only.** That means a Qualcomm QCS8550 with an Adreno 740 GPU **and above**.
 - **Tested only on:** the AYN Odin 3 Ultra and the Retroid Pocket Nova.
 - **Mali (and other non-Adreno) devices are not supported.** If it works on yours, it works. If it doesn't,
   it doesn't. Please don't file bugs for them.
