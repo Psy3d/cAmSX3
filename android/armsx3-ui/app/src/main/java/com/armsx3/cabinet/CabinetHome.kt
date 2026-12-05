@@ -442,10 +442,16 @@ private fun SectionTabs(section: CabinetSection, sections: List<CabinetSection>,
             }
             sections.forEachIndexed { i, s ->
                 val on = s == section
+                // Namco System 3xx in Namco red, PlayStation 3 in PS blue (user); Recently Played white.
+                val tint = when (s) {
+                    CabinetSection.Arcade -> CamRed
+                    CabinetSection.Ps3 -> Ps3Blue
+                    else -> Color.White
+                }
                 if (i > 0) Spacer(Modifier.width(gap.dp))
                 Text(
                     s.label,
-                    color = if (on) Color.White else Color.White.copy(alpha = 0.45f),
+                    color = if (on) tint else tint.copy(alpha = 0.5f),
                     fontSize = fontSize.sp,
                     maxLines = 1,
                     softWrap = false,
@@ -457,7 +463,7 @@ private fun SectionTabs(section: CabinetSection, sections: List<CabinetSection>,
                             if (on) {
                                 val w = 26.dp.toPx()
                                 drawRect(
-                                    CamRed,
+                                    if (s == CabinetSection.Ps3) Ps3Blue else CamRed,
                                     topLeft = androidx.compose.ui.geometry.Offset((size.width - w) / 2f, size.height + 5.dp.toPx()),
                                     size = androidx.compose.ui.geometry.Size(w, 2.dp.toPx()),
                                 )
