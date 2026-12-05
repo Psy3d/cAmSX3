@@ -68,6 +68,8 @@ object ConfigStore {
     // cAmSX3: EmuCoreC's audio and pacing defaults (Cubeb, Frame limit PS3 Native). Only players
     // still on the old defaults move; a deliberate choice is kept.
     private const val KEY_CAMSX3_EMUC_DEFAULTS = "camsx3.migrated.emucDefaults"
+    // cAmSX3: the shader / SPU compile notices default off; turn them off once on existing installs.
+    private const val KEY_CAMSX3_COMPILE_HINTS_OFF = "camsx3.migrated.compileHintsOff"
     private const val KEY_ATOMIC_DMA_OFF = "config.migrated.atomicDmaStoresOff"
     // Bumped: the first pass recorded only Vblank Rate, which did not hold on its own.
     private const val KEY_VBLANK_60 = "config.migrated.frameCap60"
@@ -444,6 +446,16 @@ object ConfigStore {
                 dirty = true
             }
             MainActivityRuntime.prefs.edit { putBoolean(KEY_CAMSX3_EMUC_DEFAULTS, true) }
+        }
+
+        // cAmSX3 (2026-12-05): the user asked for the shader / SPU compile notices off globally.
+        // Once only; a player who turns them back on keeps that.
+        if (!MainActivityRuntime.prefs.getBoolean(KEY_CAMSX3_COMPILE_HINTS_OFF, false)) {
+            if (raw != null && (parsed.ps3.showShaderCompileHint || parsed.ps3.showSpuCompileHint)) {
+                parsed = parsed.copy(ps3 = parsed.ps3.copy(showShaderCompileHint = false, showSpuCompileHint = false))
+                dirty = true
+            }
+            MainActivityRuntime.prefs.edit { putBoolean(KEY_CAMSX3_COMPILE_HINTS_OFF, true) }
         }
 
         // The ARM64 block checksum is fixed, so the full-compare workaround can go.

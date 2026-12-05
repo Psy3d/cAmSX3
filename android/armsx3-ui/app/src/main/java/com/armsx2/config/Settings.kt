@@ -224,8 +224,9 @@ data class Ps3Settings(
      *  off by default and the UI says so plainly. */
     val silenceAllLogs: Boolean = false,
     // On-screen notices while shaders and SPU code compile during play (core Miscellaneous).
-    val showShaderCompileHint: Boolean = true,
-    val showSpuCompileHint: Boolean = true,
+    // cAmSX3: off by default (user, 2026-12-05).
+    val showShaderCompileHint: Boolean = false,
+    val showSpuCompileHint: Boolean = false,
     val netEnabled: Boolean = false,
     /** Net/PSN status: 0 = Disconnected, 1 = Simulated, 2 = RPCN.
      *

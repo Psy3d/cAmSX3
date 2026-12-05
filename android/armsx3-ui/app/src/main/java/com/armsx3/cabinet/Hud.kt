@@ -268,7 +268,7 @@ fun CamHud() {
             Spacer(Modifier.height(3.dp))
             Sparkline(frameTimes.value)
             Spacer(Modifier.height(3.dp))
-            Text(Hud.driverLabel, style = mono.copy(fontSize = 11.sp, color = Color.White.copy(alpha = 0.55f)), maxLines = 1)
+            Text(Hud.driverLabel, style = mono.copy(fontSize = 11.sp, color = Ps3Blue), maxLines = 1)
             if (preset == Hud.Preset.Full) {
                 Spacer(Modifier.height(4.dp))
                 StatRow("CPU", s.cpuLoad?.let { "%3d%%".format(it) }, s.cpuTemp, mono)
