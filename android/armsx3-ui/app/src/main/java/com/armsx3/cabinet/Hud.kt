@@ -183,6 +183,19 @@ private object HwStats {
     }
 }
 
+/** "AYN Odin3", "Retroid Pocket 5": the maker (short ones in capitals) and the model, without
+ *  repeating the maker when the model already starts with it. */
+private val deviceName: String by lazy {
+    val maker = android.os.Build.MANUFACTURER.orEmpty().trim()
+    val model = android.os.Build.MODEL.orEmpty().trim()
+    val shownMaker = if (maker.length <= 4) maker.uppercase() else maker.replaceFirstChar { it.uppercase() }
+    when {
+        maker.isEmpty() -> model
+        model.startsWith(maker, ignoreCase = true) -> model
+        else -> "$shownMaker $model"
+    }
+}
+
 private val Good = Color(0xFF8BD450)
 private val Warn = Color(0xFFF2B33D)
 private val Bad = Color(0xFFFF5A55)
@@ -275,6 +288,8 @@ fun CamHud() {
                 style = mono.copy(fontSize = 11.sp, color = CamRed),
                 maxLines = 1,
             )
+            // The device, as Android names it (e.g. "AYN Odin3").
+            Text(deviceName, style = mono.copy(fontSize = 11.sp), maxLines = 1)
             if (preset == Hud.Preset.Full) {
                 Spacer(Modifier.height(4.dp))
                 StatRow("CPU", s.cpuLoad?.let { "%3d%%".format(it) }, s.cpuTemp, mono)
