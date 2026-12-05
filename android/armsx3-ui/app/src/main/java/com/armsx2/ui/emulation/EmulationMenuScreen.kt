@@ -779,6 +779,27 @@ private fun MenuTab(
     }
 }
 
+/** cAmSX3: a flat eye for the header's peek button, drawn like the rail icons. */
+@Composable
+private fun PeekGlyph(color: androidx.compose.ui.graphics.Color, modifier: Modifier) {
+    androidx.compose.foundation.Canvas(modifier) {
+        val u = size.minDimension / 24f
+        val line = androidx.compose.ui.graphics.drawscope.Stroke(
+            width = 2f * u,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            join = androidx.compose.ui.graphics.StrokeJoin.Round,
+        )
+        val lid = androidx.compose.ui.graphics.Path().apply {
+            moveTo(2f * u, 12f * u)
+            quadraticTo(12f * u, 1f * u, 22f * u, 12f * u)
+            quadraticTo(12f * u, 23f * u, 2f * u, 12f * u)
+            close()
+        }
+        drawPath(lid, color, style = line)
+        drawCircle(color, 3.5f * u, androidx.compose.ui.geometry.Offset(12f * u, 12f * u))
+    }
+}
+
 /**
  * cAmSX3: flat line icons for the rail, drawn in one colour (Namco red when selected, white
  * otherwise, from the theme). They replace ARMSX3's colour emoji, which clashed with the
@@ -941,7 +962,7 @@ private fun MenuHeader(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
         ) {
             Box(Modifier.padding(horizontal = 11.dp, vertical = 9.dp)) {
-                Text("👁", fontSize = 19.sp)
+                PeekGlyph(MaterialTheme.colorScheme.onSurface, Modifier.size(24.dp))
             }
         }
 
