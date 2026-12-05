@@ -603,7 +603,10 @@ private fun GameFacts(game: GameInfo, modifier: Modifier, compact: Boolean = fal
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                "Back = Test · LS click = Coin · RS click = Service",
+                // Gun games: RS click flips Always fire in play (com.armsx3.AutoFire.IN_GAME_KEY).
+                if (com.armsx3.AutoFire.supports(CamGames.id(game)))
+                    "Back = Test · LS click = Coin · RS click = Always fire"
+                else "Back = Test · LS click = Coin · RS click = Service",
                 color = Color.White.copy(alpha = 0.45f),
                 fontSize = if (compact) 11.sp else 13.sp,
                 lineHeight = if (compact) 15.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
@@ -686,7 +689,8 @@ private fun HintBar(position: String, multiSection: Boolean, scanning: Boolean, 
             val on = com.armsx3.AutoFire.enabled(autoFireId)
             Box(Modifier.tap { CabinetState.toggleAutoFire() }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Back", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    // Namco red so the one game-specific option stands out from the nav hints.
+                    Text("Back", color = CamRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.width(6.dp))
                     Text("Always fire", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
                     Spacer(Modifier.width(6.dp))

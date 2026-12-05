@@ -62,9 +62,30 @@ object AutoFire {
     @Volatile private var codes: IntArray = IntArray(0)
     private var down = false
 
+    // The running gun game, and whether its Always fire is on right now. Stage selects (Dark Escape,
+    // Deadstorm Pirates) need it off, so it can be flipped in play with [IN_GAME_KEY].
+    @Volatile private var runningId: String? = null
+    @Volatile private var live = false
+    @Volatile private var keyFree = false
+
+    /** Right stick click (R3), the same in all four. X was out: Razing Storm's pedal uses Square.
+     *  R3 was Service (a free credit), which these four give up; Coin stays on L3. */
+    const val IN_GAME_KEY = KeyEvent.KEYCODE_BUTTON_THUMBR
+
+    /** True when [keyCode] is the in-game Always fire switch for the gun game that's running. */
+    fun isInGameToggle(keyCode: Int): Boolean = keyCode == IN_GAME_KEY && runningId != null && keyFree
+
+    /** Flip Always fire for the running gun game. The choice is saved, so the cabinet shows it too. */
+    fun toggleInGame(): Boolean? {
+        val id = runningId ?: return null
+        toggle(id)
+        live = enabled(id)
+        return live
+    }
+
     private val tick = object : Runnable {
         override fun run() {
-            val active = MainActivityRuntime.eState.value == EmuState.RUNNING &&
+            val active = live && MainActivityRuntime.eState.value == EmuState.RUNNING &&
                 !com.armsx2.ui.WindowImpl.overlayVisible.value
             if (active) {
                 down = !down
@@ -81,16 +102,21 @@ object AutoFire {
         codes.forEach { runCatching { Rpcs3Bridge.setPadButton(0, it, 0, pressed) } }
     }
 
-    /** Before a boot: start pulsing if [bootPath] is a gun game with Always fire on. */
+    /** Before a boot: get ready if [bootPath] is a gun game; pulse at once if its Always fire is on. */
     fun arm(context: Context, configDir: File, bootPath: String) {
         handler.post {
             stopTicking()
             val id = SHOOTERS.keys.firstOrNull { bootPath.contains(it, ignoreCase = true) } ?: return@post
-            if (!enabled(id)) return@post
             val buttons = SHOOTERS.getValue(id).mapNotNull { ArcadeControls.boundButton(context, id, it) }
             codes = buttons.mapNotNull { keycodeFor(it) }.distinct().toIntArray()
             if (codes.isEmpty()) return@post
-            ArcadePack.log(configDir, "Always fire: $id pulls ${buttons.joinToString { ArcadeControls.label(it) }}")
+            // R3 stays the game's if the player moved any action other than Service onto it.
+            val game = ArcadeControls.games.firstOrNull { it.id.equals(id, ignoreCase = true) }
+            keyFree = game?.actions?.none { it.key != "service" && ArcadeControls.boundButton(context, id, it.key) == "R3" } ?: false
+            runningId = id
+            live = enabled(id)
+            ArcadePack.log(configDir, "Always fire: $id pulls ${buttons.joinToString { ArcadeControls.label(it) }}" +
+                " (${if (live) "on" else "off"}; R3 toggles in play: $keyFree)")
             handler.post(tick)
         }
     }
@@ -105,6 +131,9 @@ object AutoFire {
         if (down) press(false)
         down = false
         codes = IntArray(0)
+        runningId = null
+        live = false
+        keyFree = false
     }
 
     /** A usio.yml pad button name to the Android keycode the bridge takes (A = Cross, as in Rpcs3Bridge). */

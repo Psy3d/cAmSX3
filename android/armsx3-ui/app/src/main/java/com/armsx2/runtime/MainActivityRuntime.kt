@@ -3382,6 +3382,21 @@ open class MainActivityRuntime : ComponentActivity() {
                 return true
             }
         }
+        // cAmSX3: in a gun game, right stick click flips Always fire while playing (stage selects in
+        // Dark Escape / Deadstorm Pirates need it off). Swallowed both ways so it never reaches the pad.
+        if (com.armsx3.AutoFire.isInGameToggle(kc) && eState.value == EmuState.RUNNING &&
+            !WindowImpl.overlayVisible.value && !WindowImpl.showLibrary.value
+        ) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                com.armsx3.AutoFire.toggleInGame()?.let { on ->
+                    lastHotkeyToast?.cancel()
+                    lastHotkeyToast = android.widget.Toast.makeText(
+                        this, if (on) "Always fire ON" else "Always fire OFF", android.widget.Toast.LENGTH_SHORT,
+                    ).also { it.show() }
+                }
+            }
+            return true
+        }
         // Pressure modifier (hold): while the bound button is down, pressure-capable
         // PS2 buttons report a soft press (see sendKeyAction / TouchControls). Consume
         // it so it's neither forwarded to the PS2 nor fired as a one-shot hotkey.
