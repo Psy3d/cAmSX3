@@ -45,6 +45,10 @@ object ConfigStore {
     // One-time seed of the (now per-game) screen orientation + custom Vulkan driver from
     // their legacy global prefs, so updating doesn't reset a user's rotation lock or GPU driver.
     private const val KEY_ORIENTATION_DRIVER_MIGRATED = "config.migrated.orientationDriver"
+    // cAmSX3: one-time move of the global orientation from "Device" to Landscape.
+    private const val KEY_CAMSX3_LANDSCAPE = "config.migrated.camsx3Landscape"
+    // cAmSX3: one-time Multithreaded RSX on for the handhelds we test on.
+    private const val KEY_CAMSX3_MTRSX = "config.migrated.camsx3MtRsx"
     // One-time flip of existing saves to the new Adreno framebuffer-fetch default-on.
     // One-time seed of the (now per-game) output-scaler fields from their legacy
     // global-only prefs, so updating doesn't reset a user's display resolution.
@@ -864,6 +868,26 @@ object ConfigStore {
                 dirty = true
             }
             MainActivityRuntime.prefs.edit { putBoolean(KEY_ORIENTATION_DRIVER_MIGRATED, true) }
+        }
+
+        // cAmSX3: every game is 16:9, so the global orientation starts as Landscape. Saves
+        // still on "Device" (0) move once; a later choice of the player's is kept.
+        if (!MainActivityRuntime.prefs.getBoolean(KEY_CAMSX3_LANDSCAPE, false)) {
+            if (parsed.orientation == 0) {
+                parsed = parsed.copy(orientation = 1)
+                dirty = true
+            }
+            MainActivityRuntime.prefs.edit { putBoolean(KEY_CAMSX3_LANDSCAPE, true) }
+        }
+
+        // cAmSX3: Multithreaded RSX on for the AYN Odin 3, Anbernic RG 477V and Retroid
+        // Pocket Nova, once. Global only, so the player can still turn it off.
+        if (!MainActivityRuntime.prefs.getBoolean(KEY_CAMSX3_MTRSX, false)) {
+            if (com.armsx2.DeviceTier.isMtRsxHandheld() && !parsed.ps3.multithreadedRsx) {
+                parsed = parsed.copy(ps3 = parsed.ps3.copy(multithreadedRsx = true))
+                dirty = true
+            }
+            MainActivityRuntime.prefs.edit { putBoolean(KEY_CAMSX3_MTRSX, true) }
         }
 
         // Adreno framebuffer-fetch is now default-on. Flip existing global saves that

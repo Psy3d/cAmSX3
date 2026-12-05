@@ -31,6 +31,17 @@ object DeviceTier {
      *  first-run wizard defaults and the Low-End preset. */
     fun mtvuDefault(): Boolean = coreCount() >= 6
 
+    /** cAmSX3: handhelds that get Multithreaded RSX on by default: AYN Odin 3 ("Odin3"),
+     *  Anbernic RG 477V and Retroid Pocket Nova ("Retroid Pocket Nova"). Matched on the
+     *  model with spaces, dashes and underscores removed. */
+    fun isMtRsxHandheld(): Boolean = try {
+        val id = (Build.MODEL.orEmpty() + "|" + Build.DEVICE.orEmpty())
+            .lowercase().replace(Regex("[^a-z0-9|]"), "")
+        listOf("odin3", "rg477v", "477v", "pocketnova").any { it in id }
+    } catch (_: Throwable) {
+        false
+    }
+
     /** Total physical RAM in bytes, or Long.MAX_VALUE if it can't be read (so a
      *  bad read never trips the low-RAM branch). */
     private fun totalMemBytes(context: Context): Long = try {

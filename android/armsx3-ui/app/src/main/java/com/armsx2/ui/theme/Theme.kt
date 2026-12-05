@@ -347,9 +347,20 @@ object LibraryBackgroundColorPreferences {
 object LauncherOrientationPreferences {
     private const val Key = "ui.launcherOrientation"
 
-    val mode = mutableStateOf(0)  // 0 = Device (system default) — preserves prior behavior
+    private const val LandscapeMigrated = "ui.launcherOrientation.camsx3Landscape"
 
-    fun load() { mode.value = MainActivityRuntime.prefs.getInt(Key, 0).coerceIn(0, 3) }
+    // cAmSX3: 1 = Landscape by default; all the games are 16:9.
+    val mode = mutableStateOf(1)
+
+    fun load() {
+        val prefs = MainActivityRuntime.prefs
+        // One-time move of a saved "Device" (0) to Landscape; a later choice is kept.
+        if (!prefs.getBoolean(LandscapeMigrated, false)) {
+            if (prefs.getInt(Key, 0) == 0) prefs.edit { putInt(Key, 1) }
+            prefs.edit { putBoolean(LandscapeMigrated, true) }
+        }
+        mode.value = prefs.getInt(Key, 1).coerceIn(0, 3)
+    }
 
     fun set(value: Int) {
         val v = value.coerceIn(0, 3)
