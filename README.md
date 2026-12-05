@@ -15,8 +15,16 @@ Requirements
 ------------
 
 - Android 13 or newer, arm64, Vulkan.
-- Made and tested on Snapdragon (Adreno). Mali is not tested.
 - PS3 firmware and your own game dumps. Nothing copyrighted is included.
+
+Supported devices
+-----------------
+
+- **Focus: high-end Snapdragon only.** That means a Qualcomm QCS8550 with an Adreno 740 GPU, or something
+  stronger.
+- **Tested only on:** the AYN Odin 3 Ultra and the Retroid Pocket Nova.
+- **Mali (and other non-Adreno) devices are not supported.** If it works on yours, it works. If it doesn't,
+  it doesn't. Please don't file bugs for them.
 
 Setup, controls and the game list are in [docs/GUIDE.md](docs/GUIDE.md).
 
