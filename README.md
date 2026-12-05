@@ -14,7 +14,8 @@ If you paid for it, you were scammed.
 Requirements
 ------------
 
-- arm64 Android device with Vulkan.
+- Android 13 or newer, arm64, Vulkan.
+- Made and tested on Snapdragon (Adreno). Mali is not tested.
 - PS3 firmware and your own game dumps. Nothing copyrighted is included.
 
 Setup, controls and the game list are in [docs/GUIDE.md](docs/GUIDE.md).
@@ -27,5 +28,8 @@ GPL-2.0-only, the same as RPCS3. See [LICENSE](LICENSE).
 Notes
 -----
 
+- Built for private use. Since we made it anyway, might as well share it.
+- Thanks to [ARMSX3](https://github.com/ARMSX2/ARMSX3), and it goes without saying,
+  [RPCS3](https://github.com/RPCS3/rpcs3).
 - "cAm" means "Clone Arcade Machine". Made by Psy3d with Claude.
 - Not affiliated with Sony or Bandai Namco.
