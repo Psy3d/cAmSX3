@@ -46,8 +46,8 @@ object PauseMusic {
     private const val FadeOutMs = 500L
     private const val FadeSteps = 32
 
-    /** On by default — the menu was silent and this fills it; the toggle turns it off. */
-    val enabled = mutableStateOf(true)
+    /** cAmSX3: off by default, and only a user-imported track plays (nothing is bundled). */
+    val enabled = mutableStateOf(false)
     val volumePercent = mutableStateOf(DefaultVolumePercent)
     /** Display name of an imported track, or null when using the bundled one. */
     val customName = mutableStateOf<String?>(null)
@@ -111,7 +111,7 @@ object PauseMusic {
         java.io.File(context.filesDir, "pause_music_custom")
 
     fun load() {
-        enabled.value = MainActivityRuntime.prefs.getBoolean(EnabledKey, true)
+        enabled.value = MainActivityRuntime.prefs.getBoolean(EnabledKey, false)
         volumePercent.value = MainActivityRuntime.prefs.getInt(VolumeKey, DefaultVolumePercent)
         customName.value = MainActivityRuntime.prefs.getString(CustomNameKey, null)
     }
@@ -196,6 +196,9 @@ object PauseMusic {
             }
             return
         }
+        // cAmSX3 bundles no track (ARMSX3's was removed): without the user's own, silence.
+        val custom = customFile(context)
+        if (customName.value == null || custom.length() <= 0L) return
         val created = runCatching {
             MediaPlayer().apply {
                 setAudioAttributes(
@@ -204,15 +207,7 @@ object PauseMusic {
                         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                         .build()
                 )
-                val custom = customFile(context)
-                if (customName.value != null && custom.length() > 0L) {
-                    setDataSource(custom.absolutePath)
-                } else {
-                    setDataSource(
-                        context,
-                        android.net.Uri.parse("android.resource://${context.packageName}/${R.raw.pause_music}"),
-                    )
-                }
+                setDataSource(custom.absolutePath)
                 isLooping = true
                 setVolume(0f, 0f) // start silent; fadeIn() ramps up
                 prepare()

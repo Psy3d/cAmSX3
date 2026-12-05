@@ -41,7 +41,7 @@ object LibraryMusic {
     private const val PlayerVolumeKey = "ui.libraryMusic.playerVolume"
     private const val DefaultVolumePercent = 15
 
-    val enabled = mutableStateOf(true)
+    val enabled = mutableStateOf(false)
 
     /** 0..100, backs the App-settings slider. Applied live to the running player. */
     val volumePercent = mutableStateOf(DefaultVolumePercent)
@@ -155,7 +155,7 @@ object LibraryMusic {
     private var pausedForFocus = false
 
     fun load() {
-        enabled.value = MainActivityRuntime.prefs.getBoolean(EnabledKey, true)
+        enabled.value = MainActivityRuntime.prefs.getBoolean(EnabledKey, false) // cAmSX3: off by default
         volumePercent.value = MainActivityRuntime.prefs.getInt(VolumeKey, DefaultVolumePercent)
         customName.value = MainActivityRuntime.prefs.getString(CustomNameKey, null)
         queue.value = runCatching {
@@ -488,6 +488,8 @@ object LibraryMusic {
             decodeThenPlay(context, song)
             return
         }
+        // cAmSX3 bundles no track (ARMSX3's was removed): without the user's own music, silence.
+        if (song == null && (customName.value == null || customFile(context).length() <= 0L)) return
         val am = audioManager(context)
         // Skip the "someone else is playing" deference when forced — a user-initiated track
         // change is an explicit request to hear our music now (see restart()).
@@ -519,13 +521,8 @@ object LibraryMusic {
                         decodeThenPlay(context, song)
                         true
                     }
-                } else if (customName.value != null && custom.length() > 0L) {
-                    setDataSource(custom.absolutePath)
                 } else {
-                    setDataSource(
-                        context,
-                        android.net.Uri.parse("android.resource://${context.packageName}/${R.raw.library_music}"),
-                    )
+                    setDataSource(custom.absolutePath)
                 }
                 applyLooping(this)
                 setVolume(gain(), gain())

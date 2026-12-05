@@ -16,12 +16,9 @@ import java.io.File
 /**
  * UI sound effects for the library/menu — the "console dashboard" blips (select, back, toggle…).
  *
- * Ships a bundled default set: short interface blips trimmed from obsydianx's "Interface SFX Pack
- * 1", released CC0 / public domain (https://obsydianx.itch.io/interface-sfx-pack-1). CC0 imposes no
- * attribution requirement, but we credit it in the About screen anyway.
- *
- * Each event can be OVERRIDDEN by importing a folder of named clips (see [Event.fileName]): a user
- * file wins over the built-in for that event, everything else keeps the default. Imported files are
+ * cAmSX3 ships NO clips (ARMSX3's bundled set was removed) and the setting is off by default.
+ * Sounds come only from importing a folder of named clips (see [Event.fileName]); an event with
+ * no imported clip is silent. Imported files are
  * copied into app-private storage (no persisted SAF grant needed) — nothing is redistributed, same
  * model as importing a texture pack, a skin, or a music track.
  *
@@ -39,25 +36,26 @@ object MenuSfx {
     private const val DefaultVolumePercent = 15
 
     /** UI events a sound binds to. [fileName] is the base name to use when importing a custom pack
-     *  (case- and extension-insensitive); [defaultRes] is the bundled fallback clip. */
-    enum class Event(val fileName: String, val defaultRes: Int, val altRes: Int = 0) {
-        NAV("nav", R.raw.sfx_nav_a, R.raw.sfx_nav_b), // alternates two soft ticks as the highlight moves
-        SELECT("select", R.raw.sfx_click),       // confirm / launch a game: a short click, not the old chime
-        SUBMENU("submenu", R.raw.sfx_submenu),   // open a settings menu / sub-screen
-        MENU_OPEN("menu", R.raw.sfx_menu),       // open the in-game pause menu
-        BACK("back", R.raw.sfx_back),
-        TOGGLE_ON("toggle_on", R.raw.sfx_toggle_on),
-        TOGGLE_OFF("toggle_off", R.raw.sfx_toggle_off),
-        RESET("reset", R.raw.sfx_reset),
-        SLIDER("slider", R.raw.sfx_nav_a, R.raw.sfx_nav_b), // shares the alternating nav ticks
-        SLEEP("sleep", R.raw.sfx_sleep),         // DS-lid-style chime when the device sleeps
-        WAKE("wake", R.raw.sfx_wake),            // chime when waking back to the app
-        POPUP_OPEN("popup_open", R.raw.sfx_popup_open),   // a dialog/popup appears (hardcore confirm, info)
-        POPUP_CLOSE("popup_close", R.raw.sfx_popup_close), // ...and dismisses
+     *  (case- and extension-insensitive). Nothing is bundled: no imported clip, no sound. */
+    enum class Event(val fileName: String) {
+        NAV("nav"), // alternates two soft ticks as the highlight moves
+        SELECT("select"),       // confirm / launch a game: a short click, not the old chime
+        SUBMENU("submenu"),   // open a settings menu / sub-screen
+        MENU_OPEN("menu"),       // open the in-game pause menu
+        BACK("back"),
+        TOGGLE_ON("toggle_on"),
+        TOGGLE_OFF("toggle_off"),
+        RESET("reset"),
+        SLIDER("slider"), // shares the alternating nav ticks
+        SLEEP("sleep"),         // DS-lid-style chime when the device sleeps
+        WAKE("wake"),            // chime when waking back to the app
+        POPUP_OPEN("popup_open"),   // a dialog/popup appears (hardcore confirm, info)
+        POPUP_CLOSE("popup_close"), // ...and dismisses
     }
 
-    /** On by default — the bundled sounds give the launcher its "personality" out of the box. */
-    val enabled = mutableStateOf(true)
+    /** cAmSX3: OFF by default, and no clips are bundled (ARMSX3's set was removed). Only a
+     *  user-imported pack can make a sound. */
+    val enabled = mutableStateOf(false)
     val volumePercent = mutableStateOf(DefaultVolumePercent)
     /** Name of an imported custom pack folder, or null when using the bundled defaults. */
     val packName = mutableStateOf<String?>(null)
@@ -67,7 +65,7 @@ object MenuSfx {
     private var pool: SoundPool? = null
     /** event -> loaded SoundPool sample id. */
     private val sampleIds = HashMap<Event, Int>()
-    /** Second sample for events with an [Event.altRes] (NAV/SLIDER): [play] alternates between
+    /** Second sample (unused since the bundled set was removed; stays empty): [play] alternates between
      *  this and the primary so a fast walk/drag varies the tick instead of machine-gunning one. */
     private val altSampleIds = HashMap<Event, Int>()
     private var navAlt = false
@@ -88,7 +86,7 @@ object MenuSfx {
     private fun clipFile(context: Context, event: Event): File = File(sfxDir(context), event.fileName)
 
     fun load(context: Context) {
-        enabled.value = MainActivityRuntime.prefs.getBoolean(EnabledKey, true)
+        enabled.value = MainActivityRuntime.prefs.getBoolean(EnabledKey, false)
         volumePercent.value = MainActivityRuntime.prefs.getInt(VolumeKey, DefaultVolumePercent)
         packName.value = MainActivityRuntime.prefs.getString(PackNameKey, null)
         // Also when the launcher's own blips are off but the emulator still has a sound to
@@ -357,12 +355,11 @@ object MenuSfx {
         Event.entries.forEach { ev ->
             runCatching {
                 val custom = clipFile(context, ev)
-                val id = if (custom.length() > 0L) sp.load(custom.absolutePath, 1)
-                         else sp.load(context, ev.defaultRes, 1)
-                if (id != 0) sampleIds[ev] = id
-                // Second (alternating) sample: bundled-only. A custom "nav" import overrides the
-                // primary tick and alternates against this bundled hover tick.
-                if (ev.altRes != 0) sp.load(context, ev.altRes, 1).let { if (it != 0) altSampleIds[ev] = it }
+                // cAmSX3 bundles no clips: only an imported pack makes a sound.
+                if (custom.length() > 0L) {
+                    val id = sp.load(custom.absolutePath, 1)
+                    if (id != 0) sampleIds[ev] = id
+                }
             }.onFailure { Log.w(TAG, "load failed for ${ev.fileName}", it) }
         }
         pool = sp

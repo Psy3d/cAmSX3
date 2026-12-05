@@ -173,21 +173,8 @@ fun AboutScreen(
                         trailing = "›",
                         onOpen = onOpenLicenses,
                     )
-                    // The library music is CC0, so no attribution is legally required — the
-                    // author asks for credit and it costs nothing to give it.
-                    Text(
-                        str("app.credits.music"),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                    )
-                    // Bundled menu sound effects — also CC0, credited voluntarily.
-                    Text(
-                        str("app.credits.sfx"),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                    )
+                    // cAmSX3 bundles no music or menu sounds (ARMSX3's were removed), so there are
+                    // no audio credits to show.
                 }
             }
         }

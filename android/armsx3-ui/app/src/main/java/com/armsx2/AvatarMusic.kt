@@ -142,24 +142,10 @@ object AvatarMusic {
         apply(to)
     }
 
-    private fun create(context: Context): MediaPlayer? =
-        runCatching {
-            MediaPlayer().apply {
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                        .build()
-                )
-                setDataSource(context, android.net.Uri.parse("android.resource://${context.packageName}/${R.raw.avatar_music}"))
-                isLooping = true
-                setVolume(0f, 0f)
-                prepare()
-            }
-        }.onFailure { Log.w(TAG, "start failed", it) }.getOrNull()?.also {
-            player = it
-            level = 0f
-        }
+    /** cAmSX3: ARMSX3's avatar track was removed and nothing replaces it, so there is never a
+     *  player; [enter] sees null and leaves the menu music as it is. */
+    @Suppress("UNUSED_PARAMETER")
+    private fun create(context: Context): MediaPlayer? = null
 
     /** Done: this track goes, and the one it took over from has its whole share back. */
     private fun release() {

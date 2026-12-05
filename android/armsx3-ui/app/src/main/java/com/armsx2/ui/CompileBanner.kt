@@ -67,6 +67,8 @@ fun CompileBannerOverlay(scope: BoxScope) {
     // how many there are when the core knows (_armsx3_getPlayCompileState).
     val state = PlayCompile.state.intValue
     if (state <= 0) return
+    // cAmSX3: clutter-free by default. Shown only with the compile notices turned on.
+    if (!InGameOverlay.settingsState.value.ps3.showSpuCompileHint) return
     // XMB mode shows it as the console's notice (XmbNotices).
     if (com.armsx2.ui.xmb.XmbMode.active.value) return
     val done = (state and 0xffff) - 1

@@ -897,6 +897,7 @@ object Rpcs3Bridge {
                 "Silence All Logs" -> Rpcs3Settings.setSilenceAllLogs(asBool(value))
                 "Show shader compilation hint" -> Rpcs3Settings.setShaderCompilationHint(asBool(value))
                 "Show SPU compilation hint" -> Rpcs3Settings.setSpuCompilationHint(asBool(value))
+                "Show PPU compilation hint" -> Rpcs3Settings.setPpuCompilationHint(asBool(value))
                 else -> return false
             }
 

@@ -1185,6 +1185,9 @@ data class Settings(
         put("PS3/Misc", "Silence All Logs", "bool", ps3.silenceAllLogs.toString())
         put("PS3/Misc", "Show shader compilation hint", "bool", ps3.showShaderCompileHint.toString())
         put("PS3/Misc", "Show SPU compilation hint", "bool", ps3.showSpuCompileHint.toString())
+        // cAmSX3: the core's PPU notice had no setting of its own and was on (RPCS3 default). It
+        // follows the SPU compile notice toggle, which is off by default: clutter-free play.
+        put("PS3/Misc", "Show PPU compilation hint", "bool", ps3.showSpuCompileHint.toString())
         put("PS3/Overlay", "Enabled", "bool", ps3.overlayEnabled.toString())
         put("PS3/Overlay", "Detail level", "enum", ps3.overlayDetail.toString())
         put("PS3/Overlay", "Enable Framerate Graph", "bool", ps3.overlayFramerateGraph.toString())
