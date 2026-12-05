@@ -31,5 +31,6 @@ Notes
 - Built for private use. Since we made it anyway, might as well share it.
 - Thanks to [ARMSX3](https://github.com/ARMSX2/ARMSX3), and it goes without saying,
   [RPCS3](https://github.com/RPCS3/rpcs3).
-- "cAm" means "Clone Arcade Machine". Made by Psy3d with Claude.
+- Long story short, cAm stands for "Clone Arcade Machine".
+- Made by Psy3d with the friendly neighborhood A.I. bro Claude.
 - Not affiliated with Sony or Bandai Namco.
