@@ -1513,6 +1513,8 @@ private fun ResetAllSettingsRow() {
                 runCatching { com.armsx2.config.CoreSettingOverrides.forgetAll() }
                 // cAmSX3: our own HUD prefs go back to Off / top right / no plate.
                 runCatching { com.armsx3.cabinet.Hud.resetToDefaults() }
+                // and the cAmSX3 boot splash comes back on, as on a fresh install.
+                runCatching { BootLogoPreferences.set(true) }
 
                 // Push straight to the core when a game is live, the same way the per-tab reset
                 // does. Without this the UI shows defaults while the running VM keeps the old

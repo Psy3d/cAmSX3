@@ -53,6 +53,7 @@ object ConfigStore {
     private const val KEY_CAMSX3_LLVM = "config.migrated.camsx3LlvmThreads"
     // cAmSX3: one-time Compatible Savestate Mode off.
     private const val KEY_CAMSX3_SAVESTATE_OFF = "config.migrated.camsx3SavestateOff"
+    private const val KEY_CAMSX3_DMA_OFF = "config.migrated.camsx3AccurateDmaOff"
     // One-time flip of existing saves to the new Adreno framebuffer-fetch default-on.
     // One-time seed of the (now per-game) output-scaler fields from their legacy
     // global-only prefs, so updating doesn't reset a user's display resolution.
@@ -912,6 +913,17 @@ object ConfigStore {
                 dirty = true
             }
             MainActivityRuntime.prefs.edit { putBoolean(KEY_CAMSX3_SAVESTATE_OFF, true) }
+        }
+
+        // cAmSX3: Accurate SPU DMA back to its default (off) once more. It is easy to flip by
+        // accident from the pause menu's Options grid, and on the Odin 3 it was the one setting
+        // that differed while the cAm games' audio crackled (the SPUs mix the sound).
+        if (!MainActivityRuntime.prefs.getBoolean(KEY_CAMSX3_DMA_OFF, false)) {
+            if (parsed.ps3.accurateSpuDma) {
+                parsed = parsed.copy(ps3 = parsed.ps3.copy(accurateSpuDma = false))
+                dirty = true
+            }
+            MainActivityRuntime.prefs.edit { putBoolean(KEY_CAMSX3_DMA_OFF, true) }
         }
 
         // Adreno framebuffer-fetch is now default-on. Flip existing global saves that

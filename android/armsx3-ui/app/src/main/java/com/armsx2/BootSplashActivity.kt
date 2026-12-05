@@ -44,6 +44,11 @@ class BootSplashActivity : ComponentActivity() {
 
         preview = intent?.getBooleanExtra(BootIntro.EXTRA_PREVIEW, false) == true
         val prefs = getSharedPreferences("ARMSX2", MODE_PRIVATE)
+        // cAmSX3: the boot splash is part of the look, so one-time back ON for installs that
+        // had it switched off (ARMSX3 era / testing). The player can still turn it off after.
+        if (!prefs.getBoolean(KEY_SPLASH_ON_MIGRATED, false)) {
+            prefs.edit().putBoolean("ui.bootLogo", true).putBoolean(KEY_SPLASH_ON_MIGRATED, true).apply()
+        }
         val bootLogoEnabled = prefs.getBoolean("ui.bootLogo", true)
         // XMB mode plays the console's own boot animation in the app instead of this video.
         val xmbMode = prefs.getBoolean(com.armsx2.ui.xmb.XmbMode.PREF_KEY, false)
@@ -271,6 +276,7 @@ class BootSplashActivity : ComponentActivity() {
 
     private companion object {
         var playedThisProcess = false
+        const val KEY_SPLASH_ON_MIGRATED = "camsx3.migrated.bootSplashOn"
         const val HARD_TIMEOUT_MS = 6000L
         const val COMPLETION_GRACE_MS = 2000L
     }
