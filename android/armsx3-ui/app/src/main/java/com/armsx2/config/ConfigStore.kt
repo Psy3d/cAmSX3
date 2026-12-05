@@ -54,6 +54,7 @@ object ConfigStore {
     // cAmSX3: one-time Compatible Savestate Mode off.
     private const val KEY_CAMSX3_SAVESTATE_OFF = "config.migrated.camsx3SavestateOff"
     private const val KEY_CAMSX3_DMA_OFF = "config.migrated.camsx3AccurateDmaOff"
+    private const val KEY_CAMSX3_SGSR = "config.migrated.camsx3SgsrDefault"
     // One-time flip of existing saves to the new Adreno framebuffer-fetch default-on.
     // One-time seed of the (now per-game) output-scaler fields from their legacy
     // global-only prefs, so updating doesn't reset a user's display resolution.
@@ -924,6 +925,16 @@ object ConfigStore {
                 dirty = true
             }
             MainActivityRuntime.prefs.edit { putBoolean(KEY_CAMSX3_DMA_OFF, true) }
+        }
+
+        // cAmSX3: Scaling Mode default is now SGSR (3). Saves still on the old default, Bilinear (1),
+        // move once; any other choice the player made stays.
+        if (!MainActivityRuntime.prefs.getBoolean(KEY_CAMSX3_SGSR, false)) {
+            if (parsed.casMode == 1) {
+                parsed = parsed.copy(casMode = 3)
+                dirty = true
+            }
+            MainActivityRuntime.prefs.edit { putBoolean(KEY_CAMSX3_SGSR, true) }
         }
 
         // Adreno framebuffer-fetch is now default-on. Flip existing global saves that

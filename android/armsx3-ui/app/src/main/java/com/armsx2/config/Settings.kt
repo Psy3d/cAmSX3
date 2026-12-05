@@ -929,9 +929,10 @@ data class Settings(
      *  No EmuCore key mirrors this — see applyTo. */
     val shaderChainParams: Map<String, Map<String, Float>> = emptyMap(),
     /** EmuCore/GS/CASMode — GSCASMode: 0 Off / 1 Sharpen Only / 2 Sharpen + Resize. */
-    /** Scaling Mode row: 0 Nearest, 1 Bilinear, 2 FSR. Bilinear because that is what the
-     *  core has always actually used, and what RPCS3 itself defaults to. */
-    val casMode: Int = 1,
+    /** Scaling Mode row: 0 Nearest, 1 Bilinear, 2 FSR, 3 SGSR, 4 SGSR Edge Dir. cAmSX3 defaults to
+     *  3, SGSR (user, 2026-12-06): Qualcomm's upscaler, made for the Adreno devices this targets.
+     *  ConfigStore's camsx3SgsrDefault moves saves still on the old Bilinear default once. */
+    val casMode: Int = 3,
     /** SGSR edge sharpness, 0..200. 100 is Qualcomm's default. Separate from casSharpness
      *  because that one is natively clamped to 100 and cannot express this range. */
     val sgsrSharpness: Int = 100,
