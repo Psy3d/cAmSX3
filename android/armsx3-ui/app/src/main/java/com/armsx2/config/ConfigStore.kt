@@ -51,6 +51,8 @@ object ConfigStore {
     private const val KEY_CAMSX3_MTRSX = "config.migrated.camsx3MtRsx"
     // cAmSX3: one-time LLVM compile threads by RAM.
     private const val KEY_CAMSX3_LLVM = "config.migrated.camsx3LlvmThreads"
+    // cAmSX3: one-time Compatible Savestate Mode off.
+    private const val KEY_CAMSX3_SAVESTATE_OFF = "config.migrated.camsx3SavestateOff"
     // One-time flip of existing saves to the new Adreno framebuffer-fetch default-on.
     // One-time seed of the (now per-game) output-scaler fields from their legacy
     // global-only prefs, so updating doesn't reset a user's display resolution.
@@ -900,6 +902,16 @@ object ConfigStore {
                 dirty = true
             }
             MainActivityRuntime.prefs.edit { putBoolean(KEY_CAMSX3_LLVM, true) }
+        }
+
+        // cAmSX3: Compatible Savestate Mode now defaults off (no save states on the cAm boards,
+        // and it slows the SPUs). Saves still on the old default move once.
+        if (!MainActivityRuntime.prefs.getBoolean(KEY_CAMSX3_SAVESTATE_OFF, false)) {
+            if (parsed.ps3.savestateCompatibleMode) {
+                parsed = parsed.copy(ps3 = parsed.ps3.copy(savestateCompatibleMode = false))
+                dirty = true
+            }
+            MainActivityRuntime.prefs.edit { putBoolean(KEY_CAMSX3_SAVESTATE_OFF, true) }
         }
 
         // Adreno framebuffer-fetch is now default-on. Flip existing global saves that

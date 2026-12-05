@@ -56,8 +56,9 @@ object Hud {
     private const val KEY_PRESET = "camsx3.hud.preset"
     private const val KEY_CORNER = "camsx3.hud.corner"
     private const val KEY_BACKING = "camsx3.hud.backing"
+    private const val KEY_OFF_DEFAULT = "camsx3.hud.migrated.offDefault"
 
-    val preset = mutableStateOf(Preset.Minimal)
+    val preset = mutableStateOf(Preset.Off)
     val corner = mutableStateOf(Corner.TopRight)
 
     /** How dark the plate behind the HUD is. The numbers themselves stay fully opaque. */
@@ -73,14 +74,22 @@ object Hud {
         if (loaded) return
         loaded = true
         val prefs = MainActivityRuntime.prefs
-        val saved = prefs.getString(KEY_PRESET, null)
+        var saved = prefs.getString(KEY_PRESET, null)
         if (saved == null) {
             // First run of the cAmSX3 HUD: the RPCS3 overlay was the only one, so turn it off once
-            // and start on Minimal. Afterwards this is the player's choice.
-            prefs.edit().putString(KEY_PRESET, Preset.Minimal.name).apply()
+            // and start with no HUD (user, 2026-12-06: off by default, players turn it on).
+            prefs.edit().putString(KEY_PRESET, Preset.Off.name).apply()
             runCatching { com.armsx2.ui.InGameOverlay.setOsdMode(com.armsx2.ui.InGameOverlay.OsdMode.Off) }
+            saved = Preset.Off.name
+        } else if (!prefs.getBoolean(KEY_OFF_DEFAULT, false)) {
+            // Once: installs still on the old default (Minimal) move to Off.
+            if (saved == Preset.Minimal.name) {
+                prefs.edit().putString(KEY_PRESET, Preset.Off.name).apply()
+                saved = Preset.Off.name
+            }
         }
-        preset.value = Preset.entries.firstOrNull { it.name == (saved ?: Preset.Minimal.name) } ?: Preset.Minimal
+        prefs.edit().putBoolean(KEY_OFF_DEFAULT, true).apply()
+        preset.value = Preset.entries.firstOrNull { it.name == saved } ?: Preset.Off
         corner.value = Corner.entries.firstOrNull { it.name == prefs.getString(KEY_CORNER, null) } ?: Corner.TopRight
         backing.value = Backing.entries.firstOrNull { it.name == prefs.getString(KEY_BACKING, null) } ?: Backing.None
     }
@@ -102,9 +111,9 @@ object Hud {
         setPreset(e[((preset.value.ordinal + step) % e.size + e.size) % e.size])
     }
 
-    /** "Reset all settings": Minimal, top right, no plate. */
+    /** "Reset all settings": no HUD, top right, no plate. */
     fun resetToDefaults() {
-        setPreset(Preset.Minimal)
+        setPreset(Preset.Off)
         setCorner(Corner.TopRight)
         backing.value = Backing.None
         MainActivityRuntime.prefs.edit().putString(KEY_BACKING, Backing.None.name).apply()

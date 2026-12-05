@@ -110,8 +110,12 @@ data class Ps3Settings(
      *  settings -- a save that fails with "missing SPU setting" reads as broken, not as a
      *  setting waiting to be found. The costs are real and are stated on the switch: it slows
      *  the SPUs while it is on, and a PS3 state runs 500MB to 3GB. Turning it off restores
-     *  upstream behaviour and gives the SPU performance back. */
-    val savestateCompatibleMode: Boolean = true,
+     *  upstream behaviour and gives the SPU performance back.
+     *
+     *  cAmSX3: OFF by default (2026-12-06). Save states are refused for the cAm arcade games, so
+     *  for them this was only an SPU slowdown, and the user heard crackling with it on. PS3
+     *  players who want save states turn it on. */
+    val savestateCompatibleMode: Boolean = false,
     val clocksScale: Int = 100,
     val resolutionScale: Int = 100,
     /** 0 = Disabled. Off by default: mobile drivers routinely lack the MSAA

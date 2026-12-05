@@ -1080,7 +1080,9 @@ private fun AppTabRest() {
             onChange = { com.armsx2.GridLabels.set(it) },
         )
 
-        if (library) IntSliderRow(
+        // cAmSX3: cover size and opacity are for the classic library grid too.
+        val classicHome = com.armsx2.runtime.MainActivityRuntime.prefs.getBoolean("camsx3.classicHome", false)
+        if (library && classicHome) IntSliderRow(
             label = str("app.library.coverSize"),
             value = (com.armsx2.ui.UiScale.coverScale.value * 100f).toInt().coerceIn(75, 250),
             min = 75,
@@ -1089,7 +1091,7 @@ private fun AppTabRest() {
             onChange = { com.armsx2.ui.UiScale.setCoverScale(it / 100f) },
         )
 
-        if (library) IntSliderRow(
+        if (library && classicHome) IntSliderRow(
             label = str("app.library.opacity"),
             value = LibraryChromePreferences.libraryOpacity.value,
             min = 20,
@@ -1509,7 +1511,7 @@ private fun ResetAllSettingsRow() {
                 // a vblank rate only in All Core Settings.
                 com.armsx2.config.ConfigStore.forgetPerGameDecoders()
                 runCatching { com.armsx2.config.CoreSettingOverrides.forgetAll() }
-                // cAmSX3: our own HUD prefs go back to Minimal / top right / no plate.
+                // cAmSX3: our own HUD prefs go back to Off / top right / no plate.
                 runCatching { com.armsx3.cabinet.Hud.resetToDefaults() }
 
                 // Push straight to the core when a game is live, the same way the per-tab reset
