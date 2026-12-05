@@ -578,7 +578,7 @@ private fun MenuPage(
     onPeek: () -> Unit,
 ) {
     val tabScrollStates = remember {
-        EmulationMenuTab.visible.associateWith {
+        EmulationMenuTab.entries.associateWith {
             ScrollState(initial = InGameOverlay.menuTabScroll[it.name] ?: 0)
         }
     }
@@ -718,11 +718,10 @@ private fun MenuRailTab(tab: EmulationMenuTab, active: Boolean, onSelect: (Emula
         ),
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = tabGlyph(tab),
-                fontSize = 23.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            TabGlyph(
+                tab,
+                if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                Modifier.size(28.dp),
             )
         }
     }
@@ -761,11 +760,10 @@ private fun MenuTab(
                 else MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        text = tabGlyph(tab),
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    TabGlyph(
+                        tab,
+                        if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        Modifier.size(19.dp),
                     )
                 }
             }
@@ -781,22 +779,65 @@ private fun MenuTab(
     }
 }
 
-// Rail tab icons. No monochrome Unicode exists for gamepad/wrench/trophy/display, so those
-// use color emoji (the bundled NotoColorEmoji renders them); Session keeps its clean text
-// glyph. Performance uses the high-voltage emoji so it reads as a yellow lightning bolt.
-// Options carries the settings gear; the full-settings shortcut below the rail divider uses
-// a distinct "open" glyph so there aren't two gears.
-private fun tabGlyph(tab: EmulationMenuTab): String = when (tab) {
-    EmulationMenuTab.Session -> "☰"
-    EmulationMenuTab.Graphics -> "🖥️"
-    EmulationMenuTab.Fixes -> "🔧"
-    EmulationMenuTab.Performance -> "⚡"
-    EmulationMenuTab.Controls -> "🎮"
-    EmulationMenuTab.Options -> "⚙"
-    EmulationMenuTab.Achievements -> "🏆"
-    // The trophy cup, same glyph the library drawer's Trophies row uses. It does not collide
-    // with the RA tab above because that one is filtered out of the rail on ARMSX3.
-    EmulationMenuTab.Trophies -> "🏆"
+/**
+ * cAmSX3: flat line icons for the rail, drawn in one colour (Namco red when selected, white
+ * otherwise, from the theme). They replace ARMSX3's colour emoji, which clashed with the
+ * black-and-red cabinet look. Drawn on a 24-unit grid.
+ */
+@Composable
+private fun TabGlyph(tab: EmulationMenuTab, color: androidx.compose.ui.graphics.Color, modifier: Modifier) {
+    androidx.compose.foundation.Canvas(modifier) {
+        val u = size.minDimension / 24f
+        fun o(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(x * u, y * u)
+        val line = androidx.compose.ui.graphics.drawscope.Stroke(
+            width = 2f * u,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            join = androidx.compose.ui.graphics.StrokeJoin.Round,
+        )
+        fun seg(x1: Float, y1: Float, x2: Float, y2: Float) =
+            drawLine(color, o(x1, y1), o(x2, y2), 2f * u, androidx.compose.ui.graphics.StrokeCap.Round)
+        fun path(block: androidx.compose.ui.graphics.Path.() -> Unit) = androidx.compose.ui.graphics.Path().apply(block)
+        fun rect(x: Float, y: Float, w: Float, h: Float, r: Float) = drawRoundRect(
+            color, o(x, y), androidx.compose.ui.geometry.Size(w * u, h * u),
+            androidx.compose.ui.geometry.CornerRadius(r * u), style = line,
+        )
+        when (tab) {
+            EmulationMenuTab.Session -> { seg(4f, 6f, 20f, 6f); seg(4f, 12f, 20f, 12f); seg(4f, 18f, 20f, 18f) }
+            EmulationMenuTab.Graphics -> { rect(3f, 4f, 18f, 12f, 2f); seg(12f, 16f, 12f, 20f); seg(8f, 20f, 16f, 20f) }
+            EmulationMenuTab.Fixes -> {
+                // Wrench: an open jaw at the top right, handle down to the bottom left.
+                drawArc(color, 200f, 290f, false, o(12f, 3f), androidx.compose.ui.geometry.Size(9f * u, 9f * u), style = line)
+                seg(13.4f, 10.6f, 4.5f, 19.5f)
+            }
+            EmulationMenuTab.Performance -> drawPath(
+                path { moveTo(13.5f * u, 2f * u); lineTo(5f * u, 13.5f * u); lineTo(11f * u, 13.5f * u)
+                    lineTo(10f * u, 22f * u); lineTo(19f * u, 10f * u); lineTo(13f * u, 10f * u); close() },
+                color,
+            )
+            EmulationMenuTab.Controls -> {
+                rect(2f, 7f, 20f, 11f, 5.5f)
+                seg(7f, 10.5f, 7f, 14.5f); seg(5f, 12.5f, 9f, 12.5f)
+                drawCircle(color, 1.3f * u, o(15.5f, 11f)); drawCircle(color, 1.3f * u, o(18f, 13.8f))
+            }
+            EmulationMenuTab.Options -> {
+                for (i in 0 until 8) {
+                    val a = Math.toRadians(i * 45.0)
+                    val c = kotlin.math.cos(a).toFloat(); val s = kotlin.math.sin(a).toFloat()
+                    drawLine(color, o(12f + 6.5f * c, 12f + 6.5f * s), o(12f + 9.5f * c, 12f + 9.5f * s), 3f * u, androidx.compose.ui.graphics.StrokeCap.Round)
+                }
+                drawCircle(color, 6.5f * u, o(12f, 12f), style = line)
+                drawCircle(color, 2.5f * u, o(12f, 12f), style = line)
+            }
+            EmulationMenuTab.Achievements, EmulationMenuTab.Trophies -> {
+                drawPath(path { moveTo(6f * u, 3f * u); lineTo(18f * u, 3f * u); lineTo(18f * u, 9f * u)
+                    cubicTo(18f * u, 13f * u, 15f * u, 15f * u, 12f * u, 15f * u)
+                    cubicTo(9f * u, 15f * u, 6f * u, 13f * u, 6f * u, 9f * u); close() }, color, style = line)
+                drawArc(color, 90f, 180f, false, o(2.5f, 4.5f), androidx.compose.ui.geometry.Size(4f * u, 5f * u), style = line)
+                drawArc(color, 270f, 180f, false, o(17.5f, 4.5f), androidx.compose.ui.geometry.Size(4f * u, 5f * u), style = line)
+                seg(12f, 15f, 12f, 19f); seg(8f, 21f, 16f, 21f)
+            }
+        }
+    }
 }
 
 @Composable
@@ -907,8 +948,10 @@ private fun MenuHeader(
         // Friends, in the header where it is always visible, with the online count on it. Shown
         // even where Discord is not available: remote play hosting lives behind it too, and
         // hosting does not need Discord. The Discord parts inside hide themselves there.
-        Spacer(Modifier.width(8.dp))
-        Surface(
+        // cAmSX3: hidden for arcade games, which have no PSN, friends or remote play.
+        val arcadeGame = game?.let { com.armsx3.cabinet.CamGames.isCam(it) } == true
+        if (!arcadeGame) Spacer(Modifier.width(8.dp))
+        if (!arcadeGame) Surface(
             onClick = onOpenFriends,
             modifier = Modifier.controllerFocusable(
                 "menu.friends",

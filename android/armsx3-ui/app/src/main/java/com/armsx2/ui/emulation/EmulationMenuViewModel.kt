@@ -34,7 +34,12 @@ enum class EmulationMenuTab(val titleKey: String) {
          * `when` branches over this type keep compiling.
          */
         val visible: List<EmulationMenuTab>
-            get() = entries.filter { it != Achievements }
+            get() {
+                // cAmSX3: an arcade board has no PS3 trophies, so the tab is PS3-only.
+                val arcade = MainActivityRuntime.currentGame.value
+                    ?.let { com.armsx3.cabinet.CamGames.isCam(it) } == true
+                return entries.filter { it != Achievements && !(arcade && it == Trophies) }
+            }
     }
 }
 
@@ -89,7 +94,8 @@ class EmulationMenuViewModel(application: Application) : AndroidViewModel(applic
             richPresence.ifBlank { I18n.get("ra.status.noAchievements.title") }
         }
         state.value = state.value.copy(
-            tab = initialTab ?: state.value.tab,
+            // A tab left over from a PS3 game may be hidden for an arcade one.
+            tab = (initialTab ?: state.value.tab).takeIf { it in EmulationMenuTab.visible } ?: EmulationMenuTab.Session,
             selectedAction = 0,
             saveSlot = MainActivityRuntime.currentSaveSlot.value,
             settings = settings,
