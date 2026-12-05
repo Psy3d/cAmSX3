@@ -62,7 +62,7 @@ object Hud {
 
     /** How dark the plate behind the HUD is. The numbers themselves stay fully opaque. */
     enum class Backing(val label: String, val alpha: Float) { None("None", 0f), Light("Light", 0.3f), Medium("Medium", 0.55f), Dark("Dark", 0.8f) }
-    val backing = mutableStateOf(Backing.Medium)
+    val backing = mutableStateOf(Backing.None)
 
     /** Set at boot by MainActivityRuntime from the driver it actually pinned. */
     @Volatile var driverLabel: String = "System driver"
@@ -82,7 +82,7 @@ object Hud {
         }
         preset.value = Preset.entries.firstOrNull { it.name == (saved ?: Preset.Minimal.name) } ?: Preset.Minimal
         corner.value = Corner.entries.firstOrNull { it.name == prefs.getString(KEY_CORNER, null) } ?: Corner.TopRight
-        backing.value = Backing.entries.firstOrNull { it.name == prefs.getString(KEY_BACKING, null) } ?: Backing.Medium
+        backing.value = Backing.entries.firstOrNull { it.name == prefs.getString(KEY_BACKING, null) } ?: Backing.None
     }
 
     fun setPreset(p: Preset) {
@@ -289,7 +289,7 @@ fun CamHud() {
         ) {
             OsdLine(
                 osd,
-                "FPS:" to label,
+                "FPS - " to label,
                 "%.0f".format(s.fps) to fpsColor(s.fps),
                 " | " to label,
                 (if (s.fps > 0.5f) "%.1fms".format(1000f / s.fps) else "--ms") to Color.White,
@@ -303,20 +303,20 @@ fun CamHud() {
             // Version, device, driver: the bigger lines. Red version, PS3-blue device, orange driver.
             OsdLine(osd, "cAmSX3 " to CamRed, com.armsx2.BuildConfig.VERSION_NAME to CamRed)
             // PS3 blue: white value on a white label didn't read (user, 2026-12-05).
-            OsdLine(osd, "Device:" to label, deviceName to Ps3Blue)
-            OsdLine(osd, "Driver:" to label, Hud.driverLabel to NamcoOrange)
+            OsdLine(osd, "Device - " to label, deviceName to Ps3Blue)
+            OsdLine(osd, "Driver - " to label, Hud.driverLabel to NamcoOrange)
             if (preset == Hud.Preset.Full) {
                 Spacer(Modifier.height(3.dp))
                 // CPU / GPU / BAT: the small lines.
-                StatLine(small, label, "CPU:", s.cpuLoad?.let { "$it%" }, s.cpuTemp)
-                StatLine(small, label, "GPU:", s.gpuLoad?.let { "$it%" } ?: s.gpuMhz?.let { "${it}MHz" }, s.gpuTemp)
-                s.battery?.let { OsdLine(small, "BAT:" to label, "$it%" to Color.White) }
+                StatLine(small, label, "CPU - ", s.cpuLoad?.let { "$it%" }, s.cpuTemp)
+                StatLine(small, label, "GPU - ", s.gpuLoad?.let { "$it%" } ?: s.gpuMhz?.let { "${it}MHz" }, s.gpuTemp)
+                s.battery?.let { OsdLine(small, "BAT - " to label, "$it%" to Color.White) }
             }
         }
     }
 }
 
-/** One OSD line made of coloured pieces, e.g. "FPS:" dim + "60" green. */
+/** One OSD line made of coloured pieces, e.g. "FPS - " dim + "60" green. */
 @Composable
 private fun OsdLine(style: TextStyle, vararg parts: Pair<String, Color>) {
     Text(
@@ -330,7 +330,7 @@ private fun OsdLine(style: TextStyle, vararg parts: Pair<String, Color>) {
     )
 }
 
-/** "CPU:50% | 76°C"; the temperature is coloured by heat. */
+/** "CPU - 50% | 76°C"; the temperature is coloured by heat. */
 @Composable
 private fun StatLine(style: TextStyle, label: Color, name: String, load: String?, temp: Int?) {
     if (load == null && temp == null) return
