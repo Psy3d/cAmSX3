@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
@@ -43,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -74,7 +76,7 @@ private val Ink = Color(0xFF0A0A0B)
 
 /** Top to bottom; Up/Down walk this order. Recent and PS3 only show when they have games. */
 enum class CabinetSection(val label: String) {
-    Recent("Recently Played"), Arcade("Namco Arcade System 3xx"), Ps3("PlayStation 3"),
+    Recent("Recently Played"), Arcade("Namco System 3xx"), Ps3("PlayStation 3"),
 }
 
 /** How many games Recently Played keeps on the cabinet. */
@@ -94,17 +96,17 @@ object CamGames {
     private const val GUN = "Left stick aim · LT fire · LB start · 2P on right stick / RT"
 
     val all: Map<String, Info> = mapOf(
-        "T6AR00000" to Info("Fighter", FIGHT),
-        "T6BR00000" to Info("Fighter", FIGHT),
-        "TTT2A0000" to Info("Fighter", FIGHT),
-        "TTT2U0000" to Info("Fighter", FIGHT),
-        "DBZBR0000" to Info("Fighter", "D-pad · X Y A B RB = 1–5 · LB = card"),
-        "EXVSFB000" to Info("Versus", "D-pad lever · X shoot · Y melee · RB jump · A search"),
-        "TAIKOGRN0" to Info("Rhythm", "X / A = Don · LB / RB = Ka"),
-        "RZST00000" to Info("Gun · pedal", "Left stick aim · RT fire · LT pedal"),
-        "DPSE00000" to Info("Gun · wheel", "$GUN · spin stick = wheel"),
-        "DE4D00000" to Info("Gun", "$GUN · Y = 2D / 3D"),
-        "SZAKB0000" to Info("Gun", GUN),
+        "T6AR00000" to Info("Arcade Fighter", FIGHT),
+        "T6BR00000" to Info("Arcade Fighter", FIGHT),
+        "TTT2A0000" to Info("Arcade Fighter", FIGHT),
+        "TTT2U0000" to Info("Arcade Fighter", FIGHT),
+        "DBZBR0000" to Info("Arcade Fighter", "D-pad · X Y A B RB = 1–5 · LB = card"),
+        "EXVSFB000" to Info("Arcade Versus", "D-pad lever · X shoot · Y melee · RB jump · A search"),
+        "TAIKOGRN0" to Info("Arcade Rhythm", "X / A = Don · LB / RB = Ka"),
+        "RZST00000" to Info("Arcade Gun · pedal", "Left stick aim · RT fire · LT pedal"),
+        "DPSE00000" to Info("Arcade Gun · wheel", "$GUN · spin stick = wheel"),
+        "DE4D00000" to Info("Arcade Gun", "$GUN · Y = 2D / 3D"),
+        "SZAKB0000" to Info("Arcade Gun", GUN),
     )
 
     fun isCam(game: GameInfo): Boolean = game.serial?.uppercase() in all
@@ -298,7 +300,7 @@ fun CabinetHome(
 
                 // Hero: big art on the left, what the game is on the right.
                 Row(
-                    Modifier.fillMaxWidth().height(h * 0.50f).padding(horizontal = 28.dp),
+                    Modifier.fillMaxWidth().height(h * 0.47f).padding(horizontal = 28.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (selected != null) {
@@ -342,40 +344,87 @@ fun CabinetHome(
     }
 }
 
+/**
+ * Logo + version on the left, the section tabs centred on the screen between LB / RB bumper
+ * glyphs (the shoulders switch sections), battery on the right. The tabs are centred on the
+ * screen itself, not the space left over, so they sit on the true centre line.
+ */
 @Composable
 private fun TopBar(section: CabinetSection, sections: List<CabinetSection>) {
-    Row(
-        Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = 16.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("cAm", color = CamRed, fontSize = 24.sp, fontFamily = CamDisplay)
-        Text("SX3", color = Color.White, fontSize = 24.sp, fontFamily = CamDisplay)
-        Spacer(Modifier.width(28.dp))
+    Box(Modifier.fillMaxWidth().height(58.dp).padding(start = 28.dp, end = 28.dp, top = 6.dp)) {
+        // Shifted down so the wordmark (not wordmark + version) sits on the row's centre line,
+        // level with the tabs and the battery; the version hangs underneath.
+        Column(Modifier.align(Alignment.CenterStart).offset(y = 6.dp)) {
+            Row {
+                Text("cAm", color = CamRed, fontSize = 28.sp, lineHeight = 30.sp, fontFamily = CamDisplay)
+                Text("SX3", color = Color.White, fontSize = 28.sp, lineHeight = 30.sp, fontFamily = CamDisplay)
+            }
+            Text(
+                "v${com.armsx2.BuildConfig.VERSION_NAME}",
+                color = Color.White.copy(alpha = 0.4f),
+                fontSize = 10.sp,
+                lineHeight = 12.sp,
+                letterSpacing = 1.sp,
+                modifier = Modifier.padding(start = 2.dp),
+            )
+        }
+
         // Section switcher; Recently Played and PS3 only appear once they have games.
-        sections.forEach { s ->
-            val on = s == section
-            Column(
-                Modifier.padding(end = 20.dp).tap {
-                    if (CabinetState.section.value != s) {
-                        CabinetState.section.value = s
-                        com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.NAV)
-                    }
-                },
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
+        Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
+            if (sections.size > 1) {
+                Bumper("LB") { CabinetState.switchSection(-1) }
+                Spacer(Modifier.width(12.dp))
+            }
+            sections.forEachIndexed { i, s ->
+                val on = s == section
+                if (i > 0) Spacer(Modifier.width(22.dp))
                 Text(
                     s.label,
                     color = if (on) Color.White else Color.White.copy(alpha = 0.45f),
-                    fontSize = 16.sp,
+                    fontSize = 15.sp,
                     fontFamily = CamDisplay,
-                )
-                Box(
-                    Modifier.padding(top = 4.dp).width(if (on) 26.dp else 0.dp).height(2.dp).background(CamRed),
+                    modifier = Modifier
+                        // The red underline is drawn, not laid out, so every tab keeps the same
+                        // height and the text sits on the row's centre line.
+                        .drawBehind {
+                            if (on) {
+                                val w = 26.dp.toPx()
+                                drawRect(
+                                    CamRed,
+                                    topLeft = androidx.compose.ui.geometry.Offset((size.width - w) / 2f, size.height + 5.dp.toPx()),
+                                    size = androidx.compose.ui.geometry.Size(w, 2.dp.toPx()),
+                                )
+                            }
+                        }
+                        .tap {
+                            if (CabinetState.section.value != s) {
+                                CabinetState.section.value = s
+                                com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.NAV)
+                            }
+                        },
                 )
             }
+            if (sections.size > 1) {
+                Spacer(Modifier.width(12.dp))
+                Bumper("RB") { CabinetState.switchSection(1) }
+            }
         }
-        Spacer(Modifier.weight(1f))
-        BatteryLabel()
+
+        Box(Modifier.align(Alignment.CenterEnd)) { BatteryLabel() }
+    }
+}
+
+/** A small shoulder-button glyph: the outline of a bumper with its name inside. */
+@Composable
+private fun Bumper(name: String, onTap: () -> Unit) {
+    Box(
+        Modifier
+            .border(BorderStroke(1.5.dp, Color.White.copy(alpha = 0.55f)), RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 3.dp, bottomEnd = 3.dp))
+            .tap(onTap = onTap)
+            .padding(horizontal = 6.dp, vertical = 1.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(name, color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp, fontFamily = CamDisplay)
     }
 }
 
@@ -393,7 +442,11 @@ private fun BatteryLabel() {
         }
     }
     if (pct.intValue >= 0) {
-        Text("${pct.intValue}%", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Battery", color = Color.White.copy(alpha = 0.45f), fontSize = 13.sp, fontFamily = CamDisplay)
+            Spacer(Modifier.width(6.dp))
+            Text("${pct.intValue}%", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, fontFamily = CamDisplay)
+        }
     }
 }
 

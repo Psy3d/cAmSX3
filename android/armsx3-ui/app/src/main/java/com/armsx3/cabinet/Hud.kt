@@ -41,8 +41,9 @@ import kotlinx.coroutines.withContext
  *
  *   Off       nothing
  *   Minimal   the FPS number, coloured green / amber / red
- *   Standard  FPS, frame time, a frame-time sparkline, the GPU driver
- *   Full      Standard plus CPU and GPU load and temperature, and battery
+ *   Standard  FPS and frame time, then cAmSX3 version, device name, GPU driver
+ *   Full      FPS, frame time, a frame-time sparkline, the Standard lines, then (smaller)
+ *             CPU and GPU load and temperature, and battery
  *   Debug     RPCS3's own performance overlay (the old one), for diagnosing
  *
  * Off to Full switch RPCS3's overlay off. All hardware numbers come from sysfs/procfs, which the
@@ -278,23 +279,27 @@ fun CamHud() {
                 Spacer(Modifier.width(10.dp))
                 Text(if (s.fps > 0.5f) "%.1f ms".format(1000f / s.fps) else "-- ms", style = mono)
             }
+            // The frame-time sparkline is Full only (user, 2026-12-05).
+            if (preset == Hud.Preset.Full) {
+                Spacer(Modifier.height(3.dp))
+                Sparkline(frameTimes.value)
+            }
             Spacer(Modifier.height(3.dp))
-            Sparkline(frameTimes.value)
-            Spacer(Modifier.height(3.dp))
-            Text(Hud.driverLabel, style = mono.copy(fontSize = 11.sp, color = Ps3Blue), maxLines = 1)
-            // Our build's version, in Namco red.
+            // Version, device, driver: the bigger lines. CPU/GPU/BAT below are the small ones.
             Text(
                 "cAmSX3 ${com.armsx2.BuildConfig.VERSION_NAME}",
-                style = mono.copy(fontSize = 11.sp, color = CamRed),
+                style = mono.copy(color = CamRed),
                 maxLines = 1,
             )
             // The device, as Android names it (e.g. "AYN Odin3").
-            Text(deviceName, style = mono.copy(fontSize = 11.sp), maxLines = 1)
+            Text(deviceName, style = mono, maxLines = 1)
+            Text(Hud.driverLabel, style = mono.copy(color = Ps3Blue), maxLines = 1)
             if (preset == Hud.Preset.Full) {
+                val small = mono.copy(fontSize = 11.sp)
                 Spacer(Modifier.height(4.dp))
-                StatRow("CPU", s.cpuLoad?.let { "%3d%%".format(it) }, s.cpuTemp, mono)
-                StatRow("GPU", s.gpuLoad?.let { "%3d%%".format(it) } ?: s.gpuMhz?.let { "$it MHz" }, s.gpuTemp, mono)
-                s.battery?.let { Text("BAT %3d%%".format(it), style = mono) }
+                StatRow("CPU", s.cpuLoad?.let { "%3d%%".format(it) }, s.cpuTemp, small)
+                StatRow("GPU", s.gpuLoad?.let { "%3d%%".format(it) } ?: s.gpuMhz?.let { "$it MHz" }, s.gpuTemp, small)
+                s.battery?.let { Text("BAT %3d%%".format(it), style = small) }
             }
         }
     }
