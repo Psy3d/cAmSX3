@@ -110,8 +110,17 @@ object CamGames {
         "SZAKB0000" to Info("Arcade Gun", GUN),
     )
 
-    fun isCam(game: GameInfo): Boolean = game.serial?.uppercase() in all
-    fun info(game: GameInfo): Info? = all[game.serial?.uppercase()]
+    fun isCam(game: GameInfo): Boolean = info(game) != null
+
+    /**
+     * By serial, else by folder name. A scan right after games are added can list a game before
+     * its PARAM.SFO serial is read, and it showed under PlayStation 3 until the next app start.
+     * The cAm folders are named after their title IDs (DE4D00000 and so on), so the folder name
+     * classifies them as soon as they appear.
+     */
+    fun info(game: GameInfo): Info? =
+        all[game.serial?.uppercase()]
+            ?: game.uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':')?.uppercase()?.let(all::get)
 }
 
 /** Pad state for the cabinet, driven from MainActivityRuntime through HomeInputController. */
