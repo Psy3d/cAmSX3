@@ -197,6 +197,8 @@ private val deviceName: String by lazy {
     }
 }
 
+/** Bandai Namco logo orange: the HUD's driver line. */
+private val NamcoOrange = Color(0xFFF39800)
 private val Good = Color(0xFF8BD450)
 private val Warn = Color(0xFFF2B33D)
 private val Bad = Color(0xFFFF5A55)
@@ -269,52 +271,73 @@ fun CamHud() {
             )
             return@Box
         }
+        // OSD style (user, 2026-12-05, after a PCSX2-type overlay): "Label:value" lines hugging
+        // the screen edge, dim labels, bright values, a dark shadow instead of a plate.
+        val right = Hud.corner.value == Hud.Corner.TopRight || Hud.corner.value == Hud.Corner.BottomRight
+        val osd = mono.copy(
+            fontSize = 14.sp,
+            color = Color.White,
+            shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.9f), Offset(1.5f, 1.5f), 3f),
+        )
+        val small = osd.copy(fontSize = 11.sp)
+        val label = Color.White.copy(alpha = 0.55f)
         Column(
-            Modifier.background(Color.Black.copy(alpha = Hud.backing.value.alpha), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 7.dp),
+            Modifier.background(Color.Black.copy(alpha = Hud.backing.value.alpha * 0.6f), RoundedCornerShape(8.dp))
+                .padding(horizontal = 8.dp, vertical = 5.dp),
+            horizontalAlignment = if (right) Alignment.End else Alignment.Start,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("%.0f".format(s.fps), style = mono.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = fpsColor(s.fps)))
-                Spacer(Modifier.width(4.dp))
-                Text("fps", style = mono.copy(fontSize = 11.sp, color = Color.White.copy(alpha = 0.5f)))
-                Spacer(Modifier.width(10.dp))
-                Text(if (s.fps > 0.5f) "%.1f ms".format(1000f / s.fps) else "-- ms", style = mono)
-            }
+            OsdLine(
+                osd,
+                "FPS:" to label,
+                "%.0f".format(s.fps) to fpsColor(s.fps),
+                " | " to label,
+                (if (s.fps > 0.5f) "%.1fms".format(1000f / s.fps) else "--ms") to Color.White,
+            )
             // The frame-time sparkline is Full only (user, 2026-12-05).
             if (preset == Hud.Preset.Full) {
                 Spacer(Modifier.height(3.dp))
                 Sparkline(frameTimes.value)
             }
             Spacer(Modifier.height(3.dp))
-            // Version, device, driver: the bigger lines. CPU/GPU/BAT below are the small ones.
-            Text(
-                "cAmSX3 ${com.armsx2.BuildConfig.VERSION_NAME}",
-                style = mono.copy(color = CamRed),
-                maxLines = 1,
-            )
-            // The device, as Android names it (e.g. "AYN Odin3").
-            Text(deviceName, style = mono, maxLines = 1)
-            Text(Hud.driverLabel, style = mono.copy(color = Ps3Blue), maxLines = 1)
+            // Version, device, driver: the bigger lines, in Bandai Namco's logo colours.
+            OsdLine(osd, "cAmSX3 " to CamRed, com.armsx2.BuildConfig.VERSION_NAME to CamRed)
+            OsdLine(osd, "Device:" to label, deviceName to Color.White)
+            OsdLine(osd, "Driver:" to label, Hud.driverLabel to NamcoOrange)
             if (preset == Hud.Preset.Full) {
-                val small = mono.copy(fontSize = 11.sp)
-                Spacer(Modifier.height(4.dp))
-                StatRow("CPU", s.cpuLoad?.let { "%3d%%".format(it) }, s.cpuTemp, small)
-                StatRow("GPU", s.gpuLoad?.let { "%3d%%".format(it) } ?: s.gpuMhz?.let { "$it MHz" }, s.gpuTemp, small)
-                s.battery?.let { Text("BAT %3d%%".format(it), style = small) }
+                Spacer(Modifier.height(3.dp))
+                // CPU / GPU / BAT: the small lines.
+                StatLine(small, label, "CPU:", s.cpuLoad?.let { "$it%" }, s.cpuTemp)
+                StatLine(small, label, "GPU:", s.gpuLoad?.let { "$it%" } ?: s.gpuMhz?.let { "${it}MHz" }, s.gpuTemp)
+                s.battery?.let { OsdLine(small, "BAT:" to label, "$it%" to Color.White) }
             }
         }
     }
 }
 
+/** One OSD line made of coloured pieces, e.g. "FPS:" dim + "60" green. */
 @Composable
-private fun StatRow(name: String, load: String?, temp: Int?, style: TextStyle) {
+private fun OsdLine(style: TextStyle, vararg parts: Pair<String, Color>) {
+    Text(
+        androidx.compose.ui.text.buildAnnotatedString {
+            parts.forEach { (text, color) ->
+                pushStyle(androidx.compose.ui.text.SpanStyle(color = color)); append(text); pop()
+            }
+        },
+        style = style,
+        maxLines = 1,
+    )
+}
+
+/** "CPU:50% | 76°C"; the temperature is coloured by heat. */
+@Composable
+private fun StatLine(style: TextStyle, label: Color, name: String, load: String?, temp: Int?) {
     if (load == null && temp == null) return
-    Row {
-        Text("$name ${load ?: "  --"}", style = style)
-        if (temp != null) {
-            Spacer(Modifier.width(8.dp))
-            Text("$temp°C", style = style.copy(color = tempColor(temp)))
-        }
+    val parts = mutableListOf(name to label, (load ?: "--") to Color.White)
+    if (temp != null) {
+        parts += " | " to label
+        parts += "$temp°C" to tempColor(temp)
     }
+    OsdLine(style, *parts.toTypedArray())
 }
 
 @Composable

@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -346,15 +347,18 @@ fun CabinetHome(
 
 /**
  * Logo + version on the left, the section tabs centred on the screen between LB / RB bumper
- * glyphs (the shoulders switch sections), battery on the right. The tabs are centred on the
- * screen itself, not the space left over, so they sit on the true centre line.
+ * glyphs (the shoulders switch sections), battery on the right. The tab group sits midway
+ * between the logo and the battery, with equal gaps on both sides.
  */
 @Composable
 private fun TopBar(section: CabinetSection, sections: List<CabinetSection>) {
-    Box(Modifier.fillMaxWidth().height(58.dp).padding(start = 28.dp, end = 28.dp, top = 6.dp)) {
+    Row(
+        Modifier.fillMaxWidth().height(58.dp).padding(start = 28.dp, end = 28.dp, top = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         // Shifted down so the wordmark (not wordmark + version) sits on the row's centre line,
         // level with the tabs and the battery; the version hangs underneath.
-        Column(Modifier.align(Alignment.CenterStart).offset(y = 6.dp)) {
+        Column(Modifier.offset(y = 6.dp)) {
             Row {
                 Text("cAm", color = CamRed, fontSize = 28.sp, lineHeight = 30.sp, fontFamily = CamDisplay)
                 Text("SX3", color = Color.White, fontSize = 28.sp, lineHeight = 30.sp, fontFamily = CamDisplay)
@@ -370,7 +374,10 @@ private fun TopBar(section: CabinetSection, sections: List<CabinetSection>) {
         }
 
         // Section switcher; Recently Played and PS3 only appear once they have games.
-        Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
+        // Equal space on both sides of the LB … RB group, so it sits midway between the logo and
+        // the battery (centring on the screen left it looking pushed towards the logo).
+        Spacer(Modifier.weight(1f))
+        Row(verticalAlignment = Alignment.CenterVertically) {
             if (sections.size > 1) {
                 Bumper("LB") { CabinetState.switchSection(-1) }
                 Spacer(Modifier.width(12.dp))
@@ -410,21 +417,63 @@ private fun TopBar(section: CabinetSection, sections: List<CabinetSection>) {
             }
         }
 
-        Box(Modifier.align(Alignment.CenterEnd)) { BatteryLabel() }
+        Spacer(Modifier.weight(1f))
+        BatteryLabel()
     }
 }
 
-/** A small shoulder-button glyph: the outline of a bumper with its name inside. */
+/**
+ * A shoulder-button glyph shaped like a real bumper: flat bottom, the top sweeping up towards the
+ * outer edge, a chamfered outer corner and a thin lip along the bottom. White only. RB is LB
+ * mirrored.
+ */
 @Composable
 private fun Bumper(name: String, onTap: () -> Unit) {
+    val mirror = name.startsWith("R")
     Box(
-        Modifier
-            .border(BorderStroke(1.5.dp, Color.White.copy(alpha = 0.55f)), RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 3.dp, bottomEnd = 3.dp))
-            .tap(onTap = onTap)
-            .padding(horizontal = 6.dp, vertical = 1.dp),
+        Modifier.width(46.dp).height(28.dp).tap(onTap = onTap)
+            .drawBehind {
+                val w = size.width
+                val h = size.height
+                fun x(f: Float) = if (mirror) w * (1f - f) else w * f
+                val outline = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(x(0.05f), h * 0.93f)
+                    lineTo(x(0.08f), h * 0.42f)
+                    quadraticTo(x(0.30f), h * 0.04f, x(0.76f), h * 0.04f)
+                    lineTo(x(0.83f), h * 0.04f)
+                    lineTo(x(0.97f), h * 0.30f)
+                    lineTo(x(0.88f), h * 0.93f)
+                    close()
+                }
+                val round = androidx.compose.ui.graphics.PathEffect.cornerPathEffect(3.dp.toPx())
+                drawPath(outline, Color.White.copy(alpha = 0.08f))
+                // The lip: a lighter band along the bottom, clipped to the outline.
+                clipPath(outline) {
+                    drawRect(
+                        Color.White.copy(alpha = 0.12f),
+                        topLeft = androidx.compose.ui.geometry.Offset(0f, h * 0.76f),
+                        size = androidx.compose.ui.geometry.Size(w, h * 0.24f),
+                    )
+                }
+                drawPath(
+                    outline,
+                    Color.White.copy(alpha = 0.75f),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(
+                        width = 1.5.dp.toPx(),
+                        join = androidx.compose.ui.graphics.StrokeJoin.Round,
+                        pathEffect = round,
+                    ),
+                )
+            },
         contentAlignment = Alignment.Center,
     ) {
-        Text(name, color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp, fontFamily = CamDisplay)
+        Text(
+            name,
+            color = Color.White.copy(alpha = 0.9f),
+            fontSize = 11.sp,
+            fontFamily = CamDisplay,
+            modifier = Modifier.offset(x = if (mirror) 1.dp else (-1).dp, y = 1.dp),
+        )
     }
 }
 
