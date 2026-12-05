@@ -55,8 +55,37 @@ object CustomDriver {
         /** Whether to list this source for the device's GL_RENDERER (null when unknown).
          *  Sources that only build for one GPU family say so here; the rest list everywhere. */
         val supports: (renderer: String?) -> Boolean = { true },
+        /** A Mali driver. cAmSX3: on a Mali GPU ONLY these are listed (the Turnip/Adreno and
+         *  Xclipse packs cannot run there); on any other known GPU they are hidden. */
+        val forMali: Boolean = false,
     )
+
+    /** Which sources to list for [renderer]. Mali: malisx2 and FristOneRR PanVK only. Known non-Mali (Snapdragon
+     *  etc.): everything else, as before. Unknown GPU: every source, so nobody gets an empty list. */
+    private fun sourceListed(src: DriverSource, renderer: String?): Boolean = when {
+        renderer == null -> true
+        GpuInfo.isMali(renderer) -> src.forMali
+        else -> !src.forMali && src.supports(renderer)
+    }
+
     private val DRIVER_SOURCES = listOf(
+        // bmdhacks/malisx2: a Vulkan driver for Arm Mali on Arm's kbase kernel driver (Mali-G31 ..
+        // G720). Its .zip assets are adrenotools-format packs (meta.json + libvulkan_malisx2.so);
+        // the .tar.gz assets are the ARM Linux build and are skipped like any non-zip.
+        DriverSource(
+            "bmdhacks · malisx2",
+            "https://api.github.com/repos/bmdhacks/malisx2/releases",
+            "malisx2",
+            forMali = true,
+        ),
+        // FristOneRR PanVK: Mesa PanVK builds for Mali on kbase. Same zip format
+        // (meta.json + libvulkan_panfrost.so).
+        DriverSource(
+            "FristOneRR · PanVK",
+            "https://api.github.com/repos/FristOneRR/FristOneRR-Panvk-Driver/releases",
+            "fristonepanvk",
+            forMali = true,
+        ),
         DriverSource(
             "AdrenoToolsDrivers",
             "https://api.github.com/repos/K11MCH1/AdrenoToolsDrivers/releases",
@@ -209,7 +238,7 @@ object CustomDriver {
         // Sequential per source; one dead/rate-limited source returns empty and
         // never blanks the others. Dedup by id guards the LazyVerticalGrid key set.
         for (src in DRIVER_SOURCES) {
-            if (!src.supports(renderer)) continue
+            if (!sourceListed(src, renderer)) continue
             for (rd in fetchSource(src, userAgent)) {
                 if (seen.add(rd.id)) out += rd
             }

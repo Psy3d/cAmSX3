@@ -127,8 +127,8 @@ fun DriverManagerSection() {
         SectionTitle(str("backend.gpuDriver.label"), str("backend.gpuDriver.description"))
 
         // Eden-style hint: the detected GPU and the best custom-driver source for it. Adreno
-        // maps to a tuned Turnip pack; other vendors (Mali/Xclipse/PowerVR) run the built-in
-        // system driver best. Probes the system GL_RENDERER once (cached).
+        // maps to a tuned Turnip pack, Mali to malisx2; other vendors (Xclipse/PowerVR) run the
+        // built-in system driver best. Probes the system GL_RENDERER once (cached).
         val gpuModel = remember { com.armsx2.GpuInfo.rendererName() }
         val gpuRec = remember(gpuModel) { com.armsx2.GpuInfo.recommendation(gpuModel) }
         Surface(

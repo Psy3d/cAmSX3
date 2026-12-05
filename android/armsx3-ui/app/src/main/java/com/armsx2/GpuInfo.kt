@@ -70,8 +70,13 @@ object GpuInfo {
      * verbatim. (It previously said it matched friendlyDriverSource(), which does
      * not exist anywhere in the tree.)
      */
+    /** An Arm Mali GPU ("Mali-G615 MC6", "Mali-G57", ...). */
+    fun isMali(renderer: String?): Boolean = renderer?.contains("Mali", ignoreCase = true) == true
+
     fun recommendation(renderer: String?): Recommendation? {
         val r = renderer ?: return null
+        // cAmSX3: Mali gets malisx2, the only driver source listed for it (CustomDriver).
+        if (isMali(r)) return Recommendation("bmdhacks · malisx2", "malisx2 Vulkan driver for Arm Mali GPUs.")
         if (!r.contains("Adreno", ignoreCase = true)) return null
         val model = Regex("""(\d{3,4})""").find(r.substringAfter("Adreno", ""))?.value?.toIntOrNull()
         return when {
