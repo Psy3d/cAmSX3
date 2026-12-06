@@ -106,7 +106,9 @@ fun AboutScreen(
                 Spacer(Modifier.height(12.dp))
 
                 val details: @Composable (Modifier) -> Unit = { m ->
-                    Column(m, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // Wide: the column is as tall as the identity panel, so SpaceBetween lines up
+                    // both bottoms. Stacked: a plain 12 dp gap.
+                    Column(m, verticalArrangement = if (wide) Arrangement.SpaceBetween else Arrangement.spacedBy(12.dp)) {
                         Panel(Modifier.fillMaxWidth()) {
                             SectionLabel("System")
                             Spacer(Modifier.height(8.dp))
@@ -174,7 +176,7 @@ fun AboutScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         IdentityPanel(state.appVersion, Modifier.weight(0.78f).fillMaxHeight())
-                        details(Modifier.weight(1.22f))
+                        details(Modifier.weight(1.22f).fillMaxHeight())
                     }
                 } else {
                     IdentityBanner(state.appVersion, Modifier.fillMaxWidth())
