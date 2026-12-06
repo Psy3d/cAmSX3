@@ -1,17 +1,22 @@
 package com.armsx2.ui.about
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -22,24 +27,40 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.armsx2.i18n.str
 import com.armsx2.navigation.openExternalUrl
 import com.armsx2.ui.common.ArmsBackdrop
-import com.armsx2.ui.common.ArmsLogo
-import com.armsx2.ui.common.ArmsTopBar
-import com.armsx2.ui.common.GlassPanel
 import com.armsx2.ui.common.RoundAction
+import com.armsx2.ui.theme.NamcoRed
+import com.armsx2.R
 
 private const val RepositoryUrl = com.armsx2.navigation.GithubUrl
 private const val Armsx3RepositoryUrl = com.armsx2.navigation.Armsx3GithubUrl
 private const val Rpcs3RepositoryUrl = com.armsx2.navigation.Rpcs3GithubUrl
 
+private val Dim = Color.White.copy(alpha = 0.55f)
+private val Faint = Color.White.copy(alpha = 0.32f)
+private val PanelFill = Color.White.copy(alpha = 0.035f)
+private val PanelEdge = Color.White.copy(alpha = 0.09f)
+private val ClaudeOrange = Color(0xFFD97757)
+
+/**
+ * cAmSX3 About: built for a 16:9 landscape handheld. Left, the app icon, name, version and
+ * credit; right, the system facts in two columns and the project links in a 2x2 grid. It fits
+ * one screen on the Odin 3 (about 830x470 dp) and scrolls on anything shorter.
+ */
 @Composable
 fun AboutScreen(
     onBack: () -> Unit,
@@ -52,214 +73,232 @@ fun AboutScreen(
     LaunchedEffect(Unit) { viewModel.load() }
 
     ArmsBackdrop {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ArmsTopBar(
-                title = str("about.title"),
-                leading = { RoundAction("←", str("action.back"), onBack) },
-            )
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val compact = maxWidth < 760.dp
-                val overview: @Composable (Modifier) -> Unit = { panelModifier ->
-                    GlassPanel(panelModifier) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            ArmsLogo(showWordmark = true)
-                            Spacer(Modifier.height(12.dp))
-                            Text(
-                                str("about.tagline"),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-                val information: @Composable (Modifier) -> Unit = { panelModifier ->
-                    GlassPanel(panelModifier) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            PanelTitle(str("about.build.title"))
-                            InfoRow(str("about.appVersion"), state.appVersion)
-                            InfoRow(str("about.coreVersion"), state.coreVersion)
-                        }
-                    }
-                }
-                val hardware: @Composable (Modifier) -> Unit = { panelModifier ->
-                    GlassPanel(panelModifier) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            PanelTitle(str("about.hardware.title"))
-                            InfoRow(str("about.device"), state.device)
-                            InfoRow(str("about.androidVersion"), state.androidVersion)
-                            InfoRow(str("about.soc"), state.soc)
-                            InfoRow(str("about.gpu"), state.gpu)
-                            InfoRow(str("about.cpuCores"), state.cpu)
-                            InfoRow(str("about.memory"), state.memory)
-                            InfoRow(str("about.display"), state.display)
-                            InfoRow(str("about.architecture"), state.architecture)
-                            InfoRow(str("about.pageSize"), state.pageSize)
-                        }
-                    }
-                }
-                Column(
-                    Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    if (compact) {
-                        overview(Modifier.fillMaxWidth())
-                        information(Modifier.fillMaxWidth())
-                        hardware(Modifier.fillMaxWidth())
-                    } else {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            overview(Modifier.weight(1f))
-                            information(Modifier.weight(1f))
-                        }
-                        hardware(Modifier.fillMaxWidth())
-                    }
-                    // cAmSX3 first, then the two projects it is built from (always credited).
-                    val camsx3Card: @Composable (Modifier) -> Unit = { m ->
-                        ProjectCard(
-                            title = str("about.repository.title"),
-                            repository = "Psy3d/cAmSX3",
-                            description = str("about.repository.description"),
-                            glyph = "cAm",
-                            modifier = m,
-                            onOpen = { openExternalUrl(context, RepositoryUrl) },
-                        )
-                    }
-                    val armsx3Card: @Composable (Modifier) -> Unit = { m ->
-                        ProjectCard(
-                            title = str("about.armsx3.title"),
-                            repository = "ARMSX2/ARMSX3",
-                            description = str("about.armsx3.description"),
-                            glyph = "⌘",
-                            modifier = m,
-                            secondary = true,
-                            onOpen = { openExternalUrl(context, Armsx3RepositoryUrl) },
-                        )
-                    }
-                    val rpcs3Card: @Composable (Modifier) -> Unit = { m ->
-                        ProjectCard(
-                            title = str("about.rpcs3.title"),
-                            repository = "RPCS3/rpcs3",
-                            description = str("about.rpcs3.description"),
-                            glyph = "PS3",
-                            modifier = m,
-                            secondary = true,
-                            onOpen = { openExternalUrl(context, Rpcs3RepositoryUrl) },
-                        )
-                    }
-                    if (compact) {
-                        camsx3Card(Modifier)
-                        armsx3Card(Modifier)
-                        rpcs3Card(Modifier)
-                    } else {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            camsx3Card(Modifier.weight(1f))
-                            armsx3Card(Modifier.weight(1f))
-                            rpcs3Card(Modifier.weight(1f))
-                        }
-                    }
-                    Text(
-                        str("about.license.line"),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                    )
-                    // Every third-party component in the APK and its license: BSD, MIT, Apache-2.0
-                    // and the rest require their notices to ship with the binary.
-                    ProjectCard(
-                        title = str("about.licenses.title"),
-                        repository = "GPL-2.0 · BSD · MIT · Apache-2.0",
-                        description = str("about.licenses.description"),
-                        glyph = "©",
-                        secondary = true,
-                        trailing = "›",
-                        onOpen = onOpenLicenses,
-                    )
-                    // cAmSX3 bundles no music or menu sounds (ARMSX3's were removed), so there are
-                    // no audio credits to show.
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ProjectCard(
-    title: String,
-    repository: String,
-    description: String,
-    glyph: String,
-    modifier: Modifier = Modifier,
-    secondary: Boolean = false,
-    trailing: String = "↗",
-    onOpen: () -> Unit,
-) {
-    val accent = if (secondary) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
-    Surface(
-        onClick = onOpen,
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = accent.copy(alpha = 0.10f),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.46f)),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 15.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Surface(
-                modifier = Modifier.size(48.dp),
-                shape = RoundedCornerShape(14.dp),
-                color = accent.copy(alpha = 0.14f),
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val compact = maxWidth < 600.dp
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .statusBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(glyph, color = accent, fontSize = if (glyph.length > 2) 13.sp else 22.sp, fontWeight = FontWeight.Bold)
+                // Slim header: back + title. No big pill bar, so the content gets the height.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RoundAction("←", str("action.back"), onBack, buttonSize = 36.dp, controllerId = "about.back")
+                    Spacer(Modifier.width(14.dp))
+                    Text(
+                        str("about.title"),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = Color.White,
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+
+                val identity: @Composable (Modifier) -> Unit = { m -> IdentityPanel(state.appVersion, m) }
+                val details: @Composable (Modifier) -> Unit = { m ->
+                    Column(m, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Panel(Modifier.fillMaxWidth()) {
+                            SectionLabel("System")
+                            Spacer(Modifier.height(8.dp))
+                            // The long ones (emulator build string, chipset) get the full width.
+                            FactColumn(
+                                listOf(
+                                    str("about.coreVersion") to state.coreVersion,
+                                    str("about.soc") to state.soc,
+                                ),
+                                Modifier.fillMaxWidth(),
+                                wrap = true,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            val facts = listOf(
+                                str("about.appVersion") to state.appVersion,
+                                str("about.device") to state.device,
+                                str("about.androidVersion") to state.androidVersion,
+                                str("about.gpu") to state.gpu,
+                                str("about.cpuCores") to state.cpu,
+                                str("about.memory") to state.memory,
+                                str("about.display") to state.display,
+                                str("about.architecture") to state.architecture,
+                            )
+                            val half = (facts.size + 1) / 2
+                            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                                FactColumn(facts.take(half), Modifier.weight(1f))
+                                FactColumn(facts.drop(half), Modifier.weight(1f))
+                            }
+                        }
+                        Panel(Modifier.fillMaxWidth()) {
+                            SectionLabel("Projects")
+                            Spacer(Modifier.height(8.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    LinkTile("cAmSX3", "Psy3d/cAmSX3", Modifier.weight(1f), accent = true) {
+                                        openExternalUrl(context, RepositoryUrl)
+                                    }
+                                    LinkTile("ARMSX3", "ARMSX2/ARMSX3", Modifier.weight(1f)) {
+                                        openExternalUrl(context, Armsx3RepositoryUrl)
+                                    }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    LinkTile("RPCS3", "RPCS3/rpcs3", Modifier.weight(1f)) {
+                                        openExternalUrl(context, Rpcs3RepositoryUrl)
+                                    }
+                                    // Every third-party component in the APK and its license: BSD, MIT,
+                                    // Apache-2.0 and the rest require their notices to ship with the binary.
+                                    LinkTile(str("about.licenses.title"), "GPL-2.0 · BSD · MIT · Apache-2.0", Modifier.weight(1f), trailing = "›", onOpen = onOpenLicenses)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (compact) {
+                    identity(Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(12.dp))
+                    details(Modifier.fillMaxWidth())
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        identity(Modifier.weight(0.78f))
+                        details(Modifier.weight(1.22f))
+                    }
                 }
             }
-            Spacer(Modifier.size(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(
-                    repository,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = accent,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Text(trailing, color = accent, fontSize = 22.sp)
         }
     }
 }
 
 @Composable
-private fun PanelTitle(text: String) {
+private fun IdentityPanel(version: String, modifier: Modifier) {
+    Panel(modifier) {
+        Column(
+            Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            // The app icon itself (flat red/white), so About matches the launcher.
+            Image(
+                painter = painterResource(id = R.drawable.ic_camsx3_icon),
+                contentDescription = "cAmSX3",
+                modifier = Modifier.size(104.dp).clip(RoundedCornerShape(24.dp)),
+            )
+            Spacer(Modifier.height(14.dp))
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(color = NamcoRed)) { append("cAm") }
+                    withStyle(SpanStyle(color = Color.White)) { append("SX3") }
+                },
+                style = MaterialTheme.typography.headlineMedium,
+            )
+            Text(
+                if (version.isBlank()) "" else "Version $version",
+                fontSize = 12.sp,
+                color = Dim,
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                str("about.tagline"),
+                fontSize = 13.sp,
+                color = Color.White.copy(alpha = 0.78f),
+                textAlign = TextAlign.Center,
+                lineHeight = 18.sp,
+            )
+            Spacer(Modifier.height(12.dp))
+            Box(Modifier.width(36.dp).height(2.dp).background(NamcoRed))
+            Spacer(Modifier.height(12.dp))
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(color = Dim)) { append("Made by ") }
+                    withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Bold)) { append("Psy3d") }
+                },
+                fontSize = 15.sp,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(color = Dim)) { append("with the help of ") }
+                    // Claude's own orange, its signature apart from the Namco red.
+                    withStyle(SpanStyle(color = ClaudeOrange, fontWeight = FontWeight.Bold)) { append("Claude") }
+                },
+                fontSize = 13.sp,
+            )
+            Spacer(Modifier.height(10.dp))
+            Text("Built on ARMSX3 and RPCS3", fontSize = 11.sp, color = Faint)
+            Text("Free software · GPL-2.0", fontSize = 11.sp, color = Faint)
+        }
+    }
+}
+
+@Composable
+private fun Panel(modifier: Modifier, content: @Composable () -> Unit) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(18.dp),
+        color = PanelFill,
+        border = BorderStroke(1.dp, PanelEdge),
+    ) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) { content() }
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
     Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.primary,
+        text.uppercase(),
+        style = MaterialTheme.typography.labelMedium,
+        color = NamcoRed,
+        letterSpacing = 1.6.sp,
     )
 }
 
 @Composable
-private fun InfoRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            value.ifBlank { "…" },
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1.15f),
-        )
+private fun FactColumn(facts: List<Pair<String, String>>, modifier: Modifier, wrap: Boolean = false) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        facts.forEach { (label, value) ->
+            Row(verticalAlignment = Alignment.Top) {
+                Text(label, fontSize = 12.sp, color = Dim, modifier = Modifier.width(92.dp).padding(top = 1.dp), maxLines = 1)
+                Text(
+                    value.ifBlank { "…" },
+                    fontSize = 13.sp,
+                    color = Color.White,
+                    fontWeight = FontWeight.Medium,
+                    lineHeight = 17.sp,
+                    maxLines = if (wrap) 2 else 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LinkTile(
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    accent: Boolean = false,
+    trailing: String = "↗",
+    onOpen: () -> Unit,
+) {
+    Surface(
+        onClick = onOpen,
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = if (accent) NamcoRed.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.04f),
+        border = BorderStroke(1.dp, if (accent) NamcoRed.copy(alpha = 0.55f) else PanelEdge),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, color = Color.White, maxLines = 1)
+                Text(
+                    subtitle,
+                    fontSize = 11.sp,
+                    color = if (accent) NamcoRed else Dim,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(trailing, color = if (accent) NamcoRed else Dim, fontSize = 18.sp)
+        }
     }
 }
