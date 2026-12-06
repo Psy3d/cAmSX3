@@ -745,6 +745,15 @@ private fun AppTabRest() {
             onChange = { BootLogoPreferences.set(it) },
         )
         if (BootLogoPreferences.enabled.value) {
+            // cAmSX3's own sting goes with our splash only; a user's video has its own audio.
+            if (com.armsx2.BootIntro.customName.value == null) {
+                ToggleRow(
+                    label = str("app.splashSound"),
+                    value = com.armsx3.cabinet.SplashSound.enabled.value,
+                    description = str("app.splashSound.desc"),
+                    onChange = { com.armsx3.cabinet.SplashSound.set(it) },
+                )
+            }
             BootIntroRows()
         }
 
@@ -1515,6 +1524,7 @@ private fun ResetAllSettingsRow() {
                 runCatching { com.armsx3.cabinet.Hud.resetToDefaults() }
                 // and the cAmSX3 boot splash comes back on, as on a fresh install.
                 runCatching { BootLogoPreferences.set(true) }
+                runCatching { com.armsx3.cabinet.SplashSound.set(true) }
 
                 // Push straight to the core when a game is live, the same way the per-tab reset
                 // does. Without this the UI shows defaults while the running VM keeps the old

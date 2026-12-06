@@ -571,6 +571,8 @@ val EN: Map<String, String> = mapOf(
     "app.keyboard.systemIme.desc" to "Type with your phone's own keyboard instead of the built-in one when searching or renaming games. The built-in keyboard is recommended if you play with a controller, because it can be navigated with the D-pad.",
     "app.bootLogo" to "Boot animation",
     "app.bootLogo.desc" to "Play an intro video when the app starts. Use the built-in one or pick your own.",
+    "app.splashSound" to "Splash sound",
+    "app.splashSound.desc" to "Play a short sound with the cAmSX3 splash. A different one each time.",
     "app.bootLogo.choose" to "Choose Video File…",
     "app.bootLogo.preview" to "Preview",
     "app.bootLogo.reset" to "Reset to Default",

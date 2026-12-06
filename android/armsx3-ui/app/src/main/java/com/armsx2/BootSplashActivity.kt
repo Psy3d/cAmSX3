@@ -31,6 +31,8 @@ class BootSplashActivity : ComponentActivity() {
     private var leaving = false
     private var preview = false
     private var fillScreen = true
+    private var usingCamSplash = false
+    private val startedAt = System.currentTimeMillis()
     private var rootView: View? = null
     private var player: MediaPlayer? = null
     private val timeoutRunnable = Runnable { leave() }
@@ -65,6 +67,9 @@ class BootSplashActivity : ComponentActivity() {
         // No user video: cAmSX3's own splash (red ribbons + wordmark). The inherited ARMSX3 "3"
         // intro video was removed from the app.
         if (BootIntro.installed(this) == null) {
+            usingCamSplash = true
+            // The sting is app-scoped so its tail rings out over the home screen.
+            com.armsx3.cabinet.SplashSound.play(this)
             setContent { com.armsx3.cabinet.CamBootSplash(onDone = ::leave) }
             return
         }
@@ -238,6 +243,10 @@ class BootSplashActivity : ComponentActivity() {
     private fun leave() {
         if (leaving) return
         leaving = true
+        // Skipped early (tap / Back): fade the sting out rather than letting it play over the home.
+        if (usingCamSplash && System.currentTimeMillis() - startedAt < CAM_SPLASH_MS) {
+            com.armsx3.cabinet.SplashSound.fadeOut(this)
+        }
         rootView?.removeCallbacks(timeoutRunnable)
         if (preview) {
             // Main is already running underneath; closing returns to App settings.
@@ -278,6 +287,7 @@ class BootSplashActivity : ComponentActivity() {
         var playedThisProcess = false
         const val KEY_SPLASH_ON_MIGRATED = "camsx3.migrated.bootSplashOn"
         const val HARD_TIMEOUT_MS = 6000L
+        const val CAM_SPLASH_MS = 2800L // CamBootSplash runs ~2.9 s; leaving before this = skipped
         const val COMPLETION_GRACE_MS = 2000L
     }
 }
