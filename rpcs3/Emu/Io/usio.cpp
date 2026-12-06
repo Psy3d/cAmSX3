@@ -7,6 +7,8 @@
 #include "Emu/Io/usio_config.h"
 #include "Emu/IdManager.h"
 #include "Emu/system_config.h"
+#include "Emu/arcade_log.h"
+#include "Emu/Cell/timers.hpp"
 
 LOG_CHANNEL(usio_log, "USIO");
 
@@ -525,6 +527,70 @@ void usb_device_usio::translate_input_tekken()
 	std::memcpy(response.data(), &digital_input_lm, sizeof(u16));
 
 	response[2] = 0b00010000; // DIP switches, 8 in total
+
+	if (g_cfg.io.usio_mode == usio_handler_mode::shooter_games)
+	{
+		const auto& pad0 = ::at32(handler->GetPads(), 0);
+		u32 held = 0;
+		for (usz b = 0; b < pad0->m_buttons.size() && b < 32; b++)
+		{
+			if (pad0->m_buttons[b].m_pressed)
+				held |= 1u << b;
+		}
+		const u8 lx = pad0->m_sticks.size() > 1 ? static_cast<u8>(pad0->m_sticks[0].m_value) : 0;
+		const u8 ly = pad0->m_sticks.size() > 1 ? static_cast<u8>(pad0->m_sticks[1].m_value) : 0;
+		const u64 digital[2] = {digital_input[0], digital_input[1]};
+		diag_input(digital, pad0->is_connected(), held, lx, ly);
+	}
+}
+
+// cAmSX3: input diagnostics for the gun games (hunting Razing Storm's "dead controls at start",
+// 2026-12-06). For the first two minutes after the game starts polling the board, one line every
+// 5 s in arcade_log.txt: how often the game polled the board, whether pad slot 1 was connected,
+// which pad buttons were held at any point (bit = index in Pad::m_buttons), the left stick, and
+// which input bits the board handed the game. Logging only; nothing here changes the input.
+// A dead start shows as: polls > 0 with pad buttons held but no board bits (board side), or
+// no pad buttons at all while the player presses (app/bridge side), or polls = 0 (game side).
+void usb_device_usio::diag_input(const u64 (&digital)[2], bool pad0_connected, u32 pad0_held, u8 pad0_lx, u8 pad0_ly)
+{
+	const u64 now = get_system_time() / 1000;
+
+	if (!m_diag_start_ms)
+	{
+		m_diag_start_ms = now;
+		m_diag_next_ms = now + 5000;
+		arcade_log::write("USIO diag: the game started polling the board");
+	}
+
+	if (now - m_diag_start_ms > 120000)
+		return;
+
+	m_diag_polls++;
+	if (pad0_connected)
+		m_diag_live_polls++;
+	m_diag_held_or |= pad0_held;
+	m_diag_out_or[0] |= digital[0];
+	m_diag_out_or[1] |= digital[1];
+
+	if (pad0_connected != m_diag_was_connected)
+	{
+		m_diag_was_connected = pad0_connected;
+		arcade_log::write(fmt::format("USIO diag: pad slot 1 %s", pad0_connected ? "CONNECTED again" : "DISCONNECTED"));
+	}
+
+	if (now < m_diag_next_ms)
+		return;
+
+	arcade_log::write(fmt::format("USIO diag +%us: polls=%u (pad1 connected in %u), pad1 held=0x%08x, LS=%u,%u, board out=0x%016x / 0x%016x",
+		static_cast<u32>((now - m_diag_start_ms) / 1000), m_diag_polls, m_diag_live_polls, m_diag_held_or, u32{pad0_lx}, u32{pad0_ly},
+		m_diag_out_or[0], m_diag_out_or[1]));
+
+	m_diag_next_ms = now + 5000;
+	m_diag_polls = 0;
+	m_diag_live_polls = 0;
+	m_diag_held_or = 0;
+	m_diag_out_or[0] = 0;
+	m_diag_out_or[1] = 0;
 }
 
 void usb_device_usio::emulate_card_reader(std::vector<u8>& buf, u16 reg)
