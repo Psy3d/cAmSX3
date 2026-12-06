@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -56,6 +57,12 @@ private val PanelFill = Color.White.copy(alpha = 0.035f)
 private val PanelEdge = Color.White.copy(alpha = 0.09f)
 private val ClaudeOrange = Color(0xFFD97757)
 
+// Label slots, label text included. "Emulator version" needs about 88 dp at 12 sp, so the left
+// slot is 100 dp with 8 dp of it kept as a gap before the value.
+private val LeftLabelWidth = 100.dp
+private val RightLabelWidth = 84.dp
+private val FactGap = 6.dp
+
 /**
  * cAmSX3 About: built for a 16:9 landscape handheld. Left, the app icon, name, version and
  * credit; right, the system facts in two columns and the project links in a 2x2 grid. It fits
@@ -74,7 +81,11 @@ fun AboutScreen(
 
     ArmsBackdrop {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val compact = maxWidth < 600.dp
+            // Side by side only on a wide screen (16:9 handhelds). A 4:3 screen or a narrow one
+            // stacks: identity as a slim banner on top, then System and Projects at full width.
+            val wide = maxWidth >= 760.dp && maxWidth / maxHeight >= 1.55f
+            // Two fact columns need about 220 dp each; below that the facts go in one column.
+            val oneFactColumn = maxWidth < 560.dp
             Column(
                 Modifier
                     .fillMaxSize()
@@ -94,7 +105,6 @@ fun AboutScreen(
                 }
                 Spacer(Modifier.height(12.dp))
 
-                val identity: @Composable (Modifier) -> Unit = { m -> IdentityPanel(state.appVersion, m) }
                 val details: @Composable (Modifier) -> Unit = { m ->
                     Column(m, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Panel(Modifier.fillMaxWidth()) {
@@ -107,9 +117,10 @@ fun AboutScreen(
                                     str("about.soc") to state.soc,
                                 ),
                                 Modifier.fillMaxWidth(),
+                                labelWidth = LeftLabelWidth,
                                 wrap = true,
                             )
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(FactGap))
                             val facts = listOf(
                                 str("about.appVersion") to state.appVersion,
                                 str("about.device") to state.device,
@@ -120,10 +131,15 @@ fun AboutScreen(
                                 str("about.display") to state.display,
                                 str("about.architecture") to state.architecture,
                             )
-                            val half = (facts.size + 1) / 2
-                            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                                FactColumn(facts.take(half), Modifier.weight(1f))
-                                FactColumn(facts.drop(half), Modifier.weight(1f))
+                            if (oneFactColumn) {
+                                FactColumn(facts, Modifier.fillMaxWidth(), labelWidth = LeftLabelWidth)
+                            } else {
+                                val half = (facts.size + 1) / 2
+                                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                    // The left labels line up with the emulator/chipset rows above.
+                                    FactColumn(facts.take(half), Modifier.weight(1f), labelWidth = LeftLabelWidth)
+                                    FactColumn(facts.drop(half), Modifier.weight(1f), labelWidth = RightLabelWidth)
+                                }
                             }
                         }
                         Panel(Modifier.fillMaxWidth()) {
@@ -151,15 +167,19 @@ fun AboutScreen(
                     }
                 }
 
-                if (compact) {
-                    identity(Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(12.dp))
-                    details(Modifier.fillMaxWidth())
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        identity(Modifier.weight(0.78f))
+                if (wide) {
+                    // IntrinsicSize.Min: the identity panel takes the height of the right column.
+                    Row(
+                        Modifier.height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        IdentityPanel(state.appVersion, Modifier.weight(0.78f).fillMaxHeight())
                         details(Modifier.weight(1.22f))
                     }
+                } else {
+                    IdentityBanner(state.appVersion, Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(12.dp))
+                    details(Modifier.fillMaxWidth())
                 }
             }
         }
@@ -170,59 +190,104 @@ fun AboutScreen(
 private fun IdentityPanel(version: String, modifier: Modifier) {
     Panel(modifier) {
         Column(
-            Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            Modifier.fillMaxSize().padding(vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
-            // The app icon itself (flat red/white), so About matches the launcher.
-            Image(
-                painter = painterResource(id = R.drawable.ic_camsx3_icon),
-                contentDescription = "cAmSX3",
-                modifier = Modifier.size(104.dp).clip(RoundedCornerShape(24.dp)),
-            )
+            AppIcon(104.dp)
             Spacer(Modifier.height(14.dp))
-            Text(
-                buildAnnotatedString {
-                    withStyle(SpanStyle(color = NamcoRed)) { append("cAm") }
-                    withStyle(SpanStyle(color = Color.White)) { append("SX3") }
-                },
-                style = MaterialTheme.typography.headlineMedium,
-            )
-            Text(
-                if (version.isBlank()) "" else "Version $version",
-                fontSize = 12.sp,
-                color = Dim,
-            )
+            AppName(version, TextAlign.Center)
             Spacer(Modifier.height(10.dp))
-            Text(
-                str("about.tagline"),
-                fontSize = 13.sp,
-                color = Color.White.copy(alpha = 0.78f),
-                textAlign = TextAlign.Center,
-                lineHeight = 18.sp,
-            )
+            Tagline(TextAlign.Center)
             Spacer(Modifier.height(12.dp))
             Box(Modifier.width(36.dp).height(2.dp).background(NamcoRed))
             Spacer(Modifier.height(12.dp))
-            Text(
-                buildAnnotatedString {
-                    withStyle(SpanStyle(color = Dim)) { append("Made by ") }
-                    withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Bold)) { append("Psy3d") }
-                },
-                fontSize = 15.sp,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                buildAnnotatedString {
-                    withStyle(SpanStyle(color = Dim)) { append("with the help of ") }
-                    // Claude's own orange, its signature apart from the Namco red.
-                    withStyle(SpanStyle(color = ClaudeOrange, fontWeight = FontWeight.Bold)) { append("Claude") }
-                },
-                fontSize = 13.sp,
-            )
-            Spacer(Modifier.height(10.dp))
-            Text("Built on ARMSX3 and RPCS3", fontSize = 11.sp, color = Faint)
-            Text("Free software · GPL-2.0", fontSize = 11.sp, color = Faint)
+            Credits(Alignment.CenterHorizontally)
         }
+    }
+}
+
+/** The identity panel laid flat for a 4:3 or narrow screen: icon left, text beside it. */
+@Composable
+private fun IdentityBanner(version: String, modifier: Modifier) {
+    Panel(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AppIcon(84.dp)
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                AppName(version, TextAlign.Start)
+                Spacer(Modifier.height(6.dp))
+                Tagline(TextAlign.Start)
+                Spacer(Modifier.height(8.dp))
+                Box(Modifier.width(36.dp).height(2.dp).background(NamcoRed))
+                Spacer(Modifier.height(8.dp))
+                Credits(Alignment.Start)
+            }
+        }
+    }
+}
+
+/** The app icon itself (flat red/white), so About matches the launcher. */
+@Composable
+private fun AppIcon(size: androidx.compose.ui.unit.Dp) {
+    Image(
+        painter = painterResource(id = R.drawable.ic_camsx3_icon),
+        contentDescription = "cAmSX3",
+        modifier = Modifier.size(size).clip(RoundedCornerShape(size * 0.23f)),
+    )
+}
+
+@Composable
+private fun AppName(version: String, align: TextAlign) {
+    Text(
+        buildAnnotatedString {
+            withStyle(SpanStyle(color = NamcoRed)) { append("cAm") }
+            withStyle(SpanStyle(color = Color.White)) { append("SX3") }
+        },
+        style = MaterialTheme.typography.headlineMedium,
+        textAlign = align,
+    )
+    Text(
+        if (version.isBlank()) "" else "Version $version",
+        fontSize = 12.sp,
+        color = Dim,
+        textAlign = align,
+    )
+}
+
+@Composable
+private fun Tagline(align: TextAlign) {
+    Text(
+        str("about.tagline"),
+        fontSize = 13.sp,
+        color = Color.White.copy(alpha = 0.78f),
+        textAlign = align,
+        lineHeight = 18.sp,
+    )
+}
+
+@Composable
+private fun Credits(align: Alignment.Horizontal) {
+    Column(horizontalAlignment = align) {
+        Text(
+            buildAnnotatedString {
+                withStyle(SpanStyle(color = Dim)) { append("Made by ") }
+                withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Bold)) { append("PsyEd") }
+            },
+            fontSize = 15.sp,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            buildAnnotatedString {
+                withStyle(SpanStyle(color = Dim)) { append("with the help of ") }
+                // Claude's own orange, its signature apart from the Namco red.
+                withStyle(SpanStyle(color = ClaudeOrange, fontWeight = FontWeight.Bold)) { append("Claude") }
+            },
+            fontSize = 13.sp,
+        )
+        Spacer(Modifier.height(10.dp))
+        Text("Built on ARMSX3 and RPCS3", fontSize = 11.sp, color = Faint)
+        Text("Free software · GPL-2.0", fontSize = 11.sp, color = Faint)
     }
 }
 
@@ -249,11 +314,26 @@ private fun SectionLabel(text: String) {
 }
 
 @Composable
-private fun FactColumn(facts: List<Pair<String, String>>, modifier: Modifier, wrap: Boolean = false) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+private fun FactColumn(
+    facts: List<Pair<String, String>>,
+    modifier: Modifier,
+    labelWidth: androidx.compose.ui.unit.Dp,
+    wrap: Boolean = false,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(FactGap)) {
         facts.forEach { (label, value) ->
-            Row(verticalAlignment = Alignment.Top) {
-                Text(label, fontSize = 12.sp, color = Dim, modifier = Modifier.width(92.dp).padding(top = 1.dp), maxLines = 1)
+            // Baseline alignment: label (12 sp) and value (13 sp) sit on one line. Top alignment
+            // left the values visibly higher than their labels.
+            Row {
+                Text(
+                    label,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    color = Dim,
+                    modifier = Modifier.width(labelWidth).padding(end = 8.dp).alignByBaseline(),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Text(
                     value.ifBlank { "…" },
                     fontSize = 13.sp,
@@ -262,6 +342,7 @@ private fun FactColumn(facts: List<Pair<String, String>>, modifier: Modifier, wr
                     lineHeight = 17.sp,
                     maxLines = if (wrap) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).alignByBaseline(),
                 )
             }
         }

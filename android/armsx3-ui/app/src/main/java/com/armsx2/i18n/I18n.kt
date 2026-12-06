@@ -287,7 +287,7 @@ val EN: Map<String, String> = mapOf(
     "news.noNotes" to "No notes for this release.",
     "news.showMore" to "Show more",
     "news.showLess" to "Show less",
-    "about.tagline" to "A custom ARMSX3 build for the Namco System 3xx arcade games.",
+    "about.tagline" to "A custom ARMSX3 fork to play Namco System 3xx hacked cAm romsets by PsyEd, Az and Mr C",
     "camsx3.xmbMode.label" to "XMB Mode",
     "camsx3.xmbMode.desc" to "Show the XMB Mode entry in the side menu. While XMB Mode is on, the in-game menu is the XMB one.",
     "about.license.line" to "Free software under the GNU General Public License v2 (GPL-2.0), like ARMSX3 and RPCS3.",
