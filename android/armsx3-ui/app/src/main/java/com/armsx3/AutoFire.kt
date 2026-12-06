@@ -13,8 +13,8 @@ import java.io.File
 /**
  * cAmSX3 "Always fire" for the gun games (user, 2026-12-06). It's a per-game toggle on the
  * cabinet home (Select, or tap the hint). While it's on and the game is running (not paused), the
- * gun triggers are pulled on their own, about 10 times a second, so nobody has to hold a trigger
- * through a whole run.
+ * gun triggers are pulled on their own, about 10 times a second (Razing Storm: held down, see
+ * [HOLD]), so nobody has to hold a trigger through a whole run.
  *
  * Which triggers:
  * - Razing Storm: only the 1P fire. Its second gun slot is the pedal, not a gun.
@@ -35,6 +35,10 @@ object AutoFire {
         "SZAKB0000" to listOf("p1fire", "p2fire"),
         "RZST00000" to listOf("fire"),
     )
+
+    /** Games whose guns are full auto: the trigger is held down, not pulsed. Pulsing made Razing
+     *  Storm fire slowly (user, 2026-12-06). The others need pulses (semi-auto shots). */
+    private val HOLD = setOf("RZST00000")
 
     // Bumped on every toggle so the cabinet redraws.
     val revision = mutableIntStateOf(0)
@@ -67,6 +71,7 @@ object AutoFire {
     @Volatile private var runningId: String? = null
     @Volatile private var live = false
     @Volatile private var keyFree = false
+    @Volatile private var hold = false
 
     /** Right stick click (R3), the same in all four. X was out: Razing Storm's pedal uses Square.
      *  R3 was Service (a free credit), which these four give up; Coin stays on L3. */
@@ -87,7 +92,11 @@ object AutoFire {
         override fun run() {
             val active = live && MainActivityRuntime.eState.value == EmuState.RUNNING &&
                 !com.armsx2.ui.WindowImpl.overlayVisible.value
-            if (active) {
+            if (active && hold) {
+                // Re-sent every tick, so a release of the real trigger can't drop the hold for long.
+                down = true
+                press(true)
+            } else if (active) {
                 down = !down
                 press(down)
             } else if (down) {
@@ -115,7 +124,8 @@ object AutoFire {
             keyFree = game?.actions?.none { it.key != "service" && ArcadeControls.boundButton(context, id, it.key) == "R3" } ?: false
             runningId = id
             live = enabled(id)
-            ArcadePack.log(configDir, "Always fire: $id pulls ${buttons.joinToString { ArcadeControls.label(it) }}" +
+            hold = id in HOLD
+            ArcadePack.log(configDir, "Always fire: $id ${if (hold) "holds" else "pulls"} ${buttons.joinToString { ArcadeControls.label(it) }}" +
                 " (${if (live) "on" else "off"}; R3 toggles in play: $keyFree)")
             handler.post(tick)
         }
@@ -134,6 +144,7 @@ object AutoFire {
         runningId = null
         live = false
         keyFree = false
+        hold = false
     }
 
     /** A usio.yml pad button name to the Android keycode the bridge takes (A = Cross, as in Rpcs3Bridge). */
