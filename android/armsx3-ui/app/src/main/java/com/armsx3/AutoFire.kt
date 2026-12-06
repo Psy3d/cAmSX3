@@ -64,7 +64,11 @@ object AutoFire {
 
     private val handler = Handler(Looper.getMainLooper())
     @Volatile private var codes: IntArray = IntArray(0)
-    private var down = false
+    @Volatile private var down = false
+
+    /** True while Always fire has [code] pressed on [port]. The motion path asks this so a
+     *  resting trigger axis (sent with every stick move) doesn't release it mid-aim. */
+    fun isHeld(port: Int, code: Int): Boolean = port == 0 && down && codes.contains(code)
 
     // The running gun game, and whether its Always fire is on right now. Stage selects (Dark Escape,
     // Deadstorm Pirates) need it off, so it can be flipped in play with [IN_GAME_KEY].
