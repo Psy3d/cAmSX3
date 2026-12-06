@@ -66,9 +66,37 @@ object AutoFire {
     @Volatile private var codes: IntArray = IntArray(0)
     @Volatile private var down = false
 
-    /** True while Always fire has [code] pressed on [port]. The motion path asks this so a
-     *  resting trigger axis (sent with every stick move) doesn't release it mid-aim. */
-    fun isHeld(port: Int, code: Int): Boolean = port == 0 && down && codes.contains(code)
+    // True while Always fire is driving [codes] (on, game running, no menu over it).
+    @Volatile private var driving = false
+    // The real trigger(s) the player is pressing right now, and the end of a "re-pull".
+    private val realDown = java.util.Collections.synchronizedSet(HashSet<Int>())
+    @Volatile private var repullUntil = 0L
+    /** How long a re-pull lets go: long enough for the game to read the trigger as up
+     *  (it polls the I/O board about every 28 ms). */
+    private const val REPULL_MS = 120L
+
+    /**
+     * Every real pad, key and touch press goes through here first (NativeApp.setPadButton*). Returns
+     * true when Always fire takes it, so the caller sends nothing.
+     *
+     * While Always fire drives a trigger, the real one would fight it: every stick move carries a
+     * resting trigger axis that released the held trigger mid-aim (user: single pulls instead of a
+     * machine gun). And a held trigger never "pulls", but Razing Storm starts and continues on a
+     * pull, so with the trigger held from boot the game looked dead (USIO diag, 2026-12-06: the
+     * board passed every button, the game just never saw a pull). So: real releases are dropped,
+     * and a real pull becomes a re-pull: let go for [REPULL_MS], then hold again.
+     */
+    fun takeRealInput(port: Int, code: Int, pressed: Boolean): Boolean {
+        if (port != 0 || !codes.contains(code)) return false
+        val wasDown = if (pressed) !realDown.add(code) else { realDown.remove(code); false }
+        if (!driving) return false
+        if (hold && pressed && !wasDown) {
+            repullUntil = android.os.SystemClock.uptimeMillis() + REPULL_MS
+            runCatching { Rpcs3Bridge.setPadButton(0, code, 0, false) }
+            down = false
+        }
+        return true
+    }
 
     // The running gun game, and whether its Always fire is on right now. Stage selects (Dark Escape,
     // Deadstorm Pirates) need it off, so it can be flipped in play with [IN_GAME_KEY].
@@ -96,16 +124,24 @@ object AutoFire {
         override fun run() {
             val active = live && MainActivityRuntime.eState.value == EmuState.RUNNING &&
                 !com.armsx2.ui.WindowImpl.overlayVisible.value
+            driving = active
             if (active && hold) {
-                // Re-sent every tick, so a release of the real trigger can't drop the hold for long.
-                down = true
-                press(true)
+                if (android.os.SystemClock.uptimeMillis() < repullUntil) {
+                    // A re-pull is letting go (see takeRealInput).
+                    if (down) press(false)
+                    down = false
+                } else {
+                    // Re-sent every tick, so nothing else can drop the hold for long.
+                    down = true
+                    press(true)
+                }
             } else if (active) {
                 down = !down
                 press(down)
             } else if (down) {
+                // Let go, but not of a trigger the player is holding for real right now.
                 down = false
-                press(false)
+                codes.forEach { if (!realDown.contains(it)) runCatching { Rpcs3Bridge.setPadButton(0, it, 0, false) } }
             }
             handler.postDelayed(this, PHASE_MS)
         }
@@ -144,6 +180,9 @@ object AutoFire {
         handler.removeCallbacks(tick)
         if (down) press(false)
         down = false
+        driving = false
+        repullUntil = 0L
+        realDown.clear()
         codes = IntArray(0)
         runningId = null
         live = false

@@ -493,11 +493,13 @@ public final class NativeApp {
 
     /** [MAPPED] -> _armsx3_overlayPadData (the virtual pad handler). */
     public static void setPadButton(int index, int range, boolean pressed) {
+        if (AutoFire.INSTANCE.takeRealInput(0, index, pressed)) return;
         Rpcs3Bridge.setPadButton(0, index, range, pressed);
     }
 
     /** [MAPPED] */
     public static void setPadButtonForPort(int port, int index, int range, boolean pressed) {
+        if (AutoFire.INSTANCE.takeRealInput(port, index, pressed)) return;
         Rpcs3Bridge.setPadButton(port, index, range, pressed);
     }
 

@@ -5687,9 +5687,7 @@ open class MainActivityRuntime : ComponentActivity() {
             // otherwise be delivered as a FULL press -- the exact opposite of the
             // half-press these games want.
             val range = if (out > 0f) (out * 32767).toInt().coerceAtLeast(1) else 0
-            // cAmSX3 Always fire: a resting trigger axis rides along on every stick event while
-            // aiming. Don't let it release the trigger Always fire is holding down.
-            if (out <= 0f && com.armsx3.AutoFire.isHeld(port, target)) return
+            // (cAmSX3 Always fire sorts out the real trigger inside setPadButtonForPort.)
             NativeApp.setPadButtonForPort(port, target, range, out > 0f)
         }
     }
