@@ -224,6 +224,18 @@ object CabinetState {
         return true
     }
 
+    /** The card game whose name editor is open (com.armsx3.PlayerName), or null. */
+    val nameEditor = mutableStateOf<GameInfo?>(null)
+
+    /** Select (Back) on DBZ / Gundam: open the card name editor. False for other games. */
+    fun editPlayerName(): Boolean {
+        val g = selected() ?: return false
+        if (!com.armsx3.PlayerName.supports(CamGames.id(g))) return false
+        com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
+        nameEditor.value = g
+        return true
+    }
+
     fun back(): Boolean {
         com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.BACK)
         openMenu()
@@ -363,8 +375,12 @@ fun CabinetHome(
                     multiSection = sections.size > 1,
                     scanning = state.scanning,
                     autoFireId = selected?.let(CamGames::id)?.takeIf(com.armsx3.AutoFire::supports),
+                    cardName = selected?.let(CamGames::id)?.let(com.armsx3.PlayerName::supports) == true,
                 )
             }
+        }
+        CabinetState.nameEditor.value?.let { g ->
+            PlayerNameDialog(g) { CabinetState.nameEditor.value = null }
         }
     }
 }
@@ -678,7 +694,7 @@ private fun Marquees(
 }
 
 @Composable
-private fun HintBar(position: String, multiSection: Boolean, scanning: Boolean, autoFireId: String? = null) {
+private fun HintBar(position: String, multiSection: Boolean, scanning: Boolean, autoFireId: String? = null, cardName: Boolean = false) {
     Row(
         Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 28.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.spacedBy(22.dp),
@@ -706,6 +722,16 @@ private fun HintBar(position: String, multiSection: Boolean, scanning: Boolean, 
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                     )
+                }
+            }
+        }
+        // DBZ / Gundam: Back opens the card name editor (com.armsx3.PlayerName).
+        if (cardName) {
+            Box(Modifier.tap { CabinetState.editPlayerName() }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Back", color = CamRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Card name", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
                 }
             }
         }

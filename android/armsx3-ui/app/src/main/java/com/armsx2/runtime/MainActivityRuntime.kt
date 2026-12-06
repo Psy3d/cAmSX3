@@ -3607,6 +3607,17 @@ open class MainActivityRuntime : ComponentActivity() {
                         com.armsx3.cabinet.CabinetState.toggleAutoFire()
                     return true
                 }
+                // cAmSX3: Select (Back) on DBZ / Gundam opens the card name editor (PlayerName).
+                if (kc == KeyEvent.KEYCODE_BUTTON_SELECT &&
+                    com.armsx2.ui.home.HomeInputController.cabinet &&
+                    com.armsx3.cabinet.CabinetState.selected()
+                        ?.let(com.armsx3.cabinet.CamGames::id)
+                        ?.let(com.armsx3.PlayerName::supports) == true
+                ) {
+                    if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0)
+                        com.armsx3.cabinet.CabinetState.editPlayerName()
+                    return true
+                }
                 // Square button (or the Menu hotkey) opens settings for the
                 // highlighted cover.
                 if (ControllerMappings.hotkeyFor(kc) == ControllerMappings.SysHotkey.MENU ||

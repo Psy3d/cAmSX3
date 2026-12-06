@@ -50,6 +50,13 @@ The per-game control lines shown on the home screen live in `CamGames` (CabinetH
 - **Core change since the stable tag:** `rpcs3/Emu/Io/usio.cpp` bounds-checks response reads (the stale static
   `response_seek` crashed Dark Escape at boot).
 - `Rpcs3Bridge.kt` is the boot and shutdown bridge into the core. `boot()` calls the ArcadePack hooks.
+- `PlayerName.kt` + `cabinet/PlayerNameDialog.kt`: the built-in card's player name for DBZ and Gundam (Select on
+  the cabinet, or tap "Back Card name"). It does on the device what our PC tool `CHANGE_PLAYER_NAME\set_player_name.py`
+  does. It needs the card build of the game file (DBZ `USRDIR/26.01/game.self`, Gundam
+  `USRDIR/GEF/patch_21_02/GAME.SELF`) and refuses anything else (MD5 with the name region zeroed).
+  - The recipes are in `assets/arcade/player_names.json`, made by `tools/camsx3/gen_player_names.py` from the PC tool's own
+    builds and checked byte for byte against them. **Rerun it if either card build changes.**
+  - The first change keeps the file as found as `<file>.camsx3_backup`.
 
 ### ARMSX3 UI: `com/armsx2/`, slimmed and re-themed, not rewritten
 - `ui/theme/Theme.kt` has `ThemeMode.Cabinet`, `NamcoRed` and the one-time migration to Cabinet.
