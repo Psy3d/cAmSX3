@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.Uri
 import com.armsx2.GameInfo
 import java.io.File
-import java.io.RandomAccessFile
 import java.security.MessageDigest
 import java.text.Normalizer
 import java.util.zip.CRC32C
@@ -12,28 +11,35 @@ import org.json.JSONObject
 
 /**
  * The built-in card's player name in Dragon Ball Zenkai Battle and Gundam EXVS Full Boost
- * (user, 2026-12-06). On a PC our CHANGE_PLAYER_NAME tool (set_player_name.py) rebuilds the
- * game file with Python. This does the same on the device, with no Python.
+ * (user, 2026-12-06). On a PC our CHANGE_PLAYER_NAME tool (set_player_name.py) rebuilds the game
+ * file. Here the game files are never written (user: the shipped set is final and must not be
+ * modded): the name becomes a patch that the core applies in memory when the game loads.
  *
- * The name sits inside our own card-server build of the game file (DBZ USRDIR/26.01/game.self,
- * Gundam USRDIR/GEF/patch_21_02/GAME.SELF). A different name length moves the data after it, so
+ * The name sits inside the card-server build of the game file (DBZ USRDIR/26.01/game.self, Gundam
+ * USRDIR/GEF/patch_21_02/GAME.SELF). A different name length moves the data after it, so
  * `assets/arcade/player_names.json` holds, for every name length, the bytes of the changing region,
- * where the name goes, and the CRC-32C fixups. The recipes come from the PC tool's own builds
- * (gen_recipes.py, see docs/CAMSX3_DEV.md), and every one was checked byte for byte against it.
+ * where the name goes and the CRC-32C fixups, plus the file's MD5, its LOAD segments and RPCS3's
+ * PPU executable hash. tools/camsx3/gen_player_names.py makes it from the PC tool's own builds and
+ * checks every recipe byte for byte against them.
  *
- * Safety: the file must be one of those builds. That's checked by an MD5 over the file with the
- * changing region zeroed. Anything else (the plain game, another patch) is left alone. The first
- * change keeps the file as found next to it as `<name>.camsx3_backup`.
+ * Saving rebuilds the file in memory, takes the bytes that differ from the shipped file, maps them
+ * to addresses, and writes them as a `byte` patch ("Card name", keyed by the PPU hash) into
+ * filesDir/card_names/<ID>.yml. Ps3PatchRepo.ensureBundledPatches puts those beside the canary
+ * patches in patches/armsx3_patch.yml and switches them on. PLAYER (the shipped name) is no patch.
  */
 object PlayerName {
     private const val ASSET = "arcade/player_names.json"
     const val DEFAULT = "PLAYER"
-    private const val BACKUP_SUFFIX = ".camsx3_backup"
+    const val PATCH_NAME = "Card name"
+    private const val PREFS = "camsx3_card_names"
+    private const val DIR = "card_names"
 
     private class Layout(val runs: List<ByteArray>, val names: IntArray, val crcs: List<IntArray>)
     private class Recipe(
-        val id: String, val file: String, val size: Long, val maskedMd5: String, val fullwidth: Boolean,
-        val runs: List<IntArray>, val layouts: Map<Int, Layout>,
+        val id: String, val file: String, val size: Long, val md5: String, val ppuHash: String,
+        val fullwidth: Boolean, val runs: List<IntArray>, val layouts: Map<Int, Layout>,
+        /** LOAD segments: file offset, size, address. */
+        val segs: List<LongArray>,
     )
 
     @Volatile private var recipes: Map<String, Recipe>? = null
@@ -62,8 +68,12 @@ object PlayerName {
                         },
                     )
                 }
-                Recipe(id, g.getString("file"), g.getLong("size"), g.getString("maskedMd5"),
-                    g.getBoolean("fullwidth"), runs, layouts)
+                val segsJ = g.getJSONArray("segs")
+                val segs = (0 until segsJ.length()).map { i ->
+                    val s = segsJ.getJSONArray(i); longArrayOf(s.getLong(0), s.getLong(1), s.getLong(2))
+                }
+                Recipe(id, g.getString("file"), g.getLong("size"), g.getString("md5"), g.getString("ppuHash"),
+                    g.getBoolean("fullwidth"), runs, layouts, segs)
             }.also { recipes = it }
         }
     }
@@ -71,7 +81,13 @@ object PlayerName {
     private fun hex(s: String) = ByteArray(s.length / 2) { s.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
 
     /** DBZ and Gundam: the two games with the built-in card. */
-    fun supports(id: String?): Boolean = id != null && id.uppercase() in setOf("DBZBR0000", "EXVSFB000")
+    fun supports(id: String?): Boolean = id != null && id.uppercase() in TITLES
+
+    /** The title the patch is filed under (the patch list shows it). */
+    private val TITLES = mapOf(
+        "DBZBR0000" to "Dragon Ball Zenkai Battle",
+        "EXVSFB000" to "Gundam Extreme VS. Full Boost",
+    )
 
     /** Longest name, for the text field. */
     fun maxChars(id: String): Int = if (id.equals("DBZBR0000", true)) 8 else 16
@@ -84,6 +100,12 @@ object PlayerName {
         data class Ready(val name: String, val file: File) : Status()
         data class Unavailable(val why: String) : Status()
     }
+
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** The name the player chose (PLAYER until they choose one). */
+    fun savedName(context: Context, id: String): String =
+        prefs(context).getString(id.uppercase(), null) ?: DEFAULT
 
     // --- where the game file is ---
 
@@ -102,29 +124,24 @@ object PlayerName {
 
     // --- read ---
 
-    /** What [game]'s card name is now, or why it can't be changed. Reads the whole file (~16 MB): call off the main thread. */
+    /** The card name, or why it can't be set. Reads the whole file (~16 MB): call off the main thread. */
     fun inspect(context: Context, game: GameInfo): Status {
         val id = com.armsx3.cabinet.CamGames.id(game)?.uppercase() ?: return Status.Unavailable("Not a card game.")
         val r = load(context)[id] ?: return Status.Unavailable("Not a card game.")
         val f = target(game, r) ?: return Status.Unavailable(
-            "The card build of this game isn't in its folder (${r.file}). Copy the game folder from the PC set that has CHANGE_PLAYER_NAME.")
-        if (f.length() != r.size) return Status.Unavailable("${f.name} isn't the card build this changes.")
-        val data = runCatching { f.readBytes() }.getOrElse { return Status.Unavailable("Can't read ${f.name}: ${it.message}") }
-        if (maskedMd5(r, data) != r.maskedMd5) return Status.Unavailable("${f.name} isn't the card build this changes.")
-        val name = currentName(r, data) ?: return Status.Unavailable("Can't find the name in ${f.name}.")
-        return Status.Ready(display(r, name), f)
+            "This game folder has no ${r.file}, the game file that holds the card. The folder looks incomplete.")
+        val data = runCatching { original(r, f) }.getOrElse { return Status.Unavailable(it.message ?: "Can't read ${f.name}.") }
+        if (currentName(r, data) == null) return Status.Unavailable("Can't find the name in ${f.name}.")
+        return Status.Ready(savedName(context, id), f)
     }
 
-    private fun maskedMd5(r: Recipe, data: ByteArray): String {
-        val md = MessageDigest.getInstance("MD5")
-        var pos = 0
-        for (run in r.runs) {
-            md.update(data, pos, run[0] - pos)
-            md.update(ByteArray(run[1] - run[0]))
-            pos = run[1]
-        }
-        md.update(data, pos, data.size - pos)
-        return md.digest().joinToString("") { "%02x".format(it) }
+    /** The shipped game file, checked by MD5: the patch is keyed to exactly that file. */
+    private fun original(r: Recipe, f: File): ByteArray {
+        if (f.length() != r.size) error("${f.name} isn't the game file this game ships with.")
+        val data = f.readBytes()
+        val md5 = MessageDigest.getInstance("MD5").digest(data).joinToString("") { "%02x".format(it) }
+        if (md5 != r.md5) error("${f.name} isn't the game file this game ships with (it has been changed).")
+        return data
     }
 
     /** Finds the layout whose fixed bytes match, and reads the name from it. */
@@ -194,18 +211,59 @@ object PlayerName {
         return Result.success(b)
     }
 
-    // --- write ---
+    // --- the patch ---
 
-    /** Puts [newName] into [game]'s card build. Off the main thread. Returns the name as stored, or the error. */
+    /** Where file offset [o] is in memory, or null. Memory runs to the next 64 KiB past a segment
+     *  (ppu_module::get_ptr), so DBZ's longest names, which grow the text segment by 4, still fit. */
+    private fun address(r: Recipe, o: Long): Long? {
+        for (s in r.segs) if (o >= s[0] && o < s[0] + s[1]) return s[2] + o - s[0]
+        for (s in r.segs) {
+            val end = (s[2] + s[1] + 0xffff) and 0xffff.inv().toLong()
+            if (o >= s[0] + s[1] && o < s[0] + s[1] + 0x10 && s[2] + o - s[0] < end) return s[2] + o - s[0]
+        }
+        return null
+    }
+
+    private fun patchFile(context: Context, id: String) = File(File(context.filesDir, DIR), "$id.yml")
+
+    /**
+     * The name as a patch, for armsx3_patch.yml: every saved name's YAML, or "" when every card says
+     * PLAYER. Also the hashes to switch on.
+     */
+    fun patches(context: Context): Pair<String, List<Triple<String, String, String>>> {
+        val yaml = StringBuilder()
+        val enable = mutableListOf<Triple<String, String, String>>()
+        val r = runCatching { load(context) }.getOrNull() ?: return "" to emptyList()
+        for (id in TITLES.keys) {
+            val f = patchFile(context, id)
+            if (!f.isFile || savedName(context, id) == DEFAULT) continue
+            val text = runCatching { f.readText() }.getOrNull() ?: continue
+            yaml.append('\n').append(text)
+            r[id]?.let { enable += Triple(it.ppuHash, id, PATCH_NAME) }
+        }
+        return yaml.toString() to enable
+    }
+
+    /** Changes each time a name is saved, so the patch file is rewritten only when it has to be. */
+    fun signature(context: Context): String =
+        TITLES.keys.joinToString("|") { id ->
+            val f = patchFile(context, id)
+            "$id=${savedName(context, id)}:${if (f.isFile) f.length() else -1}"
+        }
+
+    /**
+     * Sets [newName] as [game]'s card name. Off the main thread. The game file is only read.
+     * Returns the name as it will show, or the error.
+     */
     fun write(context: Context, game: GameInfo, newName: String): Result<String> = runCatching {
         val id = com.armsx3.cabinet.CamGames.id(game)?.uppercase() ?: error("Not a card game.")
         val r = load(context)[id] ?: error("Not a card game.")
-        val f = target(game, r) ?: error("The card build of this game isn't in its folder.")
-        val data = f.readBytes()
-        check(data.size.toLong() == r.size && maskedMd5(r, data) == r.maskedMd5) { "${f.name} isn't the card build this changes." }
+        val f = target(game, r) ?: error("This game folder has no ${r.file}.")
+        val data = original(r, f)
         val nb = encode(r, newName).getOrThrow()
         val lay = r.layouts.getValue(nb.size)
 
+        // The file as the PC tool would build it (in memory only).
         val out = data.copyOf()
         r.runs.forEachIndexed { i, run -> lay.runs[i].copyInto(out, run[0]) }
         for (o in lay.names) nb.copyInto(out, o)
@@ -218,22 +276,50 @@ object PlayerName {
             out[c[0]] = (v ushr 24).toByte(); out[c[0] + 1] = (v ushr 16).toByte()
             out[c[0] + 2] = (v ushr 8).toByte(); out[c[0] + 3] = v.toByte()
         }
-        check(maskedMd5(r, out) == r.maskedMd5 && currentName(r, out) == nb.decodeToString()) { "Build check failed; nothing was changed." }
+        check(currentName(r, out) == nb.decodeToString()) { "Build check failed; nothing was changed." }
 
-        // The file as found is kept once, then the new one goes in through a temp file + rename.
-        val backup = File(f.path + BACKUP_SUFFIX)
-        if (!backup.exists()) f.copyTo(backup)
-        val tmp = File(f.path + ".camsx3_tmp")
-        RandomAccessFile(tmp, "rw").use { raf -> raf.setLength(0); raf.write(out); raf.fd.sync() }
-        if (!tmp.renameTo(f)) {
-            f.delete()
-            check(tmp.renameTo(f)) { "Couldn't replace ${f.name}; the original is in ${backup.name}." }
+        // Bytes that differ from the shipped file, at their addresses. Below the first segment is
+        // the SELF/ELF header (segment sizes): the core keeps the shipped sizes, which is fine.
+        val first = r.segs.minOf { it[0] }
+        val lines = StringBuilder()
+        var count = 0
+        for (run in r.runs) for (o in run[0] until run[1]) {
+            if (out[o] == data[o]) continue
+            val a = address(r, o.toLong())
+            if (a == null) {
+                check(o < first) { "Byte at 0x%x has no address; nothing was changed.".format(o) }
+                continue
+            }
+            lines.append("      - [ byte, 0x%08x, 0x%02x ]\n".format(a, out[o].toInt() and 0xff))
+            count++
         }
-        val back = f.readBytes()
-        if (!back.contentEquals(out)) {
-            backup.copyTo(f, overwrite = true)
-            error("Write check failed; the previous file was put back.")
+
+        val shown = display(r, nb.decodeToString())
+        val pf = patchFile(context, id)
+        if (count == 0) {
+            pf.delete()
+        } else {
+            pf.parentFile?.mkdirs()
+            val yaml = buildString {
+                append("# cAmSX3 card name for $id ($count bytes). Made by the app; the game file is not changed.\n")
+                append("${r.ppuHash}:\n")
+                append("  $PATCH_NAME:\n")
+                append("    Games:\n")
+                append("      \"${TITLES.getValue(id)}\":\n")
+                append("        $id: [ All ]\n")
+                append("    Author: \"cAmSX3\"\n")
+                append("    Notes: \"The name on the built-in card. Set it with Select on the cabinet.\"\n")
+                append("    Patch Version: 1.0\n")
+                append("    Patch:\n")
+                append(lines)
+            }
+            val tmp = File(pf.path + ".tmp")
+            tmp.writeText(yaml)
+            if (!tmp.renameTo(pf)) { pf.delete(); check(tmp.renameTo(pf)) { "Couldn't save the name." } }
         }
-        display(r, nb.decodeToString())
+        prefs(context).edit().putString(id, if (count == 0) DEFAULT else shown).commit()
+        // Into patches/ now if the core is up; boot does it anyway.
+        runCatching { com.armsx2.Ps3PatchRepo.ensureBundledPatches(context) }
+        if (count == 0) DEFAULT else shown
     }
 }

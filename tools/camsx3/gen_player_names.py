@@ -185,18 +185,17 @@ def make(gid, g):
         namepos = {p for o in occ for p in range(o, o + L)}
         cand = sorted(p for p in diff2 if p not in namepos)
         for o in cand:
-            if True:
-                if o + 4 > n or not all((o + j) in diff2 or d[o + j] == d2[o + j] for j in range(4)):
-                    continue
-                ln = struct.unpack_from('>H', d, o - 2)[0]
-                if ln < 8 or o + 4 + ln > n or d[o - 3] != 0 or not (1 <= d[o - 4] <= 15):
-                    continue
-                # only frames whose data covers a name copy
-                if not any(o + 4 <= p < o + 4 + ln for p in occ):
-                    continue
-                k = stored_len(d, o + 4, ln, struct.unpack_from('>I', d, o)[0])
-                if k is not None:
-                    crcs.append([o, o + 4, k, ln])
+            if o + 4 > n or not all((o + j) in diff2 or d[o + j] == d2[o + j] for j in range(4)):
+                continue
+            ln = struct.unpack_from('>H', d, o - 2)[0]
+            if ln < 8 or o + 4 + ln > n or d[o - 3] != 0 or not (1 <= d[o - 4] <= 15):
+                continue
+            # only frames whose data covers a name copy
+            if not any(o + 4 <= p < o + 4 + ln for p in occ):
+                continue
+            k = stored_len(d, o + 4, ln, struct.unpack_from('>I', d, o)[0])
+            if k is not None:
+                crcs.append([o, o + 4, k, ln])
         crcpos = {c[0] + j for c in crcs for j in range(4)}
         left = set(cand) - crcpos
         if left:
@@ -207,7 +206,48 @@ def make(gid, g):
 
     # current layout of the installed file
     return dict(id=gid, file=g['rel'], size=n, maskedMd5=check, fullwidth=g['fullwidth'],
-                runs=[[s, e] for s, e in runs], layouts=layouts)
+                runs=[[s, e] for s, e in runs], layouts=layouts, **exec_info(base))
+
+
+def exec_info(d):
+    """How the core loads this file: the LOAD segments ([file offset, size, vaddr]) and RPCS3's PPU executable hash
+    (ppu_load_exec: SHA-1 over p_type, p_flags and, for LOAD, p_vaddr, p_memsz and the data). The app turns a name
+    into a patch keyed by that hash, so the game file itself is never written."""
+    if d[:4] == b'\x7fELF':
+        sinfo = None
+        phbase = struct.unpack_from('>Q', d, 0x20)[0]
+    else:
+        assert d[:4] == b'SCE\0'
+        _, elf, phbase, _, sinfo = struct.unpack_from('>5Q', d, 0x28)
+        assert d[elf:elf + 4] == b'\x7fELF'
+    phnum = struct.unpack_from('>H', d, (0 if sinfo is None else elf) + 0x38)[0]
+    h = hashlib.sha1()
+    segs = []
+    for i in range(phnum):
+        p_type, p_flags, p_off, p_vaddr, _, p_filesz, p_memsz, _ = struct.unpack_from('>IIQQQQQQ', d, phbase + i * 56)
+        off, size = p_off, p_filesz
+        if sinfo is not None:
+            off, size, comp, _, _, enc = struct.unpack_from('>QQIIII', d, sinfo + i * 32)
+            if p_type == 1 and p_memsz:
+                assert comp == 1 and enc == 2 and size == p_filesz, 'compressed or encrypted segment'
+        h.update(struct.pack('>II', p_type, p_flags))
+        if p_type == 1 and p_memsz:
+            h.update(struct.pack('>QQ', p_vaddr, p_memsz))
+            h.update(d[off:off + size])
+            segs.append([off, size, p_vaddr])
+    return dict(md5=hashlib.md5(d).hexdigest(), ppuHash='PPU-' + h.hexdigest(), segs=segs)
+
+
+def to_vaddr(segs, o):
+    """A file offset as an address in memory. A segment's memory reaches to the next 64 KiB (ppu_module::get_ptr),
+    so bytes just past its file data (DBZ's longest names grow the text segment by 4) still have a home."""
+    for off, size, va in segs:
+        if off <= o < off + size:
+            return va + o - off
+    for off, size, va in segs:
+        if off + size <= o < off + size + 0x10 and o - off < ((va + size + 0xffff) & ~0xffff) - va:
+            return va + o - off
+    return None
 
 
 def apply(recipe, data, name_bytes):
@@ -237,6 +277,12 @@ def main():
             if got != ref:
                 bad = [i for i in range(len(ref)) if ref[i] != got[i]][:10]
                 raise SystemExit('mismatch at %s' % [hex(b) for b in bad])
+            # As a patch: every changed byte must have an address in memory, except the SELF/ELF header's
+            # segment sizes (the core keeps the original sizes; the bytes past them are still mapped).
+            first = min(s[0] for s in r['segs'])
+            nomap = [o for s, e in r['runs'] for o in range(s, e) if got[o] != base[o] and to_vaddr(r['segs'], o) is None]
+            if any(o >= first for o in nomap):
+                raise SystemExit('%s %r: bytes with no address: %s' % (gid, t, [hex(o) for o in nomap if o >= first][:10]))
             # and apply over a non-base layout (rename twice)
             got2 = apply(r, got, to_name_bytes(g, 'PLAYER'))
             assert got2 == base or g['fullwidth'], 'roundtrip'

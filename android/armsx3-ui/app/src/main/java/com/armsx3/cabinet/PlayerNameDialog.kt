@@ -85,7 +85,7 @@ fun PlayerNameDialog(game: GameInfo, onClose: () -> Unit) {
             r.onSuccess {
                 text = it
                 status = (status as? PlayerName.Status.Ready)?.copy(name = it)
-                message = "Saved. Tap the card (LB) in game to log in as $it."
+                message = "Saved. Next time the game starts, tap the card (LB) to log in as $it. The game files aren't changed."
                 error = false
                 com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
             }.onFailure {
