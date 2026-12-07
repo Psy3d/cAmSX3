@@ -130,18 +130,54 @@ object PlayerName {
         val r = load(context)[id] ?: return Status.Unavailable("Not a card game.")
         val f = target(game, r) ?: return Status.Unavailable(
             "This game folder has no ${r.file}, the game file that holds the card. The folder looks incomplete.")
-        val data = runCatching { original(r, f) }.getOrElse { return Status.Unavailable(it.message ?: "Can't read ${f.name}.") }
+        val data = runCatching { original(context, r, f) }.getOrElse { return Status.Unavailable(it.message ?: "Can't read ${f.name}.") }
         if (currentName(r, data) == null) return Status.Unavailable("Can't find the name in ${f.name}.")
         return Status.Ready(savedName(context, id), f)
     }
 
-    /** The shipped game file, checked by MD5: the patch is keyed to exactly that file. */
-    private fun original(r: Recipe, f: File): ByteArray {
-        if (f.length() != r.size) error("${f.name} isn't the game file this game ships with.")
+    private fun md5(data: ByteArray) =
+        MessageDigest.getInstance("MD5").digest(data).joinToString("") { "%02x".format(it) }
+
+    /** [f]'s bytes if it is the shipped file, else null. */
+    private fun shipped(r: Recipe, f: File): ByteArray? {
+        if (!f.isFile || f.length() != r.size) return null
         val data = f.readBytes()
-        val md5 = MessageDigest.getInstance("MD5").digest(data).joinToString("") { "%02x".format(it) }
-        if (md5 != r.md5) error("${f.name} isn't the game file this game ships with (it has been changed).")
-        return data
+        return if (md5(data) == r.md5) data else null
+    }
+
+    /**
+     * The shipped game file, checked by MD5: the patch is keyed to exactly that file.
+     *
+     * The first card-name build (085926faf, 2026-12-06) wrote the name into the game file itself and
+     * kept the original beside it as `<file>.camsx3_backup`. On a device that ran it, the game file is
+     * still that old write, so the check failed ("it has been changed") and the card name couldn't be
+     * set. When that backup is the shipped file, it goes back in place: the folder is then exactly the
+     * shipped set again, and the name comes from the patch as it should.
+     */
+    private fun original(context: Context, r: Recipe, f: File): ByteArray {
+        shipped(r, f)?.let { return it }
+        val backup = File(f.path + ".camsx3_backup")
+        val orig = shipped(r, backup)
+        if (orig != null) {
+            restore(f, backup)
+            context.getExternalFilesDir(null)?.let { ArcadePack.log(File(it, "config"),
+                "Card name: ${f.path} was an old cAmSX3 name write; the shipped file is back from ${backup.name}") }
+            return orig
+        }
+        error("${f.name} isn't the game file this game ships with (it has been changed). " +
+            "Copy ${r.file} again from your game set.")
+    }
+
+    /** Puts [backup] in place of [f]. If anything fails, [f] is left as it was. */
+    private fun restore(f: File, backup: File) {
+        val old = File(f.path + ".camsx3_old")
+        old.delete()
+        if (!f.renameTo(old)) error("Can't replace ${f.name} (no write access to the game folder).")
+        if (!backup.renameTo(f)) {
+            old.renameTo(f)
+            error("Can't put ${backup.name} back as ${f.name}.")
+        }
+        old.delete()
     }
 
     /** Finds the layout whose fixed bytes match, and reads the name from it. */
@@ -259,7 +295,7 @@ object PlayerName {
         val id = com.armsx3.cabinet.CamGames.id(game)?.uppercase() ?: error("Not a card game.")
         val r = load(context)[id] ?: error("Not a card game.")
         val f = target(game, r) ?: error("This game folder has no ${r.file}.")
-        val data = original(r, f)
+        val data = original(context, r, f)
         val nb = encode(r, newName).getOrThrow()
         val lay = r.layouts.getValue(nb.size)
 
