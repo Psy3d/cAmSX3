@@ -14,8 +14,8 @@ Made by PsyEd with the help of Claude.
 
 ## What it is
 
-cAmSX3 does one thing: it plays the cAm games, and it is set up for every one of them.
-It is not a general PS3 emulator. It runs on the ARMSX3 core, so it runs at ARMSX3 speed.
+cAmSX3 does one thing: it plays the Namco System 357 and 369 modded cAm romset games, and it is set up for every one of them.
+It is not a general PS3 emulator but more like a proof of concept for now. Most of the menu items are broken, and for now it is for testing only.
 
 ## Screenshots
 

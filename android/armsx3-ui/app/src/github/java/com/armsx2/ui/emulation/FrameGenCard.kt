@@ -20,6 +20,8 @@ import com.armsx2.i18n.str
 /** Frame generation in the pause menu. The play build has an empty stand-in (see FrameGenSection). */
 @Composable
 internal fun FrameGenCard(settings: Settings, viewModel: EmulationMenuViewModel) {
+    // Hidden when this build has no frame generation library (see LsfgPackaged).
+    if (!com.armsx2.ui.settings.LsfgPackaged.present) return
     SectionCard(str("perf.framegen.title")) {
         HorizontalOptions(
             title = str("perf.framegen.label"),

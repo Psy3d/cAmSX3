@@ -448,8 +448,8 @@ fun PerformanceTab(state: MutableState<Settings>) {
         // in the github build, a note in the play one.
         ZeroFgSection(s) { apply(it) }
         SettingsDivider()
+        // Draws its own trailing divider: the github one hides itself when the library is missing.
         FrameGenSection(s) { apply(it) }
-        SettingsDivider()
         // Compiled-code caches. Separate from the shader cache on the Renderer tab:
         // these hold recompiled PPU/SPU code, not GPU pipelines.
         CollapsibleSection(str("perf.caches.title")) {

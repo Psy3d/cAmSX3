@@ -30,6 +30,8 @@ import com.armsx3.core.ARMSX3
  */
 @Composable
 internal fun FrameGenSection(s: Settings, apply: (Settings) -> Unit) {
+    // Hidden when this build has no frame generation library (see LsfgPackaged).
+    if (!LsfgPackaged.present) return
     CollapsibleSection(str("perf.framegen.title")) {
         SegmentedGridRow(
             label = str("perf.framegen.label"),
@@ -80,6 +82,7 @@ internal fun FrameGenSection(s: Settings, apply: (Settings) -> Unit) {
         SettingsDivider()
         FrameGenShaderRow()
     }
+    SettingsDivider()
 }
 
 /**

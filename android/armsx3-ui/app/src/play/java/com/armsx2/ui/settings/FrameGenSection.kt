@@ -26,4 +26,5 @@ internal fun FrameGenSection(s: Settings, apply: (Settings) -> Unit) {
             modifier = Modifier.padding(start = 4.dp, top = 2.dp, bottom = 4.dp),
         )
     }
+    SettingsDivider()
 }
