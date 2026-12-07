@@ -12,6 +12,11 @@ Made by PsyEd with the help of Claude.
 > cAmSX3 is free. The only official download is the [releases page](https://github.com/Psy3d/cAmSX3/releases).
 > If you paid for it, you were scammed.
 
+## What it is
+
+cAmSX3 does one thing: it plays the cAm games, and it is set up for every one of them.
+It is not a general PS3 emulator. It runs on the ARMSX3 core, so it runs at ARMSX3 speed.
+
 ## Screenshots
 
 <p align="center">
@@ -44,9 +49,10 @@ Made by PsyEd with the help of Claude.
 
 ## Requirements
 
-- Android 13+, arm64, a high-end Snapdragon (Adreno 740 and above).
-- Tested only on the AYN Odin 3 Ultra and the Retroid Pocket Nova. Mali is not supported.
-- Your own game dumps.
+- Android 13+, arm64.
+- A high-end Snapdragon (Adreno 740 and above). If a device is slow in ARMSX3, it will be slow here too.
+- Mali GPUs are not supported.
+- Your own cAm romsets.
 
 ## Credits
 
