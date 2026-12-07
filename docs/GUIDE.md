@@ -21,22 +21,36 @@ Supported games
 Setup
 -----
 
-1. Install the APK, open it once and install PS3 firmware from the app.
+1. Install the APK and open it. The app downloads the PS3 firmware from Sony on first run.
 2. Copy each **whole** game folder (`<TITLE ID>/` with `PARAM.SFO`, `USRDIR/` and
-   `DONGLE/`) to `Android/data/io.github.psy3d.camsx3/files/config/dev_hdd0/game/`,
-   or add it from the app's library.
-3. USB keys are copied from each game's `DONGLE/` into `config/usb_keys/<ID>/`.
-   TTT2 Unlimited uses TTT2's key; Gundam borrows another game's key.
-4. Restart the app after copying games.
+   `DONGLE/`) to your device and add the folder from the app's library.
+3. Keep each game's `DONGLE/` folder: the game's USB key is read from there.
+4. Press Y on the home screen to rescan after copying games.
+
+The first boot of each game compiles for a few minutes and the screen may stay black.
+Later boots are fast.
 
 Controls (Xbox button names)
 ----------------------------
 
-- All games: Back = Test, LS click = Coin, RT = Service (gun games: RS click).
-- Tekken / DBZ / Taiko / Gundam: normal pad layout. DBZ / Gundam: LB = card.
-- Gun games: P1 aims with the left stick, fires LT, starts LB; P2 uses the right
-  stick, RT and RB.
-- Razing Storm: left stick aims, RT = pedal, X = fire.
+- All games: Back = Test, LS click = Coin, RS click = Service (not in the gun games).
+- Tekken: D-pad, X/Y/A/B = 1/2/3/4, RB = 5, Start.
+- Dragon Ball: D-pad, X/Y/A/B/RB = 1-5, LB = card, Start.
+- Taiko: X / A = Don, LB / RB = Ka, Start, D-pad for menus.
+- Gundam: D-pad lever, X shoot, Y melee, RB jump, A search, B costume, LB card, Start.
+- Dark Escape, Deadstorm, Sailor Zombie: P1 aims with the left stick, fires LT, starts LB.
+  P2 uses the right stick, RT and RB. Deadstorm's wheel: spin the aim stick in circles.
+- Razing Storm: left stick aims, RT = fire, LT = pedal (hold = attack, release = cover),
+  Start = 1P start.
+- Settings → Arcade Controls lets you pick your own button for each action, per game.
+
+Extras
+------
+
+- **Always fire (gun games):** press Back on the home screen, or click the right stick in
+  game, to switch it on or off. The choice is saved per game.
+- **Card name (Dragon Ball, Gundam):** press Select on the home screen to set the name on
+  your card. It's applied at boot as a patch; your game files are never changed.
 
 Problems
 --------
