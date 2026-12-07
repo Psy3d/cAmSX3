@@ -43,6 +43,27 @@ object DeviceTier {
     }
 
     /**
+     * cAmSX3: true on a Qualcomm Snapdragon (Adreno) device. SGSR, Qualcomm's upscaler, is the
+     * Scaling Mode default only there (user, 2026-12-07); Mali and the rest get Bilinear.
+     * SOC_MANUFACTURER is "QTI" on Qualcomm parts (API 31+); older builds report Build.HARDWARE
+     * "qcom". A bad read counts as not Snapdragon, so the safe Bilinear default wins.
+     */
+    val isSnapdragon: Boolean by lazy {
+        try {
+            val soc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+                Build.SOC_MANUFACTURER.orEmpty() else ""
+            val hw = Build.HARDWARE.orEmpty()
+            soc.contains("qti", ignoreCase = true) || soc.contains("qualcomm", ignoreCase = true) ||
+                hw.equals("qcom", ignoreCase = true)
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    /** cAmSX3: Scaling Mode row default: 3 (SGSR) on Snapdragon, else 1 (Bilinear). */
+    val scalingModeDefault: Int get() = if (isSnapdragon) 3 else 1
+
+    /**
      * cAmSX3: the default "Max LLVM Compile Threads", from total RAM (user, 2026-12-06).
      * Each in-flight compile holds a whole LLVM module. ARMSX3 saw 8 at once run an 8 GB device out
      * of memory, so it chose 2. Here it's 4 at 12 GB and up (Odin 3 12/16/24 GB), 3 on 8 GB class

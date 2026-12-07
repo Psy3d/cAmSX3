@@ -930,9 +930,9 @@ data class Settings(
     val shaderChainParams: Map<String, Map<String, Float>> = emptyMap(),
     /** EmuCore/GS/CASMode — GSCASMode: 0 Off / 1 Sharpen Only / 2 Sharpen + Resize. */
     /** Scaling Mode row: 0 Nearest, 1 Bilinear, 2 FSR, 3 SGSR, 4 SGSR Edge Dir. cAmSX3 defaults to
-     *  3, SGSR (user, 2026-12-06): Qualcomm's upscaler, made for the Adreno devices this targets.
-     *  ConfigStore's camsx3SgsrDefault moves saves still on the old Bilinear default once. */
-    val casMode: Int = 3,
+     *  3, SGSR, on Snapdragon only (Qualcomm's upscaler, for Adreno), and 1, Bilinear, elsewhere
+     *  (user, 2026-12-07). See DeviceTier.scalingModeDefault and ConfigStore's SGSR migrations. */
+    val casMode: Int = com.armsx2.DeviceTier.scalingModeDefault,
     /** SGSR edge sharpness, 0..200. 100 is Qualcomm's default. Separate from casSharpness
      *  because that one is natively clamped to 100 and cannot express this range. */
     val sgsrSharpness: Int = 100,

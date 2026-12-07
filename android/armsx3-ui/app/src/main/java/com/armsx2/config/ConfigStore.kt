@@ -55,6 +55,8 @@ object ConfigStore {
     private const val KEY_CAMSX3_SAVESTATE_OFF = "config.migrated.camsx3SavestateOff"
     private const val KEY_CAMSX3_DMA_OFF = "config.migrated.camsx3AccurateDmaOff"
     private const val KEY_CAMSX3_SGSR = "config.migrated.camsx3SgsrDefault"
+    // cAmSX3: one-time SGSR -> Bilinear on non-Snapdragon devices.
+    private const val KEY_CAMSX3_SGSR_NON_QCOM = "config.migrated.camsx3SgsrNonQcom"
     // One-time flip of existing saves to the new Adreno framebuffer-fetch default-on.
     // One-time seed of the (now per-game) output-scaler fields from their legacy
     // global-only prefs, so updating doesn't reset a user's display resolution.
@@ -927,14 +929,24 @@ object ConfigStore {
             MainActivityRuntime.prefs.edit { putBoolean(KEY_CAMSX3_DMA_OFF, true) }
         }
 
-        // cAmSX3: Scaling Mode default is now SGSR (3). Saves still on the old default, Bilinear (1),
-        // move once; any other choice the player made stays.
+        // cAmSX3: Scaling Mode default is SGSR (3) on Snapdragon. Saves there still on the old
+        // default, Bilinear (1), move once; any other choice the player made stays.
         if (!MainActivityRuntime.prefs.getBoolean(KEY_CAMSX3_SGSR, false)) {
-            if (parsed.casMode == 1) {
+            if (com.armsx2.DeviceTier.isSnapdragon && parsed.casMode == 1) {
                 parsed = parsed.copy(casMode = 3)
                 dirty = true
             }
             MainActivityRuntime.prefs.edit { putBoolean(KEY_CAMSX3_SGSR, true) }
+        }
+
+        // cAmSX3: SGSR is for Snapdragon only (user, 2026-12-07). The migration above used to move
+        // every device, Mali included, so non-Snapdragon saves on SGSR go back to Bilinear once.
+        if (!MainActivityRuntime.prefs.getBoolean(KEY_CAMSX3_SGSR_NON_QCOM, false)) {
+            if (!com.armsx2.DeviceTier.isSnapdragon && parsed.casMode == 3) {
+                parsed = parsed.copy(casMode = 1)
+                dirty = true
+            }
+            MainActivityRuntime.prefs.edit { putBoolean(KEY_CAMSX3_SGSR_NON_QCOM, true) }
         }
 
         // Adreno framebuffer-fetch is now default-on. Flip existing global saves that
