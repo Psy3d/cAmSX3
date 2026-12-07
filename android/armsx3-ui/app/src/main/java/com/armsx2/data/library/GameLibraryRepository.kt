@@ -75,8 +75,10 @@ class GameLibraryRepository(private val context: Context) {
      * folders are done" and the new probe never runs. Bump this whenever the
      * scanner starts extracting a field it did not before.
      */
+    // The storage mode is part of the key: a scan made without All files access (SAF only: folder
+    // names, no title IDs, no covers) must not be reused once the permission is granted.
     fun cacheKey(directories: List<String>): String =
-        "v$ScanSchemaVersion|" +
+        "v$ScanSchemaVersion|" + (if (canUseRawStorage()) "raw|" else "saf|") +
             (directories.sorted() + internalGameDirectories().map { it.absolutePath })
                 .joinToString("|")
 

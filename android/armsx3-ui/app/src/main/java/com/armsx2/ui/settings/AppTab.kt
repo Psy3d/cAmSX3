@@ -1189,6 +1189,7 @@ private fun GameFoldersRow() {
             MainActivityRuntime.setRomsDirs((dirs + uri.toString()).distinct())
         },
         onPath = { MainActivityRuntime.setRomsDirs((dirs + it.absolutePath).distinct()) },
+        needsAllFiles = true,
     )
 
     // In the XMB: a list of its own, each folder (Triangle removes it) and Add Folder.

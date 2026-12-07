@@ -75,6 +75,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun load(romDirectories: List<String>, nativeReady: Boolean) {
+        val previousDirectories = directories
         directories = romDirectories
         if (nativeReady) nativeReadySeen = true
         if (!loaded) {
@@ -116,6 +117,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             if (nativeReady && pendingInitialScan) refresh()
             if (!pendingInitialScan) checkForChanges()
         } else {
+            // A folder added or removed after the first load. On a fresh install the first load
+            // runs with no folders, decides there is nothing to scan, and the folder the player
+            // then adds showed "No games" until the app was restarted. A changed folder set always
+            // owes a scan.
+            if (romDirectories != previousDirectories) pendingInitialScan = true
             android.util.Log.i("ARMSX3-Scan", "load(again): dirs=${romDirectories.size} nativeReady=$nativeReady pending=$pendingInitialScan")
             if (nativeReady && pendingInitialScan) refresh()
         }

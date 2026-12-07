@@ -95,6 +95,7 @@ fun OnboardingScreen(viewModel: OnboardingViewModel = viewModel()) {
         title = str("setup.page.roms.title"),
         onTree = viewModel::addGameFolder,
         onPath = { viewModel.addGameFolderPath(it.absolutePath) },
+        needsAllFiles = true,
     )
     // github flavor only: a third "Custom folder" data-root, with all-files access
     // (MANAGE_EXTERNAL_STORAGE) like the old UI. The Play build stays SAF-scoped

@@ -81,6 +81,7 @@ fun rememberFolderPicker(
     title: String,
     onTree: (Uri) -> Unit,
     onPath: (File) -> Unit,
+    needsAllFiles: Boolean = false,
 ): () -> Unit {
     val context = LocalContext.current
     var browsing by remember { mutableStateOf(false) }
@@ -108,7 +109,7 @@ fun rememberFolderPicker(
         )
     }
 
-    return {
+    val openPicker: () -> Unit = {
         SystemPickers.launchWithFallback(system, null) {
             when {
                 canBrowse() -> browsing = true
@@ -127,6 +128,31 @@ fun rememberFolderPicker(
                 else ->
                     Toast.makeText(context, I18n.get("browse.noSystemPicker"), Toast.LENGTH_LONG).show()
             }
+        }
+    }
+
+    // Game folders: without All files access a picked folder is only scanned over SAF, which
+    // lists folder names with no title ID or cover, and the emulator itself cannot read the
+    // discs. First-run setup asks at its firmware step, but a reinstall that kept the firmware
+    // (or a player who declined) reached here without it. So ask first, then open the picker
+    // whatever they chose.
+    val askThenPick = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        openPicker()
+    }
+
+    return {
+        if (needsAllFiles && BuildConfig.STORAGE_ALL_FILES &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !canBrowse()
+        ) {
+            SystemPickers.launchWithFallback(
+                askThenPick,
+                Intent(
+                    Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    Uri.parse("package:${context.packageName}"),
+                ),
+            ) { openPicker() }
+        } else {
+            openPicker()
         }
     }
 }
