@@ -39,5 +39,5 @@ Notes
 - Thanks to [ARMSX3](https://github.com/ARMSX2/ARMSX3), and it goes without saying,
   [RPCS3](https://github.com/RPCS3/rpcs3).
 - Long story short, cAm stands for "Clone Arcade Machine".
-- A custom ARMSX3 fork to play Namco System 3xx modified cAm romsets by PsyEd, Az and Mr C.
+- A custom ARMSX3 fork to play Namco System 3xx modified cAm romsets by PsyEd, Az and Mr C, with the help of Claude.
 - Not affiliated with Sony or Bandai Namco.
