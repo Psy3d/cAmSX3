@@ -14,33 +14,24 @@ Made by PsyEd with the help of Claude.
 
 ## Screenshots
 
-**AYN Odin 3**
-
 <p align="center">
-  <img src="screenshots/01-odin.jpg" width="49%" />
-  <img src="screenshots/02-odin.jpg" width="49%" />
+  <img src="screenshots/01.jpg" width="49%" />
+  <img src="screenshots/02.jpg" width="49%" />
 </p>
 <p align="center">
-  <img src="screenshots/03-odin.jpg" width="49%" />
-  <img src="screenshots/04-odin.jpg" width="49%" />
+  <img src="screenshots/03.jpg" width="49%" />
+  <img src="screenshots/04.jpg" width="49%" />
 </p>
 <p align="center">
-  <img src="screenshots/05-odin.jpg" width="49%" />
-  <img src="screenshots/06-odin.jpg" width="49%" />
+  <img src="screenshots/05.jpg" width="49%" />
+  <img src="screenshots/06.jpg" width="49%" />
 </p>
 <p align="center">
-  <img src="screenshots/07-odin.jpg" width="49%" />
-  <img src="screenshots/08-odin.jpg" width="49%" />
+  <img src="screenshots/07.jpg" width="49%" />
+  <img src="screenshots/08.jpg" width="49%" />
 </p>
 <p align="center">
-  <img src="screenshots/09-odin.jpg" width="49%" />
-</p>
-
-**Retroid Pocket Nova**
-
-<p align="center">
-  <img src="screenshots/10-nova.jpg" width="49%" />
-  <img src="screenshots/11-nova.jpg" width="49%" />
+  <img src="screenshots/09.jpg" width="49%" />
 </p>
 
 ## Features
