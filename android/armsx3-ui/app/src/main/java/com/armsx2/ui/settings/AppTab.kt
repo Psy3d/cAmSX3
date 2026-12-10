@@ -1686,6 +1686,7 @@ private fun BackupRestoreRows() {
 
     BackupActionRow("💾", "app.backup.export", "app.backup.export.desc", status, busy, doExport)
     BackupActionRow("📥", "app.backup.import", "app.backup.import.desc", "", busy, doImport)
+    CompiledCodeBackupRows()
 
     // Save-data import. Sits here rather than in a library screen because it is the same act as
     // Restore -- bringing files the app cannot otherwise receive into its own data folder.
@@ -1854,6 +1855,52 @@ private fun BackupRestoreRows() {
     BackupActionRow("♻️", "app.reset", "app.reset.desc", "", busy, doReset)
 }
 
+/** cAmSX3: back up / restore all compiled game code (SPU objects, PPU/SPU/shader caches), so a
+ *  reinstall does not recompile every game. The settings backup above leaves caches out on purpose. */
+@Composable
+private fun CompiledCodeBackupRows() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+    fun done(r: com.armsx3.CompiledCache.Result, okKey: String) {
+        busy = false
+        status = if (r.ok) I18n.get(okKey).replace("%s", com.armsx2.cache.formatBytes(r.bytes))
+                 else I18n.get("camsx3.codeBackup.failed").replace("%s", r.error)
+        Toast.makeText(context, status, Toast.LENGTH_LONG).show()
+    }
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        busy = true
+        status = I18n.get("camsx3.codeBackup.working")
+        scope.launch(Dispatchers.IO) {
+            val r = runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { com.armsx3.CompiledCache.export(context, it) }
+                    ?: com.armsx3.CompiledCache.Result(false, error = "could not open destination")
+            }.getOrElse { com.armsx3.CompiledCache.Result(false, error = it.message ?: "failed") }
+            withContext(Dispatchers.Main) { done(r, "camsx3.codeBackup.exported") }
+        }
+    }
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        busy = true
+        status = I18n.get("camsx3.codeBackup.working")
+        scope.launch(Dispatchers.IO) {
+            val r = runCatching {
+                context.contentResolver.openInputStream(uri)?.use { com.armsx3.CompiledCache.restore(context, it) }
+                    ?: com.armsx3.CompiledCache.Result(false, error = "could not open file")
+            }.getOrElse { com.armsx3.CompiledCache.Result(false, error = it.message ?: "failed") }
+            withContext(Dispatchers.Main) { done(r, "camsx3.codeBackup.imported") }
+        }
+    }
+    BackupActionRow("⚙️", "camsx3.codeBackup.export", "camsx3.codeBackup.export.desc", status, busy) {
+        if (!busy) exporter.launch(com.armsx3.CompiledCache.suggestedName())
+    }
+    BackupActionRow("📥", "camsx3.codeBackup.import", "camsx3.codeBackup.import.desc", "", busy) {
+        if (!busy) importer.launch(arrayOf("application/zip", "application/octet-stream"))
+    }
+}
+
 @Composable
 private fun BackupActionRow(
     emoji: String,
@@ -1915,6 +1962,8 @@ private fun clearAppCaches(context: android.content.Context): String {
     wipe(File(MainActivityRuntime.assetCopyRoot(context), "cache"))
     // Coil cover-art cache + any transient files in the OS-managed cache dir.
     wipe(context.cacheDir)
+    // cAmSX3: the compiled SPU objects and Mesa's shader cache (CompiledCache).
+    wipe(com.armsx3.CompiledCache.privateDir(context))
     val summary = if (removed > 0) {
         val mb = bytes / (1024.0 * 1024.0)
         if (mb >= 0.1) I18n.get("app.clearCache.done").replace("%s", String.format("%.1f MB", mb))

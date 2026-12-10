@@ -124,11 +124,12 @@ fun ArmsBackdrop(
 @Composable
 fun ArmsLogo(modifier: Modifier = Modifier, showWordmark: Boolean = true, iconSize: Dp = 42.dp) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-        // cAmSX3: the metal app icon, circle-cropped, and the red/white wordmark.
+        // cAmSX3: the flat app icon (as on About; the metal one is for the launcher only, user rule),
+        // in its rounded square, and the red/white wordmark.
         Image(
-            painter = painterResource(id = R.drawable.ic_camsx3_mark),
+            painter = painterResource(id = R.drawable.ic_camsx3_icon),
             contentDescription = "cAmSX3",
-            modifier = Modifier.size(iconSize).clip(CircleShape),
+            modifier = Modifier.size(iconSize).clip(RoundedCornerShape(iconSize * 0.23f)),
         )
         if (showWordmark) {
             Spacer(Modifier.width(12.dp))

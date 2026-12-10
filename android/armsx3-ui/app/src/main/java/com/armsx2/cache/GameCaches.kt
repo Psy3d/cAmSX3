@@ -54,7 +54,8 @@ internal fun formatBytes(bytes: Long): String = when {
  */
 private fun privateSpuObjDir(root: File): File? = runCatching {
     val context = com.armsx2.Pasx2Application.appContext
-    val objects = File(context.cacheDir, "spuobj")
+    // cAmSX3: filesDir/pcache since 0.0.2 (com.armsx3.CompiledCache).
+    val objects = com.armsx3.CompiledCache.spuObjDir(context)
     val target = root.canonicalFile
 
     // The folder the core was started with first, then the one [root] was made from
