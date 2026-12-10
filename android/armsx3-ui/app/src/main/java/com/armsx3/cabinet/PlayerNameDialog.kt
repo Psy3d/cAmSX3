@@ -72,7 +72,9 @@ fun PlayerNameDialog(game: GameInfo, onClose: () -> Unit) {
         if (ready) runCatching { focus.requestFocus() }
     }
 
-    fun save(name: String) {
+    /** [close]: Start / the Save hint close the box once saved (user, 2026-12-10), with a toast saying
+     *  what was saved. Y (reset) keeps it open. A failure always stays open with its message. */
+    fun save(name: String, close: Boolean = false) {
         if (busy || status !is PlayerName.Status.Ready) return
         // The keyboard covers the result line in landscape: close it so "Saved" shows.
         keyboard?.hide()
@@ -88,6 +90,12 @@ fun PlayerNameDialog(game: GameInfo, onClose: () -> Unit) {
                 message = "Saved. Next time the game starts, tap the card (LB) to log in as $it. The game files aren't changed."
                 error = false
                 com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
+                if (close) {
+                    android.widget.Toast.makeText(
+                        context, "Card name saved: $it. Tap the card (LB) in game to log in.", android.widget.Toast.LENGTH_LONG,
+                    ).show()
+                    onClose()
+                }
             }.onFailure {
                 message = it.message ?: "Couldn't save."
                 error = true
@@ -114,7 +122,7 @@ fun PlayerNameDialog(game: GameInfo, onClose: () -> Unit) {
                     }
                     when (e.nativeKeyEvent.keyCode) {
                         KeyEvent.KEYCODE_BUTTON_B -> { onClose(); true }
-                        KeyEvent.KEYCODE_BUTTON_START -> { save(text); true }
+                        KeyEvent.KEYCODE_BUTTON_START -> { save(text, close = true); true }
                         KeyEvent.KEYCODE_BUTTON_Y -> { save(PlayerName.DEFAULT); true }
                         else -> false
                     }
@@ -141,7 +149,7 @@ fun PlayerNameDialog(game: GameInfo, onClose: () -> Unit) {
                         readOnly = busy,
                         label = { Text("Name on your card") },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { save(text) }),
+                        keyboardActions = KeyboardActions(onDone = { save(text, close = true) }),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = CamRed,
                             cursorColor = CamRed,
@@ -162,7 +170,7 @@ fun PlayerNameDialog(game: GameInfo, onClose: () -> Unit) {
             Spacer(Modifier.height(18.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 if (status is PlayerName.Status.Ready) {
-                    DialogHint("Start", "Save") { save(text) }
+                    DialogHint("Start", "Save") { save(text, close = true) }
                     DialogHint("Y", "Reset to ${PlayerName.DEFAULT}") { save(PlayerName.DEFAULT) }
                 }
                 DialogHint("B", "Close", onClose)
