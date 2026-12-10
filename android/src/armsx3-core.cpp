@@ -11,6 +11,8 @@
 #include "Crypto/sha1.h"
 #include "Emu/Audio/Cubeb/CubebBackend.h"
 #include "Emu/Cell/Modules/cellAudio.h"
+#include "Emu/Cell/Modules/cellSysutilAvc2.h"
+#include "Emu/Audio/audio_utils.h"
 #include "Emu/RSX/VK/VKFrameGen.h"
 #include "Emu/Audio/Oboe/OboeBackend.h"
 #include "Emu/Audio/Null/NullAudioBackend.h"
@@ -43,6 +45,7 @@
 #include "Emu/RSX/vertical_stretch.h"
 #include "Emu/RSX/GL/GLGSRender.h"
 #include "Emu/RSX/VK/VKGSRender.h"
+#include "Emu/RSX/VK/VKProgramPipeline.h"
 #include "Emu/RSX/VK/ZeroFG/VKZeroFG.h"
 #include "Emu/RSX/Core/RSXRendererFactory.h"
 #include "Emu/savestate_utils.hpp"
@@ -1267,6 +1270,11 @@ static std::pair<std::string, std::u32string> g_strings[] = {
                 "Reject game invitation from %0?"),
     MAKE_STRING(HOME_MENU_FRIENDS_REJECT_GAME_INVITE, "Reject Invitation"),
     MAKE_STRING(HOME_MENU_FRIENDS_NEXT_LIST, "Next list"),
+    MAKE_STRING(HOME_MENU_VOICE_CHAT, "Voice Chat"),
+    MAKE_STRING(HOME_MENU_VOICE_CHAT_ENABLE, "Enable Voice Chat"),
+    MAKE_STRING(HOME_MENU_VOICE_CHAT_MIC_VOLUME, "Microphone Volume"),
+    MAKE_STRING(HOME_MENU_VOICE_CHAT_MUTE_PLAYER, "Mute %0"),
+    MAKE_STRING(HOME_MENU_VOICE_CHAT_NO_PLAYERS, "No other players in the voice chat"),
     MAKE_STRING(HOME_MENU_SETTINGS, "Settings"),
     MAKE_STRING(HOME_MENU_SETTINGS_SAVE, "Save custom configuration?"),
     MAKE_STRING(HOME_MENU_SETTINGS_SAVE_BUTTON, "Save"),
@@ -1433,6 +1441,8 @@ static std::pair<std::string, std::u32string> g_strings[] = {
     MAKE_STRING(HOME_MENU_TROPHY_SORT_GRADE, "Sort: Grade"),
     MAKE_STRING(AUDIO_MUTED, "Audio muted"),
     MAKE_STRING(AUDIO_UNMUTED, "Audio unmuted"),
+    MAKE_STRING(VOICE_CHAT_MIC_MUTED, "Voice chat microphone muted"),
+    MAKE_STRING(VOICE_CHAT_MIC_UNMUTED, "Voice chat microphone unmuted"),
     MAKE_STRING(AUDIO_CHANGED, "Volume changed to %0"),
     MAKE_STRING(PROGRESS_DIALOG_PROGRESS, "Progress:"),
     MAKE_STRING(PROGRESS_DIALOG_PROGRESS_ANALYZING, "Progress: analyzing..."),
@@ -3923,6 +3933,15 @@ extern "C" const char *_armsx3_takeGameError() {
   return result.c_str();
 }
 
+// True once, the first time a game pipeline fails on Qualcomm's own driver (VKProgramPipeline.cpp,
+// program::try_link): its draws are skipped, and the app suggests a Turnip driver, which creates
+// them. Once per app run. Takes no lock.
+extern "C" bool _armsx3_takeDriverHint() {
+  static std::atomic<bool> given = false;
+  return vk::g_driver_hint_pending.exchange(false, std::memory_order_relaxed) &&
+         !given.exchange(true, std::memory_order_relaxed);
+}
+
 // True once ZeroFG, switched on, cannot run this session (VKZeroFG::Unavailable): the app then
 // stops asking the display for its highest refresh. Takes no lock.
 extern "C" bool _armsx3_zeroFgUnavailable() { return VKZeroFG::Unavailable(); }
@@ -4148,6 +4167,46 @@ extern "C" const char *_armsx3_rpcnGetFriends() {
   result = fmt::format(R"({"signedIn":true,"friends":[%s],"received":[%s],"sent":[%s]})",
                        friends, names(data.requests_received), names(data.requests_sent));
   return result.c_str();
+}
+
+// In-game voice chat (cellSysutilAvc2 over RPCN P2P, upstream #19883 by FlexBy420), for the in-game
+// menus: the other players a game's voice chat has, and muting them or our own microphone. Upstream
+// does this in the RSX home menu, which this app does not show.
+//
+// The players as JSON: [{"npid":"a","muted":false}]. Empty when no game is running or the game has
+// no voice chat going.
+extern "C" const char *_armsx3_voiceChatMembers() {
+  static thread_local std::string result;
+  result = "[";
+
+  if (!Emu.IsStopped()) {
+    for (const auto &member : cellSysutilAvc2GetVoiceChatMembers()) {
+      if (result.size() > 1) result += ",";
+      fmt::append(result, R"({"npid":"%s","muted":%s})", json_escape(member.npid),
+                  member.muted ? "true" : "false");
+    }
+  }
+
+  result += "]";
+  return result.c_str();
+}
+
+extern "C" void _armsx3_voiceChatSetMemberMuted(const char *npid, bool muted) {
+  if (npid && !Emu.IsStopped()) cellSysutilAvc2SetVoiceChatMemberMuting(npid, muted);
+}
+
+// Whether our microphone is muted for voice chat. Lasts while the game runs, as upstream's shortcut.
+extern "C" bool _armsx3_voiceChatMicMuted() {
+  if (Emu.IsStopped()) return false;
+  const auto fxo = g_fxo->try_get<audio::audio_fxo>();
+  return fxo && fxo->voice_chat_mic_muted;
+}
+
+// Flips it, with upstream's "microphone muted/unmuted" message on screen. Returns the new state.
+extern "C" bool _armsx3_voiceChatToggleMic() {
+  if (Emu.IsStopped() || !g_fxo->try_get<audio::audio_fxo>()) return false;
+  audio::toggle_voice_chat_mic_mute();
+  return _armsx3_voiceChatMicMuted();
 }
 
 // Game invites received and not yet used, as JSON: [{"id":1,"from":"a","subject":"...","body":"..."}].

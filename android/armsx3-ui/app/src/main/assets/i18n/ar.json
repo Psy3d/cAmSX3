@@ -895,6 +895,8 @@
  "game.error.rpcn": "حالة PSN مضبوطة على Simulated، وهذه اللعبة تتصل بالإنترنت، وهذا يتطلب RPCN. في الإعدادات، تبويب RPCN، اضبط حالة PSN على RPCN وسجّل الدخول، أو اضبطها على Off، ثم شغّل اللعبة من جديد.",
  "game.error.other": "أغلقها من قائمة اللعبة وشغّلها من جديد. إن تكرر ذلك، فالسبب مكتوب في ARMSX3.log داخل مجلد cache.",
  "game.error.gpuLimit": "برنامج تشغيل GPU لديك يحدّ مما يمكن للعبة رسمه دفعة واحدة، وهذه اللعبة تحتاج إلى أكثر. لا يستطيع ARMSX3 تشغيلها مع برنامج التشغيل هذا. قد يرفع برنامج تشغيل GPU أحدث هذا الحد.",
+ "game.driverHint.title": "تم تخطي بعض الرسومات",
+ "game.driverHint.body": "لم يتمكن برنامج تشغيل GPU لديك من بناء بعض رسومات هذه اللعبة، لذلك يتخطاها ARMSX3 وتستمر اللعبة في العمل. عادةً ما يبنيها برنامج تشغيل Turnip: اختر واحدًا من GPU Driver في الإعدادات.",
  "portal.menu.label": "بوابات الألعاب",
  "portal.figures": "الشخصيات",
  "portal.add": "إضافة ملفات شخصيات",
@@ -1130,6 +1132,7 @@
  "renderer.overlayArt.importFolder": "استيراد مجلد التراكب",
  "renderer.overlayArt.imported": "تم استيراد %d ملف (ملفات).",
  "renderer.overlayArt.label": "رسومات التراكب",
+ "renderer.overlayArt.get": "الحصول على تراكبات",
  "renderer.overlayArt.none": "لا شيء",
  "renderer.overlayArt.opacity": "عتامة التراكب",
  "renderer.overlayArt.opacity.description": "مدى قوة رسم العمل الفني المتراكب.",
@@ -1601,5 +1604,13 @@
  "renderer.cardboard.vertical.label": "ارتفاع VR",
  "renderer.cardboard.vertical.description": "القيم الأعلى ترفع الصورتين، والقيم الأقل تخفضهما، لمحاذاتهما مع عدستي النظارة.",
  "pad.stickTravel.label": "مدى حركة العصا",
- "pad.stickTravel.description": "إلى أي مدى يتحرك إبهامك من مركز عصا اللمس لتصل إلى الميلان الكامل، لكل عصي اللمس. ارفعه لترك مساحة أكبر للمشي والتصويب البطيء؛ اخفضه للوصول إلى السرعة الكاملة أسرع."
+ "pad.stickTravel.description": "إلى أي مدى يتحرك إبهامك من مركز عصا اللمس لتصل إلى الميلان الكامل، لكل عصي اللمس. ارفعه لترك مساحة أكبر للمشي والتصويب البطيء؛ اخفضه للوصول إلى السرعة الكاملة أسرع.",
+ "voiceChat.title": "الدردشة الصوتية",
+ "net.voiceChat.label": "الدردشة الصوتية",
+ "net.voiceChat.description": "تحدّث مع اللاعبين الآخرين في الألعاب عبر الإنترنت التي تدعم الدردشة الصوتية، عبر RPCN. يستخدم الميكروفون المحدد في إعدادات الصوت. بدونه يمكنك سماع الآخرين فقط.",
+ "net.voiceChat.micVolume.label": "مستوى صوت ميكروفون الدردشة",
+ "net.voiceChat.micVolume.description": "مدى ارتفاع صوتك لدى اللاعبين الآخرين.",
+ "voiceChat.muteMic": "كتم الميكروفون",
+ "voiceChat.mutePlayer": "كتم %s",
+ "voiceChat.noPlayers": "لا يوجد لاعبون آخرون في الدردشة الصوتية بعد."
 }

@@ -252,6 +252,18 @@ class ARMSX3 {
      *  Returns "" on success or a message. */
     external fun rpcnFriendsSession(open: Boolean): String
 
+    /** In-game voice chat's other players as JSON [{npid, muted}]; "[]" with no game or no voice chat. */
+    external fun voiceChatMembers(): String
+
+    /** Mutes or unmutes one player in the running game's voice chat. */
+    external fun voiceChatSetMemberMuted(npid: String, muted: Boolean)
+
+    /** Whether our microphone is muted for voice chat (until the game stops). */
+    external fun voiceChatMicMuted(): Boolean
+
+    /** Mutes or unmutes our microphone for voice chat; returns the new state. */
+    external fun voiceChatToggleMic(): Boolean
+
     /** Game invites received and not yet used, as JSON [{id, from, subject, body}]. Never signs in. */
     external fun rpcnGetInvites(): String
 
@@ -337,6 +349,9 @@ class ARMSX3 {
 
     /** True once ZeroFG, switched on, cannot run this session (no device B, a failed open for good). */
     external fun zeroFgUnavailable(): Boolean
+
+    /** True once per app run, the first time a game pipeline fails on Qualcomm's own driver (GameErrorNotice.showDriverHint). */
+    external fun takeDriverHint(): Boolean
 
     /** Coalesce the config file writes of every settingsSet until [settingsEndBatch]. */
     external fun settingsBeginBatch()

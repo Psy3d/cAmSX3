@@ -895,6 +895,8 @@
  "game.error.rpcn": "Trạng thái PSN đang là Simulated, mà trò chơi này kết nối trực tuyến nên cần RPCN. Trong cài đặt, thẻ RPCN, đặt Trạng thái PSN thành RPCN rồi đăng nhập, hoặc đặt thành Off, rồi khởi động lại trò chơi.",
  "game.error.other": "Hãy đóng trò chơi từ menu trong game rồi khởi động lại. Nếu vẫn tiếp tục xảy ra, nguyên nhân nằm trong ARMSX3.log ở thư mục cache.",
  "game.error.gpuLimit": "Trình điều khiển GPU của bạn giới hạn lượng một trò chơi có thể vẽ cùng lúc, và trò chơi này cần nhiều hơn. ARMSX3 không thể chạy trò chơi này với trình điều khiển này. Trình điều khiển GPU mới hơn có thể gỡ bỏ giới hạn đó.",
+ "game.driverHint.title": "Đã bỏ qua một số đồ họa",
+ "game.driverHint.body": "Trình điều khiển GPU của bạn không tạo được một số đồ họa của trò chơi này, nên ARMSX3 bỏ qua chúng và trò chơi vẫn chạy tiếp. Trình điều khiển Turnip thường tạo được: hãy chọn một cái trong GPU Driver ở phần cài đặt.",
  "portal.menu.label": "Cổng đồ chơi",
  "portal.figures": "Nhân vật",
  "portal.add": "Thêm tệp nhân vật",
@@ -1130,6 +1132,7 @@
  "renderer.overlayArt.importFolder": "Nhập thư mục lớp phủ",
  "renderer.overlayArt.imported": "Đã nhập %d tệp.",
  "renderer.overlayArt.label": "Lớp phủ tác phẩm nghệ thuật",
+ "renderer.overlayArt.get": "Tải lớp phủ",
  "renderer.overlayArt.none": "không có",
  "renderer.overlayArt.opacity": "Độ mờ của lớp phủ",
  "renderer.overlayArt.opacity.description": "Tác phẩm nghệ thuật lớp phủ được vẽ mạnh mẽ như thế nào.",
@@ -1601,5 +1604,13 @@
  "renderer.cardboard.vertical.label": "Độ cao VR",
  "renderer.cardboard.vertical.description": "Giá trị cao hơn đưa cả hai hình lên, giá trị thấp hơn đưa xuống, để khớp với thấu kính của kính.",
  "pad.stickTravel.label": "Hành trình cần analog",
- "pad.stickTravel.description": "Ngón cái của bạn di chuyển xa bao nhiêu từ tâm của cần analog cảm ứng để nghiêng hết cỡ, áp dụng cho mọi cần analog cảm ứng. Tăng lên để có thêm chỗ đi bộ và ngắm chậm; giảm xuống để đạt tốc độ tối đa sớm hơn."
+ "pad.stickTravel.description": "Ngón cái của bạn di chuyển xa bao nhiêu từ tâm của cần analog cảm ứng để nghiêng hết cỡ, áp dụng cho mọi cần analog cảm ứng. Tăng lên để có thêm chỗ đi bộ và ngắm chậm; giảm xuống để đạt tốc độ tối đa sớm hơn.",
+ "voiceChat.title": "Trò chuyện thoại",
+ "net.voiceChat.label": "Trò chuyện thoại",
+ "net.voiceChat.description": "Nói chuyện với người chơi khác trong các game trực tuyến có trò chuyện thoại, qua RPCN. Dùng micrô đã chọn trong cài đặt Âm thanh. Không có micrô bạn vẫn nghe được người khác.",
+ "net.voiceChat.micVolume.label": "Âm lượng micrô trò chuyện thoại",
+ "net.voiceChat.micVolume.description": "Giọng của bạn to đến mức nào với người chơi khác.",
+ "voiceChat.muteMic": "Tắt micrô của tôi",
+ "voiceChat.mutePlayer": "Tắt tiếng %s",
+ "voiceChat.noPlayers": "Chưa có người chơi khác trong trò chuyện thoại."
 }

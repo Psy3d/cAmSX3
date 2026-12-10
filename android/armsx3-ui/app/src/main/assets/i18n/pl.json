@@ -895,6 +895,8 @@
  "game.error.rpcn": "Status PSN jest ustawiony na Simulated, a ta gra łączy się z siecią, co wymaga RPCN. W ustawieniach, na karcie RPCN, ustaw Status PSN na RPCN i zaloguj się albo ustaw go na Off, a potem uruchom grę ponownie.",
  "game.error.other": "Zamknij ją z menu w grze i uruchom ponownie. Jeśli to się powtarza, przyczyna jest w pliku ARMSX3.log w folderze cache.",
  "game.error.gpuLimit": "Twój sterownik GPU ogranicza, ile gra może narysować naraz, a ta gra potrzebuje więcej. ARMSX3 nie uruchomi jej z tym sterownikiem. Nowszy sterownik GPU może znieść ten limit.",
+ "game.driverHint.title": "Pominięto część grafiki",
+ "game.driverHint.body": "Twój sterownik GPU nie zdołał utworzyć części grafiki tej gry, więc ARMSX3 ją pomija, a gra działa dalej. Sterownik Turnip zwykle ją tworzy: wybierz go w GPU Driver w ustawieniach.",
  "portal.menu.label": "Portale na zabawki",
  "portal.figures": "Figurki",
  "portal.add": "Dodaj pliki figurek",
@@ -1130,6 +1132,7 @@
  "renderer.overlayArt.importFolder": "Importuj folder nakładek",
  "renderer.overlayArt.imported": "Zaimportowano %d plików.",
  "renderer.overlayArt.label": "Grafika nakładki",
+ "renderer.overlayArt.get": "Pobierz nakładki",
  "renderer.overlayArt.none": "Żadne",
  "renderer.overlayArt.opacity": "Nieprzezroczystość nakładki",
  "renderer.overlayArt.opacity.description": "Jak mocno rysowana jest grafika nakładki.",
@@ -1601,5 +1604,13 @@
  "renderer.cardboard.vertical.label": "Wysokość VR",
  "renderer.cardboard.vertical.description": "Wyższe wartości przesuwają oba obrazy w górę, niższe w dół, aby wyrównać je z soczewkami gogli.",
  "pad.stickTravel.label": "Wychylenie drążka",
- "pad.stickTravel.description": "Jak daleko kciuk przesuwa się od środka drążka dotykowego do pełnego wychylenia, dla wszystkich drążków dotykowych. Zwiększ, aby mieć więcej miejsca na chodzenie i powolne celowanie; zmniejsz, aby szybciej osiągać pełną prędkość."
+ "pad.stickTravel.description": "Jak daleko kciuk przesuwa się od środka drążka dotykowego do pełnego wychylenia, dla wszystkich drążków dotykowych. Zwiększ, aby mieć więcej miejsca na chodzenie i powolne celowanie; zmniejsz, aby szybciej osiągać pełną prędkość.",
+ "voiceChat.title": "Czat głosowy",
+ "net.voiceChat.label": "Czat głosowy",
+ "net.voiceChat.description": "Rozmawiaj z innymi graczami w grach online z czatem głosowym, przez RPCN. Używa mikrofonu wybranego w ustawieniach dźwięku. Bez mikrofonu nadal słyszysz innych.",
+ "net.voiceChat.micVolume.label": "Głośność mikrofonu czatu głosowego",
+ "net.voiceChat.micVolume.description": "Jak głośno inni gracze słyszą twój głos.",
+ "voiceChat.muteMic": "Wycisz mój mikrofon",
+ "voiceChat.mutePlayer": "Wycisz %s",
+ "voiceChat.noPlayers": "Na czacie głosowym nie ma jeszcze innych graczy."
 }

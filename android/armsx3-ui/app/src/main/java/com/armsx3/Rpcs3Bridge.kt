@@ -878,6 +878,7 @@ object Rpcs3Bridge {
                 "Cubeb Backend" -> Rpcs3Settings.setCubebBackend(asInt(value))
                 "Microphone Type" -> Rpcs3Settings.setMicrophoneType(asInt(value))
                 "Microphone Devices" -> Rpcs3Settings.setMicrophoneDevices(value)
+                "Voice Chat Microphone Volume" -> Rpcs3Settings.setVoiceChatMicVolume(asInt(value))
                 else -> return false
             }
 
@@ -915,6 +916,7 @@ object Rpcs3Bridge {
                 "Derive MAC from PSID" -> Rpcs3Settings.setDeriveMacFromPsid(asBool(value))
                 "PSN Country" -> Rpcs3Settings.setPsnCountry(value)
                 "Clans Enabled" -> Rpcs3Settings.setClansEnabled(asBool(value))
+                "Voice Chat Enabled" -> Rpcs3Settings.setVoiceChatEnabled(asBool(value))
                 else -> return false
             }
 
@@ -1481,6 +1483,21 @@ object Rpcs3Bridge {
     fun rpcnGetFriends(): String =
         runCatching { ARMSX3.instance.rpcnGetFriends() }.getOrElse { "{}" }
 
+    /** In-game voice chat's other players: (npid, muted). Empty with no game or no voice chat. */
+    fun voiceChatMembers(): List<Pair<String, Boolean>> = runCatching {
+        val a = org.json.JSONArray(ARMSX3.instance.voiceChatMembers())
+        (0 until a.length()).map { a.getJSONObject(it).let { o -> o.getString("npid") to o.optBoolean("muted") } }
+    }.getOrElse { emptyList() }
+
+    fun voiceChatSetMemberMuted(npid: String, muted: Boolean) {
+        runCatching { ARMSX3.instance.voiceChatSetMemberMuted(npid, muted) }
+    }
+
+    fun voiceChatMicMuted(): Boolean = runCatching { ARMSX3.instance.voiceChatMicMuted() }.getOrElse { false }
+
+    /** Mutes or unmutes our microphone in voice chat; the new state. */
+    fun voiceChatToggleMic(): Boolean = runCatching { ARMSX3.instance.voiceChatToggleMic() }.getOrElse { false }
+
     fun rpcnFriendsSession(open: Boolean): String =
         runCatching { ARMSX3.instance.rpcnFriendsSession(open) }.getOrElse { it.message ?: "" }
 
@@ -1668,6 +1685,11 @@ object Rpcs3Bridge {
     @JvmStatic
     fun takeGameError(): String =
         runCatching { ARMSX3.instance.takeGameError() }.getOrDefault("")
+
+    /** True once, when a game pipeline failed on Qualcomm's own driver (GameErrorNotice.showDriverHint). */
+    @JvmStatic
+    fun takeDriverHint(): Boolean =
+        runCatching { ARMSX3.instance.takeDriverHint() }.getOrDefault(false)
 
     /** One key transition for cellKb. See ARMSX3.keyboardKey. */
     @JvmStatic

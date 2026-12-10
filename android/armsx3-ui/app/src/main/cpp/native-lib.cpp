@@ -121,6 +121,10 @@ struct CoreApi {
   const char *(*rpcnAddFriend)(std::string_view npid);
   const char *(*rpcnRemoveFriend)(std::string_view npid);
   const char *(*rpcnGetFriends)();
+  const char *(*voiceChatMembers)();
+  void (*voiceChatSetMemberMuted)(const char *npid, bool muted);
+  bool (*voiceChatMicMuted)();
+  bool (*voiceChatToggleMic)();
   const char *(*rpcnFriendsSession)(bool open);
   const char *(*rpcnGetInvites)();
   const char *(*rpcnAcceptInvite)(uint64_t id);
@@ -164,6 +168,7 @@ struct CoreApi {
   int32_t (*usbPassedThrough)();
   const char *(*takeGameError)();
   bool (*zeroFgUnavailable)();
+  bool (*takeDriverHint)();
   void (*settingsBeginBatch)();
   void (*settingsEndBatch)();
   bool (*installSplitPkg)(JNIEnv *env, const int *fds, int count, long progressId);
@@ -312,6 +317,10 @@ struct CoreLibrary : CoreApi {
     result.rpcnAddFriend = reinterpret_cast<decltype(rpcnAddFriend)>(dlsym(handle, "_armsx3_rpcnAddFriend"));
     result.rpcnRemoveFriend = reinterpret_cast<decltype(rpcnRemoveFriend)>(dlsym(handle, "_armsx3_rpcnRemoveFriend"));
     result.rpcnGetFriends = reinterpret_cast<decltype(rpcnGetFriends)>(dlsym(handle, "_armsx3_rpcnGetFriends"));
+    result.voiceChatMembers = reinterpret_cast<decltype(voiceChatMembers)>(dlsym(handle, "_armsx3_voiceChatMembers"));
+    result.voiceChatSetMemberMuted = reinterpret_cast<decltype(voiceChatSetMemberMuted)>(dlsym(handle, "_armsx3_voiceChatSetMemberMuted"));
+    result.voiceChatMicMuted = reinterpret_cast<decltype(voiceChatMicMuted)>(dlsym(handle, "_armsx3_voiceChatMicMuted"));
+    result.voiceChatToggleMic = reinterpret_cast<decltype(voiceChatToggleMic)>(dlsym(handle, "_armsx3_voiceChatToggleMic"));
     result.rpcnFriendsSession = reinterpret_cast<decltype(rpcnFriendsSession)>(dlsym(handle, "_armsx3_rpcnFriendsSession"));
     result.rpcnGetInvites = reinterpret_cast<decltype(rpcnGetInvites)>(dlsym(handle, "_armsx3_rpcnGetInvites"));
     result.rpcnAcceptInvite = reinterpret_cast<decltype(rpcnAcceptInvite)>(dlsym(handle, "_armsx3_rpcnAcceptInvite"));
@@ -352,6 +361,7 @@ struct CoreLibrary : CoreApi {
     result.usbPassedThrough = reinterpret_cast<decltype(usbPassedThrough)>(dlsym(handle, "_armsx3_usbPassedThrough"));
     result.takeGameError = reinterpret_cast<decltype(takeGameError)>(dlsym(handle, "_armsx3_takeGameError"));
     result.zeroFgUnavailable = reinterpret_cast<decltype(zeroFgUnavailable)>(dlsym(handle, "_armsx3_zeroFgUnavailable"));
+    result.takeDriverHint = reinterpret_cast<decltype(takeDriverHint)>(dlsym(handle, "_armsx3_takeDriverHint"));
     result.settingsSet = reinterpret_cast<decltype(settingsSet)>(dlsym(handle, "_armsx3_settingsSet"));
     result.xmbDecodeAudio = reinterpret_cast<decltype(xmbDecodeAudio)>(dlsym(handle, "_armsx3_xmbDecodeAudio"));
     result.xmbDecodePamAudio = reinterpret_cast<decltype(xmbDecodePamAudio)>(dlsym(handle, "_armsx3_xmbDecodePamAudio"));
@@ -2129,6 +2139,11 @@ Java_com_armsx3_core_ARMSX3_zeroFgUnavailable(JNIEnv *, jobject) {
   return coreLib.zeroFgUnavailable && coreLib.zeroFgUnavailable() ? JNI_TRUE : JNI_FALSE;
 }
 
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_armsx3_core_ARMSX3_takeDriverHint(JNIEnv *, jobject) {
+  return coreLib.takeDriverHint && coreLib.takeDriverHint() ? JNI_TRUE : JNI_FALSE;
+}
+
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_armsx3_core_ARMSX3_takeGameError(JNIEnv *env, jobject) {
   const char *reason = coreLib.takeGameError ? coreLib.takeGameError() : nullptr;
@@ -2226,6 +2241,35 @@ Java_com_armsx3_core_ARMSX3_rpcnGetFriends(JNIEnv *env, jobject) {
 
   const char *msg = coreLib.rpcnGetFriends();
   return env->NewStringUTF(msg ? msg : "{}");
+}
+
+// In-game voice chat: the other players, muting them, and our own microphone.
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_armsx3_core_ARMSX3_voiceChatMembers(JNIEnv *env, jobject) {
+  const char *msg = coreLib.voiceChatMembers ? coreLib.voiceChatMembers() : nullptr;
+  return env->NewStringUTF(msg ? msg : "[]");
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_armsx3_core_ARMSX3_voiceChatSetMemberMuted(JNIEnv *env, jobject, jstring npid, jboolean muted) {
+  if (!coreLib.voiceChatSetMemberMuted || !npid) return;
+
+  const char *c = env->GetStringUTFChars(npid, nullptr);
+  if (!c) return;
+  const std::string name = c;
+  env->ReleaseStringUTFChars(npid, c);
+
+  coreLib.voiceChatSetMemberMuted(name.c_str(), muted);
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_armsx3_core_ARMSX3_voiceChatMicMuted(JNIEnv *, jobject) {
+  return coreLib.voiceChatMicMuted && coreLib.voiceChatMicMuted();
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_armsx3_core_ARMSX3_voiceChatToggleMic(JNIEnv *, jobject) {
+  return coreLib.voiceChatToggleMic && coreLib.voiceChatToggleMic();
 }
 
 extern "C" JNIEXPORT jstring JNICALL

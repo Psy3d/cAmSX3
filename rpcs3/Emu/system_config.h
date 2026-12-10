@@ -428,6 +428,7 @@ struct cfg_root : cfg::node
 		cfg::_int<0, 100> time_stretching_threshold{ this, "Time Stretching Threshold", 75, true };
 		cfg::_enum<microphone_handler> microphone_type{ this, "Microphone Type", microphone_handler::null };
 		cfg::string microphone_devices{ this, "Microphone Devices", "@@@@@@@@@@@@" };
+		cfg::_int<0, 200> voice_chat_mic_volume{ this, "Voice Chat Microphone Volume", 100, true };
 		cfg::_enum<music_handler> music{ this, "Music Handler", music_handler::qt };
 	} audio{ this };
 
@@ -501,6 +502,7 @@ struct cfg_root : cfg::node
 		cfg::_enum<np_psn_status> psn_status{this, "PSN status", np_psn_status::disabled};
 		cfg::string country{this, "PSN Country", "us"};
 		cfg::_bool clans_enabled{this, "Clans Enabled", false};
+		cfg::_bool voice_chat_enabled{this, "Voice Chat Enabled", false, true};
 	} net{this};
 
 	struct node_savestate : cfg::node
@@ -512,6 +514,9 @@ struct cfg_root : cfg::node
 		cfg::_bool compatible_mode{ this, "Compatible Savestate Mode", false }; // SPU emulation optimized for savestate compatibility (off by default for performance reasons)
 		cfg::_bool state_inspection_mode{ this, "Inspection Mode Savestates" }; // Save memory stored in executable files, thus allowing to view state without any files (for debugging)
 		cfg::_bool save_disc_game_data{ this, "Save Disc Game Data", false };
+#ifdef __APPLE__
+		cfg::_bool include_game_cache{ this, "Include Game Cache", true, true };
+#endif
 		cfg::uint<0, 64> max_files{ this, "Maximum SaveState Files", 4 };
 		cfg::uint<0, 1024 * 512> max_files_size{ this, "Maximum SaveState Files Space (MiB)", 4096 };
 	} savestate{this};

@@ -40,22 +40,6 @@ namespace rsx::parked_jump
 			return;
 		}
 
-		// cAmSX3: not a JUMP to offset 0. The word at PUT while the FIFO is empty has not been
-		// submitted yet, and 0x00000001 (a new-style JUMP to 0) is what stale memory there often
-		// holds. With a target of 0, "PUT is in the frame the JUMP leads to" (stood) is true for any
-		// PUT below 1MB, so once the guest wrapped its ring buffer the RSX took that phantom JUMP
-		// over the real commands the guest had since written there and ran from 0 into a RET with no
-		// CALL. Tekken Tag Tournament 2 and Unlimited froze on it within a minute (ARMSX3 1.7.6).
-		const u32 target = (word & RSX_METHOD_OLD_JUMP_CMD_MASK) == RSX_METHOD_OLD_JUMP_CMD
-			? (word & RSX_METHOD_OLD_JUMP_OFFSET_MASK)
-			: (word & RSX_METHOD_NEW_JUMP_OFFSET_MASK);
-
-		if (target == 0)
-		{
-			s_pos = umax;
-			return;
-		}
-
 		s_pos = pos;
 		s_word = word;
 		s_from = from;
@@ -93,6 +77,13 @@ namespace rsx::parked_jump
 		return umax;
 	}
 
+	// Ridge Racer 7's serials
+	static bool is_ridge_racer_7()
+	{
+		const std::string& id = Emu.GetTitleID();
+		return id == "BCES00009" || id == "BLJS10001" || id == "BLUS30001" || id == "NPUB30457";
+	}
+
 	// How far from the start of a frame PUT can be for the JUMP to that frame to be what PUT moved past.
 	// Ridge Racer 7's frames run to 800KB, and its two buffers are 4MB apart.
 	static constexpr u32 frame_span = 0x100000;
@@ -114,6 +105,16 @@ namespace rsx::parked_jump
 			return noted;
 		}
 
+		// Taking the noted JUMP over what the guest wrote there is for Ridge Racer 7 alone, the one game
+		// shown to need it. Elsewhere the guest's rewrite runs, as it does upstream. Dead Nation
+		// (NPUA80358) froze for good at a change of scene the moment the old JUMP was taken over its
+		// rewrite (to 0x68828 from 0x4b73b4, 4.4MB apart), the RSX idle at PUT from then on. Asked each
+		// time: a static would keep the first game's answer.
+		if (!is_ridge_racer_7())
+		{
+			return 0;
+		}
+
 		// Not a command: the guest wrote data over the JUMP
 		if ((now & RSX_METHOD_NON_METHOD_CMD_MASK) && jump_target(now) == umax &&
 			(now & RSX_METHOD_CALL_CMD_MASK) != RSX_METHOD_CALL_CMD &&
@@ -132,14 +133,17 @@ namespace rsx::parked_jump
 		// would have led: the guest moved PUT past the JUMP, then wrote over it. Ridge Racer 7 writes
 		// the frame after next over the buffer the RSX is leaving as soon as PUT is in the other one.
 		//
-		// cAmSX3: off. The word noted at PUT while the FIFO ran dry is often not a JUMP the guest
-		// wrote but whatever stood past the end of its commands, and small values decode as JUMPs to
-		// low offsets (0x00000001, 0x00000005, 0x00010001 in Tekken Tag Tournament 2). With the
-		// ring buffer wrapped, PUT is near the start, so this rule took those phantom JUMPs over the
-		// real commands the guest had written there, and TTT2 / TTT2 Unlimited froze ("RET found
-		// without corresponding CALL"). A valid command there now runs from memory, as before 1.7.5.
-		// Kept for reference: Ridge Racer 7, which it was written for, is not a cAm game.
-		if (false && put - jump_target(noted) < frame_span && put - pos >= frame_span)
+		// Only for a JUMP to another buffer, a frame or more away from pos (Ridge Racer 7's are 4MB
+		// apart). In a single ring the word at PUT while the RSX waited is whatever an earlier lap
+		// left there, and the guest writes its next commands over it before it moves PUT past the
+		// wrap. Super Robot Wars OG: The Moon Dwellers runs one 128KB ring with its start at 0x1000
+		// and a subroutine at 0: a stale "JUMP to 0" taken there ran into the subroutine's RET
+		// ("RET found without corresponding CALL"), and sometimes from there into data, ending in
+		// "Dead FIFO commands queue state" and a frozen picture.
+		const u32 target = jump_target(noted);
+		const u32 apart = pos > target ? pos - target : target - pos;
+
+		if (apart >= frame_span && put - target < frame_span && put - pos >= frame_span)
 		{
 			return noted;
 		}

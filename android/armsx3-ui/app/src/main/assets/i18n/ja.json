@@ -895,6 +895,8 @@
  "game.error.rpcn": "PSN の状態が Simulated になっていますが、このゲームはオンラインに接続するため RPCN が必要です。設定の RPCN タブで PSN の状態を RPCN にしてサインインするか、Off にしてから、ゲームを起動し直してください。",
  "game.error.other": "ゲーム内メニューから終了して、起動し直してください。繰り返し起きる場合、原因は cache フォルダーの ARMSX3.log に記録されています。",
  "game.error.gpuLimit": "お使いのGPUドライバーには、ゲームが一度に描画できる量に上限があり、このゲームはそれを超えます。このドライバーでは ARMSX3 でこのゲームを動かせません。新しいGPUドライバーなら上限がなくなる場合があります。",
+ "game.driverHint.title": "一部のグラフィックをスキップしました",
+ "game.driverHint.body": "お使いのGPUドライバーでは、このゲームのグラフィックの一部を作成できなかったため、ARMSX3 はそれをスキップしてゲームを続けています。Turnip ドライバーなら通常は作成できます。設定の GPU Driver から選んでください。",
  "portal.menu.label": "トイポータル",
  "portal.figures": "フィギュア",
  "portal.add": "フィギュアファイルを追加",
@@ -1130,6 +1132,7 @@
  "renderer.overlayArt.importFolder": "オーバーレイフォルダーをインポートする",
  "renderer.overlayArt.imported": "%d ファイルをインポートしました。",
  "renderer.overlayArt.label": "オーバーレイアートワーク",
+ "renderer.overlayArt.get": "オーバーレイを入手",
  "renderer.overlayArt.none": "なし",
  "renderer.overlayArt.opacity": "オーバーレイの不透明度",
  "renderer.overlayArt.opacity.description": "オーバーレイアートワークの描画の強さ。",
@@ -1601,5 +1604,13 @@
  "renderer.cardboard.vertical.label": "VR 高さ",
  "renderer.cardboard.vertical.description": "値を上げると両方の映像が上に、下げると下に移動します。ビューアーのレンズに合わせて調整します。",
  "pad.stickTravel.label": "スティックの移動量",
- "pad.stickTravel.description": "フルチルトにするために、タッチスティックの中心から親指をどれだけ動かすかを、すべてのタッチスティックに対して設定します。大きくすると歩行やゆっくりした照準の余裕が増え、小さくすると最高速度にすぐ達します。"
+ "pad.stickTravel.description": "フルチルトにするために、タッチスティックの中心から親指をどれだけ動かすかを、すべてのタッチスティックに対して設定します。大きくすると歩行やゆっくりした照準の余裕が増え、小さくすると最高速度にすぐ達します。",
+ "voiceChat.title": "ボイスチャット",
+ "net.voiceChat.label": "ボイスチャット",
+ "net.voiceChat.description": "ボイスチャットのあるオンラインゲームで、RPCN を通じてほかのプレイヤーと話せます。オーディオ設定で選んだマイクを使います。マイクがなくても、ほかの人の声は聞こえます。",
+ "net.voiceChat.micVolume.label": "ボイスチャットのマイク音量",
+ "net.voiceChat.micVolume.description": "ほかのプレイヤーに届くあなたの声の大きさです。",
+ "voiceChat.muteMic": "自分のマイクをミュート",
+ "voiceChat.mutePlayer": "%s をミュート",
+ "voiceChat.noPlayers": "ボイスチャットにはまだほかのプレイヤーがいません。"
 }

@@ -895,6 +895,8 @@
  "game.error.rpcn": "PSN Durumu Simulated olarak ayarlı ve bu oyun çevrim içi bağlanıyor, bu da RPCN gerektiriyor. Ayarlar'da RPCN sekmesinde PSN Durumu'nu RPCN yapıp giriş yapın ya da Off yapın, ardından oyunu yeniden başlatın.",
  "game.error.other": "Oyun içi menüden kapatıp yeniden başlatın. Tekrar olursa nedeni cache klasöründeki ARMSX3.log dosyasında yazar.",
  "game.error.gpuLimit": "GPU sürücünüz bir oyunun tek seferde çizebileceği miktarı sınırlıyor ve bu oyun daha fazlasına ihtiyaç duyuyor. ARMSX3 bu oyunu bu sürücüyle çalıştıramaz. Daha yeni bir GPU sürücüsü bu sınırı kaldırabilir.",
+ "game.driverHint.title": "Bazı grafikler atlandı",
+ "game.driverHint.body": "GPU sürücünüz bu oyunun bazı grafiklerini oluşturamadı, bu yüzden ARMSX3 bunları atlıyor ve oyun çalışmaya devam ediyor. Bir Turnip sürücüsü bunları genellikle oluşturur: ayarlarda GPU Driver bölümünden birini seçin.",
  "portal.menu.label": "Oyuncak portalları",
  "portal.figures": "Figürler",
  "portal.add": "Figür dosyası ekle",
@@ -1130,6 +1132,7 @@
  "renderer.overlayArt.importFolder": "Kaplama klasörünü içe aktar",
  "renderer.overlayArt.imported": "%d dosya içe aktarıldı.",
  "renderer.overlayArt.label": "Kaplama resmi",
+ "renderer.overlayArt.get": "Kaplama al",
  "renderer.overlayArt.none": "Yok",
  "renderer.overlayArt.opacity": "Kaplama opaklığı",
  "renderer.overlayArt.opacity.description": "Kaplama resminin ne kadar güçlü çizildiği.",
@@ -1601,5 +1604,13 @@
  "renderer.cardboard.vertical.label": "VR Yüksekliği",
  "renderer.cardboard.vertical.description": "Yüksek değerler iki görüntüyü yukarı, düşük değerler aşağı taşır; böylece gözlüğün lensleriyle hizalanırlar.",
  "pad.stickTravel.label": "Çubuk hareket mesafesi",
- "pad.stickTravel.description": "Tam eğim için başparmağınızın bir dokunmatik çubuğun merkezinden ne kadar uzağa gideceği; tüm dokunmatik çubuklar için geçerlidir. Yürüme ve yavaş nişan alma için daha fazla alan bırakmak istiyorsanız artırın; tam hıza daha çabuk ulaşmak için azaltın."
+ "pad.stickTravel.description": "Tam eğim için başparmağınızın bir dokunmatik çubuğun merkezinden ne kadar uzağa gideceği; tüm dokunmatik çubuklar için geçerlidir. Yürüme ve yavaş nişan alma için daha fazla alan bırakmak istiyorsanız artırın; tam hıza daha çabuk ulaşmak için azaltın.",
+ "voiceChat.title": "Sesli Sohbet",
+ "net.voiceChat.label": "Sesli sohbet",
+ "net.voiceChat.description": "Sesli sohbeti olan çevrim içi oyunlarda RPCN üzerinden diğer oyuncularla konuşun. Ses ayarlarında seçilen mikrofonu kullanır. Mikrofon olmadan da diğerlerini duyabilirsiniz.",
+ "net.voiceChat.micVolume.label": "Sesli sohbet mikrofon seviyesi",
+ "net.voiceChat.micVolume.description": "Sesinizin diğer oyunculara ne kadar yüksek geldiği.",
+ "voiceChat.muteMic": "Mikrofonumu sessize al",
+ "voiceChat.mutePlayer": "%s sessize al",
+ "voiceChat.noPlayers": "Sesli sohbette henüz başka oyuncu yok."
 }

@@ -417,7 +417,10 @@ const auto ppu_gateway = build_function_asm<void(*)(ppu_thread*)>("ppu_gateway",
 
 	// GHC scratchpad mem. If managed correctly (i.e no returns ever), GHC functions should never require a stack frame.
 	// We allocate a slab to use for all functions as they tail-call into each other.
-	c.sub(a64::sp, a64::sp, Imm(8192));
+	// 64 KiB, as upstream RPCS3 (#20125): PPU functions bigger than 8 KiB (Prototype 2, Max Payne 3
+	// need about 10 KiB) wrote past the slab into the caller's frame. The SPU gateway has its own,
+	// larger slab (SPU_GW_SCRATCH_SIZE).
+	c.sub(a64::sp, a64::sp, Imm(65536));
 
 	// Execute LLE call
 	c.blr(call_target);
@@ -426,7 +429,7 @@ const auto ppu_gateway = build_function_asm<void(*)(ppu_thread*)>("ppu_gateway",
 	c.bind(hv_ctx_pc);
 
 	// Clear scratchpad allocation
-	c.add(a64::sp, a64::sp, Imm(8192));
+	c.add(a64::sp, a64::sp, Imm(65536));
 
 	c.ldr(a64::x20, arm::Mem(a64::sp));
 	c.add(a64::sp, a64::sp, Imm(16));
@@ -7530,7 +7533,23 @@ bool ppu_initialize(const ppu_module<lv2_obj>& info, bool check_only, u64 file_s
 
 	usz failed_module_count = 0;
 	{
-		if (!is_being_used_in_emulation || (cpu ? cpu->state.all_of(cpu_flag::exit) : Emu.IsStopped()))
+		// Closing the game must stop this too. On Android the PPU thread's exit flag can lag behind
+		// Emu's stop, so linking went on after the player had left: it loaded modules whose compile
+		// the stop had cut short, and one of them ended the app in the library seconds later
+		// (Oblivion, first boot on a new LLVM).
+		const auto link_cancelled = [&]()
+		{
+			if (!cpu)
+			{
+				return Emu.IsStopped();
+			}
+
+			// Not IsStopped(): that counts loading as stopped too
+			const system_state st = Emu.GetStatus(false);
+			return cpu->state.all_of(cpu_flag::exit) || st == system_state::stopping || st == system_state::stopped;
+		};
+
+		if (!is_being_used_in_emulation || link_cancelled())
 		{
 			return compiled_new;
 		}
@@ -7551,7 +7570,7 @@ bool ppu_initialize(const ppu_module<lv2_obj>& info, bool check_only, u64 file_s
 		{
 			mod_index++;
 
-			if (cpu ? cpu->state.all_of(cpu_flag::exit) : Emu.IsStopped())
+			if (link_cancelled())
 			{
 				break;
 			}
