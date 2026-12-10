@@ -21,9 +21,9 @@ import java.io.File
  * observed reclaiming that stream when the VM pauses (issue #333). A second long-lived
  * stream competing over gameplay would land straight on top of that.
  *
- * Track: "Calm Ambient 1 (Synthwave 4k)" by cynicmusic (The Cynic Project), released
- * CC0 / public domain on OpenGameArt. CC0 imposes no attribution requirement, but the
- * author asks for credit and we give it — see the About screen.
+ * cAmSX3: the bundled track is our own "Night Arcade" (res/raw/menu_night_arcade.wav, 32 kHz,
+ * a 53 s seamless loop made by tools/camsx3/menu_music/menu_music.py; the user picked it,
+ * 2026-12-10). On by default, like the splash sound; the player can turn it off.
  */
 object LibraryMusic {
     private const val TAG = "LibraryMusic"
@@ -39,7 +39,9 @@ object LibraryMusic {
     private const val RepeatKey = "ui.libraryMusic.repeat"
     private const val ShuffleKey = "ui.libraryMusic.shuffle"
     private const val PlayerVolumeKey = "ui.libraryMusic.playerVolume"
-    private const val DefaultVolumePercent = 15
+    // cAmSX3: 30, Night Arcade is mixed quieter than ARMSX3's old track was.
+    private const val DefaultVolumePercent = 30
+    private const val MigratedOnKey = "camsx3.migrated.menuMusicOn"
 
     val enabled = mutableStateOf(false)
 
@@ -155,7 +157,16 @@ object LibraryMusic {
     private var pausedForFocus = false
 
     fun load() {
-        enabled.value = MainActivityRuntime.prefs.getBoolean(EnabledKey, false) // cAmSX3: off by default
+        // cAmSX3: on by default with our own track. Once, installs that had it off by the old
+        // default (no track shipped then) get it on; later choices are the player's.
+        if (!MainActivityRuntime.prefs.getBoolean(MigratedOnKey, false)) {
+            MainActivityRuntime.prefs.edit {
+                putBoolean(EnabledKey, true)
+                putInt(VolumeKey, DefaultVolumePercent)
+                putBoolean(MigratedOnKey, true)
+            }
+        }
+        enabled.value = MainActivityRuntime.prefs.getBoolean(EnabledKey, true)
         volumePercent.value = MainActivityRuntime.prefs.getInt(VolumeKey, DefaultVolumePercent)
         customName.value = MainActivityRuntime.prefs.getString(CustomNameKey, null)
         queue.value = runCatching {
@@ -411,6 +422,13 @@ object LibraryMusic {
         start(context, force = true)
     }
 
+    /** cAmSX3 "Reset all settings": our track, on, at the default volume. */
+    fun resetToDefaults(context: Context) {
+        setVolume(DefaultVolumePercent)
+        if (customName.value != null || queue.value.isNotEmpty()) clearCustomTrack(context)
+        set(context, true)
+    }
+
     /** Set the music volume (0..100) and apply it live to a playing track. */
     fun setVolume(percent: Int) {
         val p = percent.coerceIn(0, 100)
@@ -488,8 +506,8 @@ object LibraryMusic {
             decodeThenPlay(context, song)
             return
         }
-        // cAmSX3 bundles no track (ARMSX3's was removed): without the user's own music, silence.
-        if (song == null && (customName.value == null || customFile(context).length() <= 0L)) return
+        // cAmSX3: without the user's own music, our bundled Night Arcade.
+        val bundled = song == null && (customName.value == null || customFile(context).length() <= 0L)
         val am = audioManager(context)
         // Skip the "someone else is playing" deference when forced — a user-initiated track
         // change is an explicit request to hear our music now (see restart()).
@@ -520,6 +538,10 @@ object LibraryMusic {
                         stop(context)
                         decodeThenPlay(context, song)
                         true
+                    }
+                } else if (bundled) {
+                    context.resources.openRawResourceFd(R.raw.menu_night_arcade).use { afd ->
+                        setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
                     }
                 } else {
                     setDataSource(custom.absolutePath)

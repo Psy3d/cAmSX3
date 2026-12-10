@@ -1526,6 +1526,8 @@ private fun ResetAllSettingsRow() {
                 // and the cAmSX3 boot splash comes back on, as on a fresh install.
                 runCatching { BootLogoPreferences.set(true) }
                 runCatching { com.armsx3.cabinet.SplashSound.set(true) }
+                // and our menu music (Night Arcade) plays again at its default volume.
+                runCatching { com.armsx2.LibraryMusic.resetToDefaults(com.armsx2.Pasx2Application.appContext) }
 
                 // Push straight to the core when a game is live, the same way the per-tab reset
                 // does. Without this the UI shows defaults while the running VM keeps the old
