@@ -92,6 +92,20 @@ fun OverlayTab(state: MutableState<Settings>) {
         // EmuCore/GS/OsdScale plus a NativeApp.osdSetScale() stub -- so it did nothing, while the
         // row that DOES size the overlay sat further down the tab where nobody looked. Same shape
         // of bug as the colour row below. One control now, in the place people reach for it.
+        // cAmSX3: the Performance HUD's size (Hud.kt). The pause menu has the same value in 25% steps.
+        com.armsx3.cabinet.Hud.load()
+        IntSliderRow(
+            label = "Performance HUD size",
+            value = com.armsx3.cabinet.Hud.sizePct.intValue,
+            min = com.armsx3.cabinet.Hud.SIZE_RANGE.first,
+            max = com.armsx3.cabinet.Hud.SIZE_RANGE.last,
+            description = "How big the cAmSX3 Performance HUD is drawn over the game: text, graph and spacing.",
+            valueFormatter = { "$it%" },
+            onReset = { com.armsx3.cabinet.Hud.setSize(com.armsx3.cabinet.Hud.DEFAULT_SIZE) },
+            notDefault = com.armsx3.cabinet.Hud.sizePct.intValue != com.armsx3.cabinet.Hud.DEFAULT_SIZE,
+            onChange = { com.armsx3.cabinet.Hud.setSize(it) },
+        )
+        SettingsDivider()
         IntSliderRow(
             label = str("overlay.fontSize.label"),
             value = s.ps3.overlayFontSize.coerceIn(4, 36),

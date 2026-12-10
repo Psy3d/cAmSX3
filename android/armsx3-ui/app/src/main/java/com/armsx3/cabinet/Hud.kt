@@ -65,14 +65,13 @@ object Hud {
     enum class Backing(val label: String, val alpha: Float) { None("None", 0f), Light("Light", 0.3f), Medium("Medium", 0.55f), Dark("Dark", 0.8f) }
     val backing = mutableStateOf(Backing.None)
 
-    /** How big everything in the HUD is drawn: text, sparkline, padding (user, 2026-12-10, like
-     *  EmuCoreC's stats size). Default Large: the old 100% read small on a handheld. */
-    enum class Size(val label: String, val scale: Float) {
-        S75("75%", 0.75f), S100("100%", 1f), S125("125%", 1.25f), S150("150%", 1.5f), S175("175%", 1.75f), S200("200%", 2f)
-    }
-    val DEFAULT_SIZE = Size.S125
-    val size = mutableStateOf(DEFAULT_SIZE)
-    private const val KEY_SIZE = "camsx3.hud.size"
+    /** How big everything in the HUD is drawn, in percent: text, sparkline, padding (user,
+     *  2026-12-10, like EmuCoreC's stats size; a 50-200% slider). Default 125%: the old 100% read
+     *  small on a handheld. */
+    val SIZE_RANGE = 50..200
+    const val DEFAULT_SIZE = 125
+    val sizePct = androidx.compose.runtime.mutableIntStateOf(DEFAULT_SIZE)
+    private const val KEY_SIZE = "camsx3.hud.sizePct"
 
     /** Set at boot by MainActivityRuntime from the driver it actually pinned. */
     @Volatile var driverLabel: String = "System driver"
@@ -101,14 +100,25 @@ object Hud {
         preset.value = Preset.entries.firstOrNull { it.name == saved } ?: Preset.Off
         corner.value = Corner.entries.firstOrNull { it.name == prefs.getString(KEY_CORNER, null) } ?: Corner.TopRight
         backing.value = Backing.entries.firstOrNull { it.name == prefs.getString(KEY_BACKING, null) } ?: Backing.None
-        size.value = Size.entries.firstOrNull { it.name == prefs.getString(KEY_SIZE, null) } ?: DEFAULT_SIZE
+        sizePct.intValue = prefs.getInt(KEY_SIZE, DEFAULT_SIZE).coerceIn(SIZE_RANGE.first, SIZE_RANGE.last)
     }
 
-    fun cycleSize(step: Int) {
+    /** The pause menu's presets: 50, 75 ... 200%. From a slider value between two, it goes to the
+     *  next one in that direction; past either end it wraps. */
+    private val PRESETS = (SIZE_RANGE.first..SIZE_RANGE.last step 25).toList()
+
+    fun stepPreset(step: Int) {
         load()
-        val e = Size.entries
-        size.value = e[((size.value.ordinal + step) % e.size + e.size) % e.size]
-        MainActivityRuntime.prefs.edit().putString(KEY_SIZE, size.value.name).apply()
+        val cur = sizePct.intValue
+        val next = if (step > 0) PRESETS.firstOrNull { it > cur } ?: PRESETS.first()
+                   else PRESETS.lastOrNull { it < cur } ?: PRESETS.last()
+        setSize(next)
+    }
+
+    fun setSize(pct: Int) {
+        load()
+        sizePct.intValue = pct.coerceIn(SIZE_RANGE.first, SIZE_RANGE.last)
+        MainActivityRuntime.prefs.edit().putInt(KEY_SIZE, sizePct.intValue).apply()
     }
 
     fun setPreset(p: Preset) {
@@ -134,8 +144,7 @@ object Hud {
         setCorner(Corner.TopRight)
         backing.value = Backing.None
         MainActivityRuntime.prefs.edit().putString(KEY_BACKING, Backing.None.name).apply()
-        size.value = DEFAULT_SIZE
-        MainActivityRuntime.prefs.edit().putString(KEY_SIZE, DEFAULT_SIZE.name).apply()
+        setSize(DEFAULT_SIZE)
     }
 
     fun setCorner(c: Corner) {
@@ -294,7 +303,7 @@ fun CamHud() {
     }
     val s = sample.value
     // HUD size: every text size, gap and the sparkline scale together.
-    val k = Hud.size.value.scale
+    val k = Hud.sizePct.intValue / 100f
     val mono = TextStyle(fontFamily = FontFamily.Monospace, fontSize = (13 * k).sp, color = Color.White.copy(alpha = 0.85f))
 
     Box(Modifier.fillMaxSize().padding(14.dp), contentAlignment = align) {

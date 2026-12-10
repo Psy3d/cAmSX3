@@ -1127,10 +1127,11 @@ private fun OnScreenCard(state: EmulationMenuUiState, viewModel: EmulationMenuVi
             valueLabel = com.armsx3.cabinet.Hud.backing.value.label,
         ) { step -> com.armsx3.cabinet.Hud.cycleBacking(step) }
         Spacer(Modifier.height(6.dp))
+        // Presets here; the fine 50-200% slider is in Settings > On-Screen (user, 2026-12-10).
         MenuCycleRow(
             title = "HUD size",
-            valueLabel = com.armsx3.cabinet.Hud.size.value.label,
-        ) { step -> com.armsx3.cabinet.Hud.cycleSize(step) }
+            valueLabel = "${com.armsx3.cabinet.Hud.sizePct.intValue}%",
+        ) { step -> com.armsx3.cabinet.Hud.stepPreset(step) }
         Spacer(Modifier.height(6.dp))
     // Removed: PS2 GS download mode.
         Spacer(Modifier.height(6.dp))
