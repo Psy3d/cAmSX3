@@ -50,13 +50,15 @@ It is not a general PS3 emulator but more like a proof of concept for now. Most 
 ## Requirements
 
 - Android 13+, arm64.
-- A high-end Snapdragon (Adreno 740 and above). If a device is slow in ARMSX3, it will be slow here too.
-- Mali GPUs are not supported.
+- A high-end device. If a device is slow in ARMSX3, it will be slow here too.
+- Snapdragon: Adreno 740 and above.
+- Mali: a recent high-end Mali with the [MaliSX2](https://github.com/bmdhacks/malisx2/releases) driver. It is a must, and the emulator's GPU driver menu offers it for download.
 - Your own cAm romsets.
 
 ## Credits
 
 Built on [ARMSX3](https://github.com/ARMSX2/ARMSX3) and, it goes without saying, [RPCS3](https://github.com/RPCS3/rpcs3).
+Current core: ARMSX3 1.8.1. cAmSX3 stays a few ARMSX3 releases behind on purpose and only moves up when a new core brings a real gain for cAm.
 cAm stands for "Clone Arcade Machine". Not affiliated with Sony or Bandai Namco.
 
 ## License
