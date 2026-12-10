@@ -1127,6 +1127,11 @@ private fun OnScreenCard(state: EmulationMenuUiState, viewModel: EmulationMenuVi
             valueLabel = com.armsx3.cabinet.Hud.backing.value.label,
         ) { step -> com.armsx3.cabinet.Hud.cycleBacking(step) }
         Spacer(Modifier.height(6.dp))
+        MenuCycleRow(
+            title = "HUD size",
+            valueLabel = com.armsx3.cabinet.Hud.size.value.label,
+        ) { step -> com.armsx3.cabinet.Hud.cycleSize(step) }
+        Spacer(Modifier.height(6.dp))
     // Removed: PS2 GS download mode.
         Spacer(Modifier.height(6.dp))
         // Removed: fast-forward speed. Speed control is PCSX2's -- speedhackLimitermode is an

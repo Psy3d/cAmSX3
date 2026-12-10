@@ -65,6 +65,15 @@ object Hud {
     enum class Backing(val label: String, val alpha: Float) { None("None", 0f), Light("Light", 0.3f), Medium("Medium", 0.55f), Dark("Dark", 0.8f) }
     val backing = mutableStateOf(Backing.None)
 
+    /** How big everything in the HUD is drawn: text, sparkline, padding (user, 2026-12-10, like
+     *  EmuCoreC's stats size). Default Large: the old 100% read small on a handheld. */
+    enum class Size(val label: String, val scale: Float) {
+        S75("75%", 0.75f), S100("100%", 1f), S125("125%", 1.25f), S150("150%", 1.5f), S175("175%", 1.75f), S200("200%", 2f)
+    }
+    val DEFAULT_SIZE = Size.S125
+    val size = mutableStateOf(DEFAULT_SIZE)
+    private const val KEY_SIZE = "camsx3.hud.size"
+
     /** Set at boot by MainActivityRuntime from the driver it actually pinned. */
     @Volatile var driverLabel: String = "System driver"
 
@@ -92,6 +101,14 @@ object Hud {
         preset.value = Preset.entries.firstOrNull { it.name == saved } ?: Preset.Off
         corner.value = Corner.entries.firstOrNull { it.name == prefs.getString(KEY_CORNER, null) } ?: Corner.TopRight
         backing.value = Backing.entries.firstOrNull { it.name == prefs.getString(KEY_BACKING, null) } ?: Backing.None
+        size.value = Size.entries.firstOrNull { it.name == prefs.getString(KEY_SIZE, null) } ?: DEFAULT_SIZE
+    }
+
+    fun cycleSize(step: Int) {
+        load()
+        val e = Size.entries
+        size.value = e[((size.value.ordinal + step) % e.size + e.size) % e.size]
+        MainActivityRuntime.prefs.edit().putString(KEY_SIZE, size.value.name).apply()
     }
 
     fun setPreset(p: Preset) {
@@ -117,6 +134,8 @@ object Hud {
         setCorner(Corner.TopRight)
         backing.value = Backing.None
         MainActivityRuntime.prefs.edit().putString(KEY_BACKING, Backing.None.name).apply()
+        size.value = DEFAULT_SIZE
+        MainActivityRuntime.prefs.edit().putString(KEY_SIZE, DEFAULT_SIZE.name).apply()
     }
 
     fun setCorner(c: Corner) {
@@ -274,15 +293,17 @@ fun CamHud() {
         Hud.Corner.BottomRight -> Alignment.BottomEnd
     }
     val s = sample.value
-    val mono = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, color = Color.White.copy(alpha = 0.85f))
+    // HUD size: every text size, gap and the sparkline scale together.
+    val k = Hud.size.value.scale
+    val mono = TextStyle(fontFamily = FontFamily.Monospace, fontSize = (13 * k).sp, color = Color.White.copy(alpha = 0.85f))
 
     Box(Modifier.fillMaxSize().padding(14.dp), contentAlignment = align) {
         if (preset == Hud.Preset.Minimal) {
             Text(
                 "%.0f".format(s.fps),
-                style = mono.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = fpsColor(s.fps)),
-                modifier = Modifier.background(Color.Black.copy(alpha = Hud.backing.value.alpha * 0.7f), RoundedCornerShape(6.dp))
-                    .padding(horizontal = 7.dp, vertical = 1.dp),
+                style = mono.copy(fontSize = (18 * k).sp, fontWeight = FontWeight.Bold, color = fpsColor(s.fps)),
+                modifier = Modifier.background(Color.Black.copy(alpha = Hud.backing.value.alpha * 0.7f), RoundedCornerShape((6 * k).dp))
+                    .padding(horizontal = (7 * k).dp, vertical = (1 * k).dp),
             )
             return@Box
         }
@@ -290,16 +311,17 @@ fun CamHud() {
         // the screen edge, dim labels, bright values, a dark shadow instead of a plate.
         val right = Hud.corner.value == Hud.Corner.TopRight || Hud.corner.value == Hud.Corner.BottomRight
         val osd = mono.copy(
-            fontSize = 14.sp,
+            fontSize = (14 * k).sp,
             color = Color.White,
-            shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.9f), Offset(1.5f, 1.5f), 3f),
+            shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.9f), Offset(1.5f * k, 1.5f * k), 3f * k),
         )
-        val small = osd.copy(fontSize = 11.sp)
+        val small = osd.copy(fontSize = (11 * k).sp)
         // Labels in full white: the dim grey looked dull (user, 2026-12-05).
         val label = Color.White
+        val gap = (3 * k).dp
         Column(
-            Modifier.background(Color.Black.copy(alpha = Hud.backing.value.alpha * 0.6f), RoundedCornerShape(8.dp))
-                .padding(horizontal = 8.dp, vertical = 5.dp),
+            Modifier.background(Color.Black.copy(alpha = Hud.backing.value.alpha * 0.6f), RoundedCornerShape((8 * k).dp))
+                .padding(horizontal = (8 * k).dp, vertical = (5 * k).dp),
             horizontalAlignment = if (right) Alignment.End else Alignment.Start,
         ) {
             OsdLine(
@@ -311,17 +333,17 @@ fun CamHud() {
             )
             // The frame-time sparkline is Full only (user, 2026-12-05).
             if (preset == Hud.Preset.Full) {
-                Spacer(Modifier.height(3.dp))
-                Sparkline(frameTimes.value)
+                Spacer(Modifier.height(gap))
+                Sparkline(frameTimes.value, k)
             }
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(gap))
             // Version, device, driver: the bigger lines. Red version, PS3-blue device, orange driver.
             OsdLine(osd, "cAmSX3 " to CamRed, com.armsx2.BuildConfig.VERSION_NAME to CamRed)
             // Device and driver in plain white (user, 2026-12-06).
             OsdLine(osd, "Device - " to label, deviceName to Color.White)
             OsdLine(osd, "Driver - " to label, Hud.driverLabel to Color.White)
             if (preset == Hud.Preset.Full) {
-                Spacer(Modifier.height(3.dp))
+                Spacer(Modifier.height(gap))
                 // CPU / GPU / BAT: the small lines.
                 StatLine(small, label, "CPU - ", s.cpuLoad?.let { "$it%" }, s.cpuTemp)
                 StatLine(small, label, "GPU - ", s.gpuLoad?.let { "$it%" } ?: s.gpuMhz?.let { "${it}MHz" }, s.gpuTemp)
@@ -358,8 +380,8 @@ private fun StatLine(style: TextStyle, label: Color, name: String, load: String?
 }
 
 @Composable
-private fun Sparkline(values: List<Float>) {
-    Canvas(Modifier.width(120.dp).height(18.dp)) {
+private fun Sparkline(values: List<Float>, k: Float) {
+    Canvas(Modifier.width((120 * k).dp).height((18 * k).dp)) {
         // Spikes point up: 0 ms at the bottom, 33.3 ms (30 fps) at the top; 16.7 ms drawn faintly.
         fun y(ms: Float) = size.height * (1f - (ms / 33.3f).coerceIn(0f, 1f))
         drawLine(Color.White.copy(alpha = 0.15f), Offset(0f, y(16.7f)), Offset(size.width, y(16.7f)), 1f)
@@ -369,6 +391,6 @@ private fun Sparkline(values: List<Float>) {
             val x = size.width * i / (values.size - 1)
             if (i == 0) path.moveTo(x, y(v)) else path.lineTo(x, y(v))
         }
-        drawPath(path, CamRed, style = Stroke(width = 1.5.dp.toPx()))
+        drawPath(path, CamRed, style = Stroke(width = (1.5f * k).dp.toPx()))
     }
 }

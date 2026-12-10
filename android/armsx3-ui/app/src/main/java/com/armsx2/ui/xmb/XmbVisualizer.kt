@@ -529,15 +529,13 @@ internal fun xmbFovy(fovy: Float, aspect: Float): Float {
 }
 
 /**
- * The visualizers to choose between in Now Playing: the console's, ARMSX3's own Solar System and
- * Deep Space, then the PSP's lines.
+ * The visualizers to choose between in Now Playing: the console's, then the PSP's lines.
+ * cAmSX3: ARMSX3 1.8's Solar System and Deep Space (and their 2.2 MB of assets) are not shipped.
  */
 internal enum class XmbVisualizerKind(val id: String, val title: String) {
     Waves("waves", "Waves"),
     Valley("valley", "Valley"),
     Gaia("gaia", "Gaia"),
-    SolarSystem("solarsystem", "Solar System"),
-    DeepSpace("deepspace", "Deep Space"),
     Lines("lines", "Lines"),
 }
 
