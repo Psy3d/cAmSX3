@@ -6,7 +6,7 @@
 
 A custom ARMSX3 fork to play Namco System 3xx modified cAm romsets by PsyEd, Az and Mr C.
 
-Made by PsyEd with the help of Claude.
+Solely maintained by PsyEd with the help of Claude.
 
 > [!NOTE]
 > cAmSX3 is free. The only official download is the [releases page](https://github.com/Psy3d/cAmSX3/releases).
@@ -43,7 +43,8 @@ It is not a general PS3 emulator but more like a proof of concept for now. Most 
 
 - All 11 cAm games ([list and controls](docs/GUIDE.md)), on an arcade cabinet home screen built for a controller.
 - Your own button for every action, per game.
-- Gun games: rumble, Always fire, and Deadstorm's wheel on the stick.
+- Two players with two controllers.
+- Gun games: rumble, Auto Fire, and Deadstorm's wheel on the stick.
 - Card name editor for Dragon Ball and Gundam. Your game files are never changed.
 - Firmware downloads straight from Sony. Nothing copyrighted is included.
 
@@ -58,7 +59,7 @@ It is not a general PS3 emulator but more like a proof of concept for now. Most 
 ## Credits
 
 Built on [ARMSX3](https://github.com/ARMSX2/ARMSX3) and, it goes without saying, [RPCS3](https://github.com/RPCS3/rpcs3).
-Current core: ARMSX3 1.8.1. cAmSX3 stays a few ARMSX3 releases behind on purpose and only moves up when a new core brings a real gain for cAm.
+Current core: ARMSX3 1.8.2. Card name fix by [jpolo1224](https://github.com/jpolo1224) (ARMSX3).
 cAm stands for "Clone Arcade Machine". Not affiliated with Sony or Bandai Namco.
 
 ## License

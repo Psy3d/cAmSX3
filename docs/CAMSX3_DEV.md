@@ -23,7 +23,7 @@ The per-game control lines shown on the home screen live in `CamGames` (CabinetH
 - The folder name matches the PARAM.SFO TITLE_ID, which becomes `GameInfo.serial`.
 - On the Odin 3 the games sit in `/storage/emulated/0/Roms/Namco System 3xx/`.
 - The config dir is `/storage/emulated/0/Android/data/io.github.psy3d.camsx3/files/config/`. It holds
-  `arcade_log.txt`, `games.yml` and `dev_hdd1/caches`.
+  `games.yml` and `dev_hdd1/caches`. Arcade log lines are in `files/cache/ARMSX3.log` (channel "Arcade").
 
 ## Code map (paths under `android/armsx3-ui/app/src/main/java/`)
 ### cAmSX3's own code: `com/armsx3/`

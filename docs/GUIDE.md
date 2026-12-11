@@ -42,6 +42,9 @@ Controls (Xbox button names)
   P2 uses the right stick, RT and RB. Deadstorm's wheel: spin the aim stick in circles.
 - Razing Storm: left stick aims, RT = fire, LT = pedal (hold = attack, release = cover),
   Start = 1P start.
+- Tekken, Dragon Ball, Gundam and Taiko: the left stick works like the D-pad.
+- Two players: connect a second controller. In Dark Escape, Deadstorm and Sailor Zombie it
+  becomes player 2's gun, with the same layout as player 1's.
 - Settings → Arcade Controls lets you pick your own button for each action, per game.
 
 Extras
@@ -55,7 +58,11 @@ Extras
 Problems
 --------
 
-Send `arcade_log.txt` (next to `vfs.yml`) with your report.
+Send `ARMSX3.log` with your report. It is in
+`Android/data/io.github.psy3d.camsx3/files/cache/`. Copy it before starting another game.
+
+On Snapdragon devices, Gundam and Deadstorm Pirates SE can glitch on some Turnip drivers.
+Switch to the system driver, or use a Qualcomm driver that matches your device.
 
 Building
 --------
