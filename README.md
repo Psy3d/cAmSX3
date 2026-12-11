@@ -65,3 +65,7 @@ cAm stands for "Clone Arcade Machine". Not affiliated with Sony or Bandai Namco.
 ## License
 
 GPL-2.0-only, the same as RPCS3. See [LICENSE](LICENSE).
+
+---
+
+<sub>Looking for 0.0.1 and 0.0.2? Two cabinets once stood here. They didn't quite fit the house rules, so one quiet night they left the arcade. The story starts at 0.0.3.</sub>
