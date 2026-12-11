@@ -47,7 +47,7 @@ Controls (Xbox button names)
 Extras
 ------
 
-- **Always fire (gun games):** press Back on the home screen, or click the right stick in
+- **Auto Fire (gun games):** press Back on the home screen, or click the right stick in
   game, to switch it on or off. The choice is saved per game.
 - **Card name (Dragon Ball, Gundam):** press Select on the home screen to set the name on
   your card. It's applied at boot as a patch; your game files are never changed.

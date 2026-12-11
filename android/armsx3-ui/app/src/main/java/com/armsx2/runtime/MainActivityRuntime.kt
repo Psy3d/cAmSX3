@@ -3394,7 +3394,7 @@ open class MainActivityRuntime : ComponentActivity() {
                 com.armsx3.AutoFire.toggleInGame()?.let { on ->
                     lastHotkeyToast?.cancel()
                     lastHotkeyToast = android.widget.Toast.makeText(
-                        this, if (on) "Always fire ON" else "Always fire OFF", android.widget.Toast.LENGTH_SHORT,
+                        this, if (on) "Auto Fire ON" else "Auto Fire OFF", android.widget.Toast.LENGTH_SHORT,
                     ).also { it.show() }
                 }
             }

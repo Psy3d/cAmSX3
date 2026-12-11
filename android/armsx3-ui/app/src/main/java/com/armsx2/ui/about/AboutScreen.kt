@@ -273,7 +273,7 @@ private fun Credits(align: Alignment.Horizontal) {
     Column(horizontalAlignment = align) {
         Text(
             buildAnnotatedString {
-                withStyle(SpanStyle(color = Dim)) { append("Made by ") }
+                withStyle(SpanStyle(color = Dim)) { append("Solely maintained by ") }
                 withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Bold)) { append("PsyEd") }
             },
             fontSize = 15.sp,

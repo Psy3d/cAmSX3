@@ -627,7 +627,7 @@ private fun GameFacts(game: GameInfo, modifier: Modifier, compact: Boolean = fal
             Text(
                 // Gun games: RS click flips Always fire in play (com.armsx3.AutoFire.IN_GAME_KEY).
                 if (com.armsx3.AutoFire.supports(CamGames.id(game)))
-                    "Back = Test · LS click = Coin · RS click = Always fire"
+                    "Back = Test · LS click = Coin · RS click = Auto Fire"
                 else "Back = Test · LS click = Coin · RS click = Service",
                 color = Color.White.copy(alpha = 0.45f),
                 fontSize = if (compact) 11.sp else 13.sp,
@@ -637,7 +637,7 @@ private fun GameFacts(game: GameInfo, modifier: Modifier, compact: Boolean = fal
             if (com.armsx3.AutoFire.enabled(CamGames.id(game))) {
                 Spacer(Modifier.height(if (compact) 6.dp else 8.dp))
                 Text(
-                    "ALWAYS FIRE ON",
+                    "AUTO FIRE ON",
                     color = CamRed,
                     fontSize = if (compact) 11.sp else 13.sp,
                     fontFamily = CamDisplay,
@@ -714,7 +714,7 @@ private fun HintBar(position: String, multiSection: Boolean, scanning: Boolean, 
                     // Namco red so the one game-specific option stands out from the nav hints.
                     Text("Back", color = CamRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.width(6.dp))
-                    Text("Always fire", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+                    Text("Auto Fire", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
                     Spacer(Modifier.width(6.dp))
                     Text(
                         if (on) "ON" else "OFF",

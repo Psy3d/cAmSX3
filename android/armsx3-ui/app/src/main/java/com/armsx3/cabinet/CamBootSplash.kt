@@ -3,6 +3,7 @@ package com.armsx3.cabinet
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -17,10 +18,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -42,6 +48,7 @@ fun CamBootSplash(onDone: () -> Unit) {
     val scene = remember { Animatable(0f) } // whole screen fade in/out
     val mark = remember { Animatable(0f) } // wordmark rise + fade
     val bar = remember { Animatable(0f) } // red underline sweep
+    val hatDrop = remember { Animatable(0f) } // December: the Santa hat falls onto the "3"
     val finished =remember { booleanArrayOf(false) }
     val finish = {
         if (!finished[0]) {
@@ -54,6 +61,11 @@ fun CamBootSplash(onDone: () -> Unit) {
         delay(350)
         launch { mark.animateTo(1f, tween(700, easing = FastOutSlowInEasing)) }
         delay(500)
+        // Lands with a small bounce while the bar sweeps (only drawn in December).
+        launch {
+            delay(200)
+            hatDrop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 260f))
+        }
         bar.animateTo(1f, tween(600, easing = FastOutSlowInEasing))
         delay(1100)
         scene.animateTo(0f, tween(350, easing = LinearEasing))
@@ -71,6 +83,9 @@ fun CamBootSplash(onDone: () -> Unit) {
                 Modifier.align(Alignment.Center),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                // December: a Santa hat on the "3" (SantaHat), rising in with the wordmark.
+                val santa = remember { SantaHat.isDecember() }
+                var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
                 Text(
                     buildAnnotatedString {
                         withStyle(SpanStyle(color = CamRed)) { append("cAm") }
@@ -78,10 +93,19 @@ fun CamBootSplash(onDone: () -> Unit) {
                     },
                     fontFamily = CamDisplay,
                     fontSize = 84.sp,
-                    modifier = Modifier.graphicsLayer {
-                        alpha = mark.value
-                        translationY = (1f - mark.value) * 28.dp.toPx()
-                    },
+                    onTextLayout = { layout = it },
+                    modifier = Modifier
+                        .graphicsLayer {
+                            alpha = mark.value
+                            translationY = (1f - mark.value) * 28.dp.toPx()
+                        }
+                        .drawWithContent {
+                            drawContent()
+                            val l = layout
+                            if (santa && l != null) {
+                                with(SantaHat) { drawOn(l, index = 5, emPx = 84.sp.toPx(), drop = hatDrop.value) }
+                            }
+                        },
                 )
                 Box(
                     Modifier
