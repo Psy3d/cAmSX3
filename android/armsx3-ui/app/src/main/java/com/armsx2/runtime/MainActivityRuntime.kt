@@ -2581,6 +2581,8 @@ open class MainActivityRuntime : ComponentActivity() {
         com.armsx2.ui.theme.BootLogoPreferences.load()
         com.armsx2.BootIntro.load(applicationContext)
         com.armsx3.cabinet.SplashSound.load(applicationContext)
+        // cAmSX3 0.0.3: arcade choices move to ARMSX3 1.8.2's pref names, once.
+        com.armsx3.cabinet.ArcadePrefsMigration.run(applicationContext)
         com.armsx2.ui.ScreenPinning.load()
         com.armsx2.ui.theme.ToolbarPositionPreferences.load()
         com.armsx2.ui.theme.LibraryChromePreferences.load()

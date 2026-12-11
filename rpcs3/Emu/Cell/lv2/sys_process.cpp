@@ -459,7 +459,7 @@ static void disarm_exitspawn_restart()
 
 #endif
 
-// cAmSX3: Tekken 6 / Bloodline Rebellion BOOT_202.SELF checks the USB key with a one-shot usbmem
+// Arcade (from cAmSX3 by Psy3d): Tekken 6 / Bloodline Rebellion BOOT_202.SELF checks the USB key with a one-shot usbmem
 // thread that races the libusbd attach. When it wins, it starts BOOT.SELF with
 // "game idpath=/dev_usbNNN/USBID.DAT usbid=<serial> usbnum=1 tid=..."; when it loses (often on a
 // phone) it passes only "game tid=..." and the game later shows USB KEY ERROR : NOT FOUND, although
@@ -504,7 +504,7 @@ static void arcade_fix_tekken6_key_args(std::vector<std::string>& argv)
 		pos = argv.insert(pos + 1, "usbid=" + info.serial);
 		argv.insert(pos + 1, "usbnum=1");
 
-		sys_process.warning("cAmSX3: added Tekken 6 USB key arguments (idpath=%s usbid=%s usbnum=1)", idpath, info.serial);
+		sys_process.warning("Arcade: added Tekken 6 USB key arguments (idpath=%s usbid=%s usbnum=1)", idpath, info.serial);
 		arcade_log::write(fmt::format("USB: Tekken 6 key check lost its race - added the key arguments for BOOT.SELF (idpath=%s usbid=%s)", idpath, info.serial));
 		return;
 	}

@@ -9,6 +9,7 @@
 #include "Crypto/unself.h"
 #include "Crypto/aes.h"
 #include "Crypto/sha1.h"
+#include "Emu/arcade_log.h"
 #include "Emu/Audio/Cubeb/CubebBackend.h"
 #include "Emu/Cell/Modules/cellAudio.h"
 #include "Emu/Cell/Modules/cellSysutilAvc2.h"
@@ -2996,9 +2997,10 @@ static bool initVirtualPad(const std::shared_ptr<Pad> &pad) {
   // Reported on LittleBigPlanet 2, which reacts to the connected count -- it behaved as though
   // 4+ controllers were present at all times.
   //
-  // cAmSX3: the Namco light-gun games (USIO "Shooter Games") send their gun recoil to pads 3 and 4
-  // with cellPadSetActDirect, which drops it for a pad that is not connected. Report those two
-  // connected for those games so the recoil reaches _armsx3_getPadRumble (it folds 3/4 into pad 1).
+  // Namco light-gun arcade games (USIO "Shooter Games") send their gun recoil to pads 3 and 4 with
+  // cellPadSetActDirect, which drops it for a pad that is not connected. Those two report connected
+  // for those games, so the recoil reaches _armsx3_getPadRumble, which folds it into pad 1.
+  // (Arcade support ported from cAmSX3 by Psy3d.)
   const bool arcade_gun_pad = g_cfg.io.usio_mode == usio_handler_mode::shooter_games &&
                               (pad->m_player_id == 2 || pad->m_player_id == 3);
   const u32 initial_status =
@@ -3223,20 +3225,26 @@ extern "C" bool _armsx3_overlayPadData(int port, int digital1, int digital2,
 
   const auto &pressure = g_virtual_pad_pressure[port];
 
-  // cAmSX3: Gundam Extreme Vs. Full Boost (EXVSFB000) uses the desktop "Gundam" pad profile:
-  // the left stick works as the arcade lever (it presses the D-pad and is not reported as a
-  // stick), and R3 also presses R2.
-  if (port == 0 && Emu.GetTitleID() == "EXVSFB000") {
+  // Namco arcade games read their stick through the I/O board as four switches, which usio.yml puts
+  // on the D-pad; Android's analog sticks never reach those bindings. So in the arcade games that
+  // are not gun games (Tekken, TTT2, Dragon Ball, Gundam, Taiko), the left stick also presses the
+  // D-pad, on both players' controllers, like an arcade lever.
+  // Gundam Extreme Vs. Full Boost goes further, as the desktop "Gundam" pad profile does: the stick
+  // then reads as centred, and R3 presses R2. (Arcade support ported from cAmSX3 by Psy3d.)
+  if ((port == 0 || port == 1) && g_cfg.io.usio_mode != usio_handler_mode::shooter_games &&
+      arcade_log::is_game(Emu.GetTitleID())) {
     constexpr int lever_threshold = 64; // stick values are 0..255, 128 = centre
     if (leftStickX < 128 - lever_threshold) digital1 |= CELL_PAD_CTRL_LEFT;
     if (leftStickX > 128 + lever_threshold) digital1 |= CELL_PAD_CTRL_RIGHT;
     if (leftStickY < 128 - lever_threshold) digital1 |= CELL_PAD_CTRL_UP;
     if (leftStickY > 128 + lever_threshold) digital1 |= CELL_PAD_CTRL_DOWN;
-    leftStickX = 128;
-    leftStickY = 128;
-    if (digital1 & CELL_PAD_CTRL_R3) {
-      digital1 &= ~CELL_PAD_CTRL_R3;
-      digital2 |= CELL_PAD_CTRL_R2;
+    if (Emu.GetTitleID() == "EXVSFB000") {
+      leftStickX = 128;
+      leftStickY = 128;
+      if (digital1 & CELL_PAD_CTRL_R3) {
+        digital1 &= ~CELL_PAD_CTRL_R3;
+        digital2 |= CELL_PAD_CTRL_R2;
+      }
     }
   }
 
@@ -3271,11 +3279,11 @@ extern "C" bool _armsx3_overlayPadData(int port, int digital1, int digital2,
   pad->m_sticks[2].m_value = rightStickX;
   pad->m_sticks[3].m_value = rightStickY;
 
-  // cAmSX3: the stick angle, as every desktop pad handler sets it (PadHandlerBase::get_mapping).
-  // USIO turns its change into the gun games' wheel rotation: Deadstorm Pirates' ship wheel is
-  // turned by spinning a stick in circles. This path never set it, so the wheel never moved.
-  // Same math as ConvertToSquirclePoint + ConvertAngleToU8, on the stick values before the
-  // Y flip the desktop handlers apply (y = 255 - m_sticks[odd]).
+  // The stick angle, as every desktop pad handler sets it (PadHandlerBase::get_mapping). The arcade
+  // I/O board turns its change into wheel rotation: Deadstorm Pirates' ship wheel is turned by
+  // spinning a stick in circles, and without it the wheel never moved. Same math as
+  // ConvertToSquirclePoint + ConvertAngleToU8, on the stick values before the Y flip the desktop
+  // handlers apply (y = 255 - m_sticks[odd]). (Arcade support ported from cAmSX3 by Psy3d.)
   const auto stick_angle = [](int x_value, int y_value) -> u8 {
     constexpr f32 radius = 127.5f;
     const f32 x = (static_cast<f32>(x_value) - radius) / radius;
@@ -7330,22 +7338,11 @@ extern "C" int _armsx3_getPadRumble(int port) {
 
   const auto &pad = g_virtual_pads[port];
 
-  // cAmSX3 rumble diagnostic: say once why player 1 gets no rumble at all.
-  static atomic_t<bool> s_said_why{false};
-
   if (!pad || pad->m_vibrate_motors.size() < 2) {
-    if (port == 0 && !s_said_why.exchange(true)) {
-      armsx3_android.warning("cAmSX3 rumble: getPadRumble(0) has no pad (%d) or motors (%u)",
-                             !!pad, pad ? static_cast<u32>(pad->m_vibrate_motors.size()) : 0u);
-    }
     return 0;
   }
 
   if (static_cast<usz>(port) >= g_cfg_input.player.size() || !g_cfg_input.player[port]) {
-    if (port == 0 && !s_said_why.exchange(true)) {
-      armsx3_android.warning("cAmSX3 rumble: getPadRumble(0) has no player config (%u players)",
-                             static_cast<u32>(g_cfg_input.player.size()));
-    }
     return 0;
   }
 
@@ -7353,21 +7350,32 @@ extern "C" int _armsx3_getPadRumble(int port) {
   int large = config.get_large_motor_speed(pad->m_vibrate_motors);
   int small = config.get_small_motor_speed(pad->m_vibrate_motors);
 
-  // cAmSX3: the Namco light-gun games (USIO "Shooter Games") send their recoil to pad slots 3/4,
-  // while the one real controller is slot 1. Give slot 1 the strongest request from any slot.
-  if (port == 0 && g_cfg.io.usio_mode == usio_handler_mode::shooter_games) {
-    for (const auto &other : g_virtual_pads) {
-      if (!other || other == pad || other->m_vibrate_motors.size() < 2) {
+  // Namco light-gun arcade games send their recoil to pad slots 3/4, while the one real controller
+  // is slot 1: slot 1 gets the strongest request of any slot, and each recoil kick stays on for at
+  // least 150 ms (cellPad.cpp), so one shorter than the app's poll interval is still felt.
+  // (Arcade support ported from cAmSX3 by Psy3d.)
+  // With a second controller in slot 2, player 2's gun reads it (usio.cpp), so player 2's recoil
+  // (slot 4) goes to slot 2 and slot 1 keeps player 1's. Razing Storm has one gun.
+  if (g_cfg.io.usio_mode == usio_handler_mode::shooter_games && (port == 0 || port == 1)) {
+    const bool second_gun = Emu.GetTitleID() != "RZST00000" && g_virtual_pads.size() > 3 &&
+                            g_virtual_pads[1] && (g_virtual_pads[1]->m_port_status & CELL_PAD_STATUS_CONNECTED);
+    if (port == 1 && !second_gun) {
+      return (large << 8) | small;
+    }
+    // The slots whose recoil this controller feels besides its own.
+    const auto mine = [&](u32 i) { return port == 0 ? !(second_gun && (i == 1 || i == 3)) : i == 3; };
+
+    for (u32 i = 0; i < g_virtual_pads.size(); i++) {
+      const auto &other = g_virtual_pads[i];
+      if (!other || other == pad || !mine(i) || other->m_vibrate_motors.size() < 2) {
         continue;
       }
       large = std::max(large, static_cast<int>(config.get_large_motor_speed(other->m_vibrate_motors)));
       small = std::max(small, static_cast<int>(config.get_small_motor_speed(other->m_vibrate_motors)));
     }
 
-    // Each recoil kick stays on for at least 150 ms (cellPad.cpp), so a kick shorter than the
-    // app's poll interval (Dark Escape, Sailor Zombie) is still felt.
     for (u32 i = 0; i < g_virtual_pads.size(); i++) {
-      const u32 held = cams_held_rumble(i);
+      const u32 held = (i == static_cast<u32>(port) || mine(i)) ? cams_held_rumble(i) : 0;
       if (!held) {
         continue;
       }
@@ -7376,13 +7384,6 @@ extern "C" int _armsx3_getPadRumble(int port) {
       motors[1].value = static_cast<u8>(held & 0xff);
       large = std::max(large, static_cast<int>(config.get_large_motor_speed(motors)));
       small = std::max(small, static_cast<int>(config.get_small_motor_speed(motors)));
-    }
-
-    // cAmSX3 rumble diagnostic: the first few non-zero answers the app's rumble pump gets.
-    static atomic_t<u32> s_logged{0};
-    if ((large || small) && s_logged < 20) {
-      s_logged++;
-      armsx3_android.warning("cAmSX3 rumble: getPadRumble(0) -> large=%d small=%d", large, small);
     }
   }
 

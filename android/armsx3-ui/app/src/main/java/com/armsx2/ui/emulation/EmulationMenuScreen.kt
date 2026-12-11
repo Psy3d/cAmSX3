@@ -1770,6 +1770,16 @@ private fun PerformancePane(state: EmulationMenuUiState, viewModel: EmulationMen
 
 @Composable
 private fun ControlsPane(state: EmulationMenuUiState, viewModel: EmulationMenuViewModel) {
+    // Always fire, for the Namco light-gun games (R3 flips it while playing too).
+    val arcadeId = com.armsx3.ArcadeGames.id(MainActivityRuntime.currentGame.value)
+    if (com.armsx3.AutoFire.supports(arcadeId)) {
+        @Suppress("UNUSED_VARIABLE") val fireRevision = com.armsx3.AutoFire.revision.intValue
+        MenuSwitchRow(
+            title = str("arcade.autoFire.label"),
+            checked = com.armsx3.AutoFire.enabled(arcadeId),
+            description = str("arcade.autoFire.description"),
+        ) { com.armsx3.AutoFire.set(arcadeId, it) }
+    }
     MenuSwitchRow(str("pad.onScreenControls.label"), state.touchControlsVisible) {
         viewModel.toggleTouchControls()
     }

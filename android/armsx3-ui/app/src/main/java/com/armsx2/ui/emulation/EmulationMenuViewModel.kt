@@ -35,9 +35,8 @@ enum class EmulationMenuTab(val titleKey: String) {
          */
         val visible: List<EmulationMenuTab>
             get() {
-                // cAmSX3: an arcade board has no PS3 trophies, so the tab is PS3-only.
-                val arcade = MainActivityRuntime.currentGame.value
-                    ?.let { com.armsx3.cabinet.CamGames.isCam(it) } == true
+                // A Namco arcade board has no PS3 trophies, so the tab is PS3 games' only.
+                val arcade = com.armsx3.ArcadeGames.running()
                 return entries.filter { it != Achievements && !(arcade && it == Trophies) }
             }
     }

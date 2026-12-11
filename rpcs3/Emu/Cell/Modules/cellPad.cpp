@@ -899,13 +899,11 @@ error_code cellPadGetDataExtra(u32 port_no, vm::ptr<u32> device_type, vm::ptr<Ce
 	return CELL_OK;
 }
 
-// cAmSX3: the last motor-on request per port, packed (time_us << 16) | (large << 8) | small.
+// Arcade (from cAmSX3 by Psy3d): the last motor-on request per port, packed (time_us << 16) | (large << 8) | small.
 // The Namco gun games' recoil patches send one short kick per shot (a few I/O polls), which can
 // start and stop between two polls of the Android rumble pump and is then never felt.
 // cams_held_rumble() keeps each kick visible for at least kCamsRumbleHoldUs.
 static std::array<atomic_t<u64>, CELL_PAD_MAX_PORT_NUM> g_cams_rumble_on{};
-static atomic_t<u32> g_cams_rumble_logged{0};
-static error_code cellPadSetActDirect_impl(u32 port_no, vm::ptr<CellPadActParam> param);
 static constexpr u64 kCamsRumbleHoldUs = 150'000;
 
 u32 cams_held_rumble(u32 port_no)
@@ -920,24 +918,7 @@ u32 cams_held_rumble(u32 port_no)
 	return static_cast<u32>(packed & 0xffff);
 }
 
-static void cams_log_act(u32 port_no, vm::ptr<CellPadActParam> param, error_code result)
-{
-	if (g_cfg.io.usio_mode != usio_handler_mode::shooter_games || g_cams_rumble_logged >= 40)
-		return;
-
-	g_cams_rumble_logged++;
-	cellPad.warning("cAmSX3 rumble: cellPadSetActDirect(port=%d, small=%d, large=%d) -> 0x%x",
-		port_no, param ? param->motor[0] : 0, param ? param->motor[1] : 0, static_cast<u32>(static_cast<s32>(result)));
-}
-
 error_code cellPadSetActDirect(u32 port_no, vm::ptr<CellPadActParam> param)
-{
-	const error_code result = cellPadSetActDirect_impl(port_no, param);
-	cams_log_act(port_no, param, result);
-	return result;
-}
-
-static error_code cellPadSetActDirect_impl(u32 port_no, vm::ptr<CellPadActParam> param)
 {
 	cellPad.trace("cellPadSetActDirect(port_no=%d, param=*0x%x)", port_no, param);
 

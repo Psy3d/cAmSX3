@@ -156,9 +156,9 @@ public:
 
 	shared_mutex mutex;
 	atomic_t<bool> is_init = false;
-	// cAmSX3: host time (get_system_time) of the last SYS_USBD_ATTACH sent to the game.
+	// Arcade (from cAmSX3 by Psy3d): host time (get_system_time) of the last SYS_USBD_ATTACH sent to the game.
 	atomic_t<u64> last_attach_time = 0;
-	// cAmSX3: bit N set = handled device N is a Namco arcade device (I/O board / USB key),
+	// Arcade (from cAmSX3 by Psy3d): bit N set = handled device N is a Namco arcade device (I/O board / USB key),
 	// which skips the Guitar Hero 5 ms delay after ATTACH.
 	atomic_t<u64> arcade_device_mask = 0;
 
@@ -566,7 +566,7 @@ usb_handler_thread::usb_handler_thread()
 	if (int res = libusb_init(&ctx); res < 0)
 #endif
 	{
-		// cAmSX3: if libusb can't start, real-device passthrough can't work, but the emulated
+		// Arcade (from cAmSX3 by Psy3d): if libusb can't start, real-device passthrough can't work, but the emulated
 		// devices (USIO board, VFS USB keys/dongles) don't need libusb at all, so keep going
 		// instead of returning with an empty device list ("no USB key" in the arcade games).
 		sys_usbd.error("Failed to initialize sys_usbd: %s (continuing with emulated devices only)", libusb_error_name(res));
@@ -603,7 +603,7 @@ usb_handler_thread::usb_handler_thread()
 		transfers[index].transfer_id = index;
 	}
 
-	// cAmSX3: a game can carry its own USIO button layout in config/usio_<TITLE_ID>.yml
+	// Arcade (from cAmSX3 by Psy3d): a game can carry its own USIO button layout in config/usio_<TITLE_ID>.yml
 	// (desktop RPCS3 does this with per-game pad profiles). Falls back to usio.yml.
 	{
 		const std::string title_id = Emu.GetTitleID();
@@ -788,7 +788,7 @@ void usb_handler_thread::operator()()
 	{
 		usb_hotplug_timeout = get_system_time() + 4'000'000ull;
 	}
-	// cAmSX3: keep running without libusb so emulated devices (USIO, USB keys) still get their transfers.
+	// Arcade (from cAmSX3 by Psy3d): keep running without libusb so emulated devices (USIO, USB keys) still get their transfers.
 	while (thread_ctrl::state() != thread_state::aborting)
 	{
 		const u64 now = get_system_time();
@@ -1400,7 +1400,7 @@ error_code sys_usbd_register_extra_ldd(ppu_thread& ppu, u32 handle, vm::cptr<cha
 			return CELL_EEXIST;
 	}
 
-	// cAmSX3: registering this LDD attached a device. Namco arcade games (Tekken 6 / BR USB key
+	// Arcade (from cAmSX3 by Psy3d): registering this LDD attached a device. Namco arcade games (Tekken 6 / BR USB key
 	// "PS3A-USBMEM") start a thread right after this call that checks the device ONCE and gives up if
 	// the ATTACH hasn't been processed yet -> "USB KEY NOT FOUND" about half the time on a phone. Let the
 	// game's libusbd threads process the ATTACH before the caller continues (a real attach isn't instant).
@@ -1428,7 +1428,7 @@ error_code sys_usbd_unregister_extra_ldd(ppu_thread& ppu, u32 handle, vm::cptr<c
 
 	auto& usbh = g_fxo->get<named_thread<usb_handler_thread>>();
 
-	// cAmSX3: Tekken 6 / BR BOOT_202 registers the USB-key LDD ("PS3A-USBMEM") and unregisters it ~8 ms
+	// Arcade (from cAmSX3 by Psy3d): Tekken 6 / BR BOOT_202 registers the USB-key LDD ("PS3A-USBMEM") and unregisters it ~8 ms
 	// later. Its usbmem thread must see the ATTACH in that window, or the game later says USB KEY NOT FOUND.
 	// Keep the device attached for at least 250 ms after the ATTACH.
 	{
@@ -1628,7 +1628,7 @@ error_code sys_usbd_receive_event(ppu_thread& ppu, u32 handle, vm::ptr<u64> arg1
 		{
 			// hack for Guitar Hero Live
 			// Attaching the device too fast seems to result in a nullptr along the way
-			// (cAmSX3: not for the Namco I/O board / USB keys, where the delay loses races)
+			// (arcade, from cAmSX3 by Psy3d: not for the Namco I/O board / USB keys, where the delay loses races)
 			if (*arg1 == SYS_USBD_ATTACH && !(*arg2 < 64 && (usbh.arcade_device_mask >> *arg2) & 1))
 				lv2_obj::sleep(ppu), lv2_obj::wait_timeout(5000);
 

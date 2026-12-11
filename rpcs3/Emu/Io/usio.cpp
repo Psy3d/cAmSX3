@@ -7,8 +7,7 @@
 #include "Emu/Io/usio_config.h"
 #include "Emu/IdManager.h"
 #include "Emu/system_config.h"
-#include "Emu/arcade_log.h"
-#include "Emu/Cell/timers.hpp"
+#include "Emu/System.h"
 
 LOG_CHANNEL(usio_log, "USIO");
 
@@ -318,6 +317,15 @@ void usb_device_usio::translate_input_taiko()
 	std::memcpy(response.data() + 16, &m_io_status[0].coin_counter, sizeof(u16));
 }
 
+// Arcade: a second controller is driving pad slot 2 during a two-gun Namco game.
+bool arcade_second_gun_controller(pad_thread* handler)
+{
+	if (!handler || g_cfg.io.usio_mode != usio_handler_mode::shooter_games || Emu.GetTitleID() == "RZST00000")
+		return false;
+	const auto& pads = handler->GetPads();
+	return pads.size() > 1 && pads[1] && pads[1]->is_connected() && !pads[1]->is_copilot();
+}
+
 void usb_device_usio::translate_input_tekken()
 {
 	std::lock_guard lock(pad::g_pad_mutex);
@@ -343,7 +351,19 @@ void usb_device_usio::translate_input_tekken()
 		const usz io_index = player / 2;
 		auto& status = m_io_status[io_index];
 		auto& input = digital_input[io_index];
-		const auto& cfg = ::at32(g_cfg_usio.players, player);
+
+		// Arcade (from cAmSX3 by Psy3d): which pad slot feeds this USIO player. The desktop setups for the Namco gun games
+		// (Dark Escape, Deadstorm, Sailor Zombie, Razing Storm) put the one physical pad into pad slots
+		// 3 AND 4 and leave slots 1 and 2 empty. Android feeds the controller (or the touch overlay)
+		// into pad slot 1, so in Shooter Games mode USIO players 3 and 4 both read pad slot 1 (usio.yml
+		// gives them different sticks/triggers) and players 1 and 2 read nothing. Fighting stays 1:1.
+		// With a second controller in pad slot 2, player 2's gun (USIO player 4) reads it instead,
+		// with player 1's gun layout, so each player has a controller of their own. Razing Storm keeps
+		// slot 1: its USIO player 4 is player 1's pedal, not a second gun.
+		const bool shooter = g_cfg.io.usio_mode == usio_handler_mode::shooter_games;
+		const bool second_gun = shooter && player == 3 && arcade_second_gun_controller(handler);
+		const usz pad_number = !shooter ? player : second_gun ? usz{1} : (player >= 2 ? usz{0} : umax);
+		const auto& cfg = ::at32(g_cfg_usio.players, second_gun ? usz{2} : player);
 
 		const auto input_callback = [&](const auto& value, bool& /*abort*/)
 			{
@@ -448,14 +468,6 @@ void usb_device_usio::translate_input_tekken()
 			std::memcpy(response.data() - io_index * 0x80 + 0x100 + 48, &status.wheel_rotation, sizeof(s8));
 		};
 
-		// cAmSX3: which pad slot feeds this USIO player. The desktop setups for the Namco gun games
-		// (Dark Escape, Deadstorm, Sailor Zombie, Razing Storm) put the one physical pad into pad slots
-		// 3 AND 4 and leave slots 1 and 2 empty. Android feeds the controller (or the touch overlay)
-		// into pad slot 1, so in Shooter Games mode USIO players 3 and 4 both read pad slot 1 (usio.yml
-		// gives them different sticks/triggers) and players 1 and 2 read nothing. Fighting stays 1:1.
-		const bool shooter = g_cfg.io.usio_mode == usio_handler_mode::shooter_games;
-		const usz pad_number = !shooter ? player : (player >= 2 ? usz{0} : umax);
-
 		if (pad_number == umax)
 		{
 			// Nothing plugged into this slot (idle gun).
@@ -528,69 +540,6 @@ void usb_device_usio::translate_input_tekken()
 
 	response[2] = 0b00010000; // DIP switches, 8 in total
 
-	if (g_cfg.io.usio_mode == usio_handler_mode::shooter_games)
-	{
-		const auto& pad0 = ::at32(handler->GetPads(), 0);
-		u32 held = 0;
-		for (usz b = 0; b < pad0->m_buttons.size() && b < 32; b++)
-		{
-			if (pad0->m_buttons[b].m_pressed)
-				held |= 1u << b;
-		}
-		const u8 lx = pad0->m_sticks.size() > 1 ? static_cast<u8>(pad0->m_sticks[0].m_value) : 0;
-		const u8 ly = pad0->m_sticks.size() > 1 ? static_cast<u8>(pad0->m_sticks[1].m_value) : 0;
-		const u64 digital[2] = {digital_input[0], digital_input[1]};
-		diag_input(digital, pad0->is_connected(), held, lx, ly);
-	}
-}
-
-// cAmSX3: input diagnostics for the gun games (hunting Razing Storm's "dead controls at start",
-// 2026-12-06). For the first two minutes after the game starts polling the board, one line every
-// 5 s in arcade_log.txt: how often the game polled the board, whether pad slot 1 was connected,
-// which pad buttons were held at any point (bit = index in Pad::m_buttons), the left stick, and
-// which input bits the board handed the game. Logging only; nothing here changes the input.
-// A dead start shows as: polls > 0 with pad buttons held but no board bits (board side), or
-// no pad buttons at all while the player presses (app/bridge side), or polls = 0 (game side).
-void usb_device_usio::diag_input(const u64 (&digital)[2], bool pad0_connected, u32 pad0_held, u8 pad0_lx, u8 pad0_ly)
-{
-	const u64 now = get_system_time() / 1000;
-
-	if (!m_diag_start_ms)
-	{
-		m_diag_start_ms = now;
-		m_diag_next_ms = now + 5000;
-		arcade_log::write("USIO diag: the game started polling the board");
-	}
-
-	if (now - m_diag_start_ms > 120000)
-		return;
-
-	m_diag_polls++;
-	if (pad0_connected)
-		m_diag_live_polls++;
-	m_diag_held_or |= pad0_held;
-	m_diag_out_or[0] |= digital[0];
-	m_diag_out_or[1] |= digital[1];
-
-	if (pad0_connected != m_diag_was_connected)
-	{
-		m_diag_was_connected = pad0_connected;
-		arcade_log::write(fmt::format("USIO diag: pad slot 1 %s", pad0_connected ? "CONNECTED again" : "DISCONNECTED"));
-	}
-
-	if (now < m_diag_next_ms)
-		return;
-
-	arcade_log::write(fmt::format("USIO diag +%us: polls=%u (pad1 connected in %u), pad1 held=0x%08x, LS=%u,%u, board out=0x%016x / 0x%016x",
-		static_cast<u32>((now - m_diag_start_ms) / 1000), m_diag_polls, m_diag_live_polls, m_diag_held_or, u32{pad0_lx}, u32{pad0_ly},
-		m_diag_out_or[0], m_diag_out_or[1]));
-
-	m_diag_next_ms = now + 5000;
-	m_diag_polls = 0;
-	m_diag_live_polls = 0;
-	m_diag_held_or = 0;
-	m_diag_out_or[0] = 0;
-	m_diag_out_or[1] = 0;
 }
 
 void usb_device_usio::emulate_card_reader(std::vector<u8>& buf, u16 reg)
@@ -910,7 +859,7 @@ void usb_device_usio::interrupt_transfer(u32 buf_size, u8* buf, u32 endpoint, Us
 	}
 	case usio_endpoint::response_in:
 	{
-		// cAmSX3: response_seek is a function static, so it outlives the device and carries the
+		// Arcade (from cAmSX3 by Psy3d): response_seek is a function static, so it outlives the device and carries the
 		// last session's offset into a new boot whose response is still empty. Unchecked, the
 		// subtraction wrapped and memcpy read from response.data() (null) + seek: a SIGSEGV on
 		// the game's first board read (seen booting Dark Escape on Android, 2026-12-05).

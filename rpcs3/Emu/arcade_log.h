@@ -1,13 +1,17 @@
 #pragma once
 
-// cAmSX3: a small plain-text diagnostics log for the Namco System 357/369 arcade setup
-// (VFS USB dongles, USB device list, USIO board). Written to <config dir>/arcade_log.txt
-// (on Android: the app's ps3 config folder), right next to vfs.yml, so it can be opened
-// with any file manager. The app side (ArcadePack.kt) appends to the same file.
+// Namco System 357/369 arcade support: the setup steps worth seeing in a log (USB keys, the USB
+// device list, the USIO board), on their own channel in the emulator log.
+//
+// Arcade support ported from cAmSX3 by Psy3d (https://github.com/Psy3d/cAmSX3), which kept these
+// lines in a separate arcade_log.txt; ARMSX3 has one log, so they go there.
 
-#include "Utilities/File.h"
+#include "Utilities/StrFmt.h"
+#include "Utilities/StrUtil.h"
+#include "util/logs.hpp"
 
-#include <ctime>
+#include <algorithm>
+#include <array>
 #include <mutex>
 #include <set>
 #include <string>
@@ -15,47 +19,42 @@
 
 namespace arcade_log
 {
-	inline std::string path()
+	// The Namco System 357/369 games, by the title ID their folder is named after.
+	inline constexpr std::array<std::string_view, 11> games
 	{
-		return fs::get_config_dir(true) + "arcade_log.txt";
+		"DE4D00000", "DPSE00000", "RZST00000", "SZAKB0000", "T6AR00000", "T6BR00000",
+		"TTT2A0000", "TTT2U0000", "DBZBR0000", "EXVSFB000", "TAIKOGRN0",
+	};
+
+	inline bool is_game(std::string_view title_id)
+	{
+		return std::find(games.begin(), games.end(), title_id) != games.end();
 	}
 
-	inline std::mutex& mutex()
+	// The arcade game whose folder [path] is in, or empty.
+	inline std::string_view game_in_path(std::string_view path)
 	{
-		static std::mutex m;
-		return m;
+		const std::string p = fmt::replace_all(std::string(path), "\\", "/");
+		for (std::string_view id : games)
+		{
+			if (p.find(fmt::format("/%s/", id)) != umax)
+				return id;
+		}
+		return {};
+	}
+
+	inline logs::channel& channel()
+	{
+		static logs::channel ch("Arcade");
+		return ch;
 	}
 
 	inline void write(std::string_view line)
 	{
-		std::lock_guard lock(mutex());
-
-		const std::string file_path = path();
-
-		// Keep the file small: start over once it passes 512 KB.
-		if (fs::stat_t st{}; fs::get_stat(file_path, st) && st.size > 512 * 1024)
-		{
-			fs::remove_file(file_path);
-		}
-
-		fs::file f(file_path, fs::write + fs::create + fs::append);
-		if (!f)
-		{
-			return;
-		}
-
-		char stamp[32]{};
-		const std::time_t now = std::time(nullptr);
-		if (const std::tm* tm = std::localtime(&now))
-		{
-			std::strftime(stamp, sizeof(stamp), "%Y-%m-%d %H:%M:%S ", tm);
-		}
-
-		std::string text = std::string(stamp) + "[core] " + std::string(line) + "\n";
-		f.write(text.data(), text.size());
+		channel().notice("%s", line);
 	}
 
-	// Same as write(), but each distinct line only once per app run (for calls games repeat a lot).
+	// Each distinct line once per app run, for calls games repeat a lot.
 	inline void write_once(const std::string& line)
 	{
 		static std::mutex once_mutex;

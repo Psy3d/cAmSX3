@@ -708,87 +708,82 @@ void Emulator::Init()
 	g_cfg_vfs.load();
 	sys_log.notice("Using VFS config:\n%s", g_cfg_vfs.to_string());
 
-	// cAmSX3: record which vfs.yml was used (arcade_log.txt next to it).
-	arcade_log::write(fmt::format("---- Emulator start: %s", m_path.empty() ? std::string("(no game yet)") : m_path));
-	arcade_log::write(fmt::format("VFS: %s %s, EmulatorDir=%s", cfg_vfs::get_path(), fs::is_file(cfg_vfs::get_path()) ? "loaded" : "MISSING (defaults used, no arcade USB keys)", emu_dir));
-
-	// cAmSX3: vfs.yml mounts each arcade USB key from $(EmulatorDir)usb_keys/<ID>/ (filled by the app
-	// from the user's own key folders) or, in older setups, from $(EmulatorDir)dev_hdd0/game/<ID>/DONGLE/.
-	// If the game being booted lives in a folder named <ID> that has its own non-empty DONGLE/ folder,
-	// use that one instead (it may hold data the game wrote to its key). If the configured folder is
-	// missing, fall back to <booted game folder>/DONGLE/ (games can live on internal storage or SD card).
-	if (!m_path.empty())
+	// Namco System 357/369 arcade games read a USB key (dongle) and check it by USB IDs and serial.
+	// When one of them boots, /dev_usb000-007 become the eight keys, for this boot only: every other
+	// game keeps the USB folders vfs.yml gives it. TTT2 Unlimited reads TTT2's key and Gundam borrows
+	// one of the others, so all eight are offered whichever game boots.
+	//
+	// A key is a folder: <emulator dir>/usb_keys/<ID>/ (the app fills it from the game's own DONGLE
+	// folder), or the booted game's own <ID>/DONGLE/ when that one holds data (games write to their
+	// keys) or the usb_keys copy is missing.
+	//
+	// Arcade support ported from cAmSX3 by Psy3d (https://github.com/Psy3d/cAmSX3), where vfs.yml
+	// carried these keys for every game.
 	{
-		std::string boot_path = fmt::replace_all(m_path, "\\", "/");
-		auto usb_map = g_cfg_vfs.dev_usb.get_map();
-		bool usb_map_changed = false;
-
-		const auto dir_has_entries = [](const std::string& dir)
+		struct arcade_key
 		{
-			fs::dir d(dir);
-			if (!d)
-				return false;
-			for (const auto& entry : d)
-			{
-				if (entry.name != "." && entry.name != "..")
-					return true;
-			}
-			return false;
+			std::string_view id, serial, vid, pid;
 		};
 
-		for (auto& [key, info] : usb_map)
+		static constexpr std::array<arcade_key, 8> arcade_keys
+		{{
+			{"DE4D00000", "268611070717", "0b9a", "0c00"},
+			{"T6AR00000", "76C0D0000001", "0693", "0026"},
+			{"T6BR00000", "026450800000", "0693", "0027"},
+			{"RZST00000", "026391000000", "0693", "0030"},
+			{"SZAKB0000", "271711000000", "0b9a", "0c10"},
+			{"DBZBR0000", "267210030110", "0b9a", "0c02"},
+			{"TTT2A0000", "267910000000", "0b9a", "0c04"},
+			{"TAIKOGRN0", "268411060021", "0b9a", "0c03"},
+		}};
+
+		const std::string_view arcade_id = arcade_log::game_in_path(m_path);
+		const std::string boot_path = fmt::replace_all(m_path, "\\", "/");
+
+		if (!arcade_id.empty())
 		{
-			const cfg::device_info resolved = g_cfg_vfs.get_device(g_cfg_vfs.dev_usb, key, emu_dir);
-			if (resolved.path.empty())
-				continue;
-
-			std::string key_dir = fmt::replace_all(resolved.path, "\\", "/");
-			while (!key_dir.empty() && key_dir.back() == '/')
-				key_dir.pop_back();
-
-			const usz leaf_pos = key_dir.find_last_of('/');
-			if (leaf_pos == umax || leaf_pos == 0)
-				continue;
-
-			// .../usb_keys/<ID>  or  .../game/<ID>/DONGLE
-			std::string game_id = key_dir.substr(leaf_pos + 1);
-			if (game_id == "DONGLE")
+			const auto has_entries = [](const std::string& dir)
 			{
-				const std::string game_dir = key_dir.substr(0, leaf_pos);
-				game_id = game_dir.substr(game_dir.find_last_of('/') + 1);
+				fs::dir d(dir);
+				if (!d)
+					return false;
+				for (const auto& entry : d)
+				{
+					if (entry.name != "." && entry.name != "..")
+						return true;
+				}
+				return false;
+			};
+
+			cfg::map_of_type<cfg::device_info> usb_map;
+
+			for (usz slot = 0; slot < arcade_keys.size(); slot++)
+			{
+				const arcade_key& k = arcade_keys[slot];
+				std::string path = emu_dir + fmt::format("usb_keys/%s/", k.id);
+
+				// The booted game's own DONGLE folder, beside its USRDIR
+				if (const usz pos = boot_path.find(fmt::format("/%s/", k.id)); pos != umax)
+				{
+					const std::string own = boot_path.substr(0, pos + k.id.size() + 2) + "DONGLE/";
+
+					if (has_entries(own) || (!has_entries(path) && (fs::is_dir(own) || fs::create_path(own))))
+					{
+						path = own;
+					}
+				}
+
+				if (!fs::is_dir(path) && fs::is_dir(fs::get_parent_dir(path.substr(0, path.size() - 1))))
+				{
+					fs::create_path(path);
+				}
+
+				usb_map[fmt::format("/dev_usb%03u", slot)] = cfg::device_info{.path = path, .serial = std::string(k.serial), .vid = std::string(k.vid), .pid = std::string(k.pid)};
+				arcade_log::write(fmt::format("USB key for %s on /dev_usb%03u: %s [%s]", k.id, slot, path, fs::is_dir(path) ? "folder OK" : "folder missing, not plugged in"));
 			}
 
-			if (game_id.empty())
-				continue;
-
-			const usz id_pos = boot_path.find("/" + game_id + "/");
-			if (id_pos == umax)
-				continue;
-
-			const std::string own_path = boot_path.substr(0, id_pos + game_id.size() + 2) + "DONGLE/";
-			if (fmt::replace_all(own_path, "//", "/") == key_dir + "/")
-				continue;
-
-			const bool configured_ok = fs::is_dir(resolved.path) && dir_has_entries(resolved.path);
-			const bool own_has_data = fs::is_dir(own_path) && dir_has_entries(own_path);
-
-			if (own_has_data)
-			{
-				arcade_log::write(fmt::format("VFS: %s using the booted game's own key folder %s (instead of %s)", key, own_path, resolved.path));
-				info.path = own_path;
-				usb_map_changed = true;
-			}
-			else if (!configured_ok && (fs::is_dir(own_path) || fs::create_path(own_path)))
-			{
-				arcade_log::write(fmt::format("VFS: %s key folder %s not found - using the booted game's folder %s", key, resolved.path, own_path));
-				info.path = own_path;
-				usb_map_changed = true;
-			}
-		}
-
-		if (usb_map_changed)
-		{
 			g_cfg_vfs.dev_usb.set_map(std::move(usb_map));
+			arcade_log::write(fmt::format("%s boots with the arcade USB keys", arcade_id));
 		}
 	}
 
@@ -817,27 +812,6 @@ void Emulator::Init()
 		{
 			sys_log.error("Trying to mount unsupported usb device: %s", key);
 			continue;
-		}
-
-		// cAmSX3: a USB key is just a folder. If the folder is missing but the folder it lives in
-		// exists (e.g. dev_hdd0/game/<ID>/ without its DONGLE/ because a copy tool skipped empty
-		// folders), create it so the key is "plugged in".
-		if (!usb_info.path.empty() && !fs::is_dir(usb_info.path))
-		{
-			std::string parent = usb_info.path;
-			while (!parent.empty() && (parent.back() == '/' || parent.back() == '\\'))
-				parent.pop_back();
-			parent = fs::get_parent_dir(parent);
-
-			if (key != "/dev_usb000"sv && !parent.empty() && fs::is_dir(parent) && fs::create_path(usb_info.path))
-			{
-				arcade_log::write(fmt::format("VFS: created missing USB key folder %s", usb_info.path));
-			}
-		}
-
-		if (key != "/dev_usb000"sv || fs::is_dir(usb_info.path))
-		{
-			arcade_log::write(fmt::format("VFS: %s -> %s [%s]", key, usb_info.path, fs::is_dir(usb_info.path) ? "folder OK" : "folder MISSING"));
 		}
 
 		if (fs::is_dir(usb_info.path))
@@ -906,11 +880,10 @@ void Emulator::Init()
 		}
 	}
 
-	// cAmSX3: the I/O board button layout is a per-game choice (fighting/Taiko/Gundam vs light-gun
-	// games), never a global one. If a gun game's "Shooter Games" ever reaches the global config.yml,
-	// every later game without its own config would boot with gun buttons (Tekken: Coin/Test work,
-	// Start and attack buttons do nothing). Ignore the global value; custom_configs/config_<ID>.yml
-	// is applied after this.
+	// The I/O board's button layout (fighting, Taiko and Gundam vs light-gun games) is a per-game
+	// choice, never a global one: a gun game's Shooter Games in the global config would give every
+	// later game gun buttons. The arcade games' own config files set it after this.
+	// (Arcade support ported from cAmSX3 by Psy3d.)
 	if (g_cfg.io.usio_mode != usio_handler_mode::fighting_games)
 	{
 		sys_log.warning("Ignoring global 'USIO handler mode: %s' (per-game setting only)", g_cfg.io.usio_mode.get());

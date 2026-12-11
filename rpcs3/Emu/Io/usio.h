@@ -35,13 +35,4 @@ private:
 
 	std::array<usio_io_status, 2> m_io_status;
 
-	// cAmSX3: input diagnostics for the gun games (see diag_input in usio.cpp). Logging only.
-	void diag_input(const u64 (&digital)[2], bool pad0_connected, u32 pad0_held, u8 pad0_lx, u8 pad0_ly);
-	u64 m_diag_start_ms = 0;
-	u64 m_diag_next_ms = 0;
-	u32 m_diag_polls = 0;
-	u32 m_diag_live_polls = 0;
-	u32 m_diag_held_or = 0;
-	u64 m_diag_out_or[2]{};
-	bool m_diag_was_connected = true;
 };

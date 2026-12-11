@@ -289,6 +289,16 @@ private fun Credits(align: Alignment.Horizontal) {
         )
         Spacer(Modifier.height(10.dp))
         Text("Built on ARMSX3 and RPCS3", fontSize = 11.sp, color = Faint)
+        // User's wish (2026-12-12): jpolo1224 (ARMSX3) reworked the card name editor so no game
+        // code ships in the APK.
+        Text(
+            buildAnnotatedString {
+                withStyle(SpanStyle(color = Faint)) { append("Card name fix by ") }
+                withStyle(SpanStyle(color = Dim, fontWeight = FontWeight.Bold)) { append("jpolo1224") }
+                withStyle(SpanStyle(color = Faint)) { append(" (ARMSX3)") }
+            },
+            fontSize = 11.sp,
+        )
         Text("Free software · GPL-2.0", fontSize = 11.sp, color = Faint)
     }
 }

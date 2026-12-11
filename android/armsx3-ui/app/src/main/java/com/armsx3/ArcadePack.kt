@@ -4,41 +4,38 @@ import android.content.Context
 import android.util.Log
 import java.io.File
 import java.io.RandomAccessFile
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /**
- * cAmSX3: installs the Namco System 357/369 arcade settings into the core's config folder
- * (`<data root>/config/`, which is also RPCS3's $(EmulatorDir) on Android):
+ * Installs the Namco System 357/369 arcade settings into the core's config folder
+ * (`<data root>/config/`, which is RPCS3's $(EmulatorDir) on Android):
  *
- *  - `vfs.yml`                          the 8 USB keys (dongles), mounted from `usb_keys/<ID>/`
  *  - `usio.yml`                         arcade I/O board buttons (players 3/4 = light guns)
- *  - `usio_RZST00000.yml`               Razing Storm's own I/O layout
+ *  - `usio_RZST00000.yml`, `usio_TAIKOGRN0.yml`   those games' own I/O layouts
  *  - `custom_configs/config_<ID>.yml`   per-game USIO mode / Console PSID / precompilation / network
- *  - `dev_hdd1/caches/` .bin files      I/O board operator settings + Dark Escape's board record
+ *  - `dev_hdd1/caches/` .bin files      I/O board operator settings
+ *
+ * The USB keys are not in vfs.yml: the core plugs them in only when an arcade game boots
+ * (Emulator::Init), so every other game keeps its own USB folders.
  *
  * Config files are refreshed whenever the pack version changes (the previous file is kept once
  * as `<name>.bak-before-arcade`). The `.bin` files hold settings the games write back (coin
  * options, gun calibration, ...), so they are only written when missing or on the first install.
  *
- * No USB key data ships with the app. `usb_keys/<ID>/` is filled from the user's own game folders
- * (`<ID>/DONGLE/`) when one is found, and the user can also copy a key folder there by hand
+ * No USB key data ships with the app. `usb_keys/<ID>/` is filled from the player's own game
+ * folders (`<ID>/DONGLE/`) when one is found, and a key folder can also be copied there by hand
  * (TTT2 Unlimited needs TTT2's key `TTT2A0000`, Gundam borrows one of the others).
  *
- * Every app start is recorded in `arcade_log.txt` in the same folder (the core writes the USB
- * key / USIO side of the story there too).
+ * Arcade support ported from cAmSX3 by Psy3d (https://github.com/Psy3d/cAmSX3).
  */
 object ArcadePack {
-    private const val TAG = "cAmSX3-Arcade"
+    private const val TAG = "ARMSX3-Arcade"
     private const val ASSET_ROOT = "arcade/config"
     private const val VERSION = "2026-12-05.1"
     private const val KEY_DIR = "usb_keys"
     private const val MARKER = ".arcade_pack_version"
-    private const val LOG_FILE = "arcade_log.txt"
     private const val SPARSE_BLOCK = 64 * 1024
 
-    /** Games that read a USB key, in vfs.yml slot order (/dev_usb000 .. /dev_usb007). */
+    /** Games that read a USB key, in the order the core plugs them in (/dev_usb000 .. /dev_usb007). */
     val KEY_GAMES = listOf(
         "DE4D00000", "T6AR00000", "T6BR00000", "RZST00000",
         "SZAKB0000", "DBZBR0000", "TTT2A0000", "TAIKOGRN0",
@@ -60,7 +57,7 @@ object ArcadePack {
                 log(configDir, "App start - arcade pack $VERSION already installed in ${configDir.absolutePath}")
             }
 
-            listOf("vfs.yml", "usio.yml", "usio_RZST00000.yml", "usio_TAIKOGRN0.yml", "custom_configs", "dev_hdd1/caches/usiobackup.bin")
+            listOf("usio.yml", "usio_RZST00000.yml", "usio_TAIKOGRN0.yml", "custom_configs", "dev_hdd1/caches/usiobackup.bin")
                 .forEach { name ->
                     log(configDir, "  $name: ${if (File(configDir, name).exists()) "present" else "MISSING"}")
                 }
@@ -68,7 +65,7 @@ object ArcadePack {
             ensureGameFolders(configDir)
             // A first copy of a big key image (Dark Escape's is 1.6 GB, nearly all zeros) takes a
             // while, so it runs beside app start rather than holding it up.
-            Thread({ runCatching { collectUsbKeys(configDir) } }, "camsx3-usb-keys").apply {
+            Thread({ runCatching { collectUsbKeys(configDir) } }, "arcade-usb-keys").apply {
                 isDaemon = true
                 start()
             }
@@ -77,12 +74,6 @@ object ArcadePack {
             log(configDir, "Arcade pack install FAILED: ${t.javaClass.simpleName}: ${t.message}")
         }
     }
-
-    /** All 11 cAm games (title IDs = folder names). */
-    private val CAM_IDS = listOf(
-        "DE4D00000", "DPSE00000", "RZST00000", "SZAKB0000", "T6AR00000", "T6BR00000",
-        "TTT2A0000", "TTT2U0000", "DBZBR0000", "EXVSFB000", "TAIKOGRN0",
-    )
 
     /**
      * Give each game its own I/O board backup memory.
@@ -98,13 +89,13 @@ object ArcadePack {
      * file is left as it is and the game sets itself up as before.
      */
     fun prepareBoardBackup(context: Context, configDir: File, bootPath: String) {
-        val id = CAM_IDS.firstOrNull { bootPath.contains(it, ignoreCase = true) } ?: return
+        val id = ArcadeGames.idInPath(bootPath) ?: return
         runCatching {
             val caches = File(configDir, "dev_hdd1/caches").apply { mkdirs() }
             val live = File(caches, "usiobackup.bin")
             val store = File(caches, "usiobackup").apply { mkdirs() }
             val lastFile = File(store, "last_game.txt")
-            val last = lastFile.takeIf(File::isFile)?.readText()?.trim()?.takeIf { it in CAM_IDS }
+            val last = lastFile.takeIf(File::isFile)?.readText()?.trim()?.takeIf { ArcadeGames.isArcade(it) }
             if (last == id) return
             if (last != null && live.isFile) live.copyTo(File(store, "$last.bin"), overwrite = true)
             val own = File(store, "$id.bin")
@@ -122,14 +113,10 @@ object ArcadePack {
         }.onFailure { log(configDir, "Board backup swap FAILED for $id: ${it.message}") }
     }
 
-    /** Appends one line to `arcade_log.txt`. */
+    /** One line in the app log ([configDir] is where it happened; kept for the callers). */
+    @Suppress("UNUSED_PARAMETER")
     fun log(configDir: File, message: String) {
-        runCatching {
-            val file = File(configDir, LOG_FILE)
-            if (file.length() > 512 * 1024) file.delete()
-            val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
-            file.appendText("$stamp [app] $message\n")
-        }
+        Log.i(TAG, message)
     }
 
     private fun copyTree(context: Context, assetPath: String, destination: File, firstInstall: Boolean) {
@@ -142,11 +129,7 @@ object ArcadePack {
             return
         }
 
-        var bytes = context.assets.open(assetPath).use { it.readBytes() }
-        if (destination.name == "vfs.yml" && destination.isFile) {
-            // Keep the user's own folder choices (dev_hdd0 etc.); only the USB keys are ours.
-            bytes = mergeUsbSection(destination.readText(), String(bytes, Charsets.UTF_8)).toByteArray(Charsets.UTF_8)
-        }
+        val bytes = context.assets.open(assetPath).use { it.readBytes() }
         val isGameWrittenData = destination.extension.equals("bin", ignoreCase = true)
 
         if (destination.isFile) {
@@ -160,49 +143,28 @@ object ArcadePack {
         destination.writeBytes(bytes)
     }
 
-    // Replaces the "/dev_usb***/:" block of `current` with the one from `pack`.
-    // (Not a KDoc comment: the "*/" inside that key would end it.)
-    private fun mergeUsbSection(current: String, pack: String): String {
-        fun usbBlock(lines: List<String>): IntRange? {
-            val start = lines.indexOfFirst { it.startsWith("/dev_usb***/:") }
-            if (start < 0) return null
-            var end = start + 1
-            while (end < lines.size && (lines[end].startsWith(" ") || lines[end].isBlank())) end++
-            return start until end
-        }
-
-        val packLines = pack.lines()
-        val packBlock = usbBlock(packLines) ?: return current
-        val ours = packLines.slice(packBlock)
-
-        val lines = current.lines()
-        val block = usbBlock(lines)
-        val merged = if (block == null) {
-            lines.dropLastWhile { it.isBlank() } + ours
-        } else {
-            lines.subList(0, block.first) + ours + lines.subList(block.last + 1, lines.size)
-        }
-        return merged.joinToString("\n").trimEnd() + "\n"
-    }
-
     /**
      * Fills `usb_keys/<ID>/` from the user's own game folder `<ID>/DONGLE/` when the key folder is
      * still empty, so a game never depends on another game being started first (TTT2 Unlimited uses
      * TTT2's key, Gundam borrows one). Key images are mostly zeros, so they are copied as sparse
      * files. A key folder that already has files is left alone (games write to their keys).
      */
+    @Synchronized
     private fun collectUsbKeys(configDir: File) {
         val keyRoot = File(configDir, KEY_DIR)
         val gameRoot = File(configDir, "dev_hdd0/game")
         val ready = mutableListOf<String>()
         val missing = mutableListOf<String>()
+        val library = libraryFolders
 
         KEY_GAMES.forEach { id ->
             val target = File(keyRoot, id)
             target.mkdirs()
             if (!hasFiles(target)) {
-                val source = File(gameRoot, "$id/DONGLE")
-                if (hasFiles(source)) {
+                // The installed copy, else the game's folder in the library (a ROM folder).
+                val source = listOfNotNull(File(gameRoot, "$id/DONGLE"), library[id]?.let { File(it, "DONGLE") })
+                    .firstOrNull { runCatching { hasFiles(it) }.getOrDefault(false) }
+                if (source != null) {
                     runCatching { copySparseTree(source, target) }
                         .onSuccess { log(configDir, "  usb_keys/$id: copied from ${source.absolutePath}") }
                         .onFailure { log(configDir, "  usb_keys/$id: copy from ${source.absolutePath} FAILED: ${it.message}") }
@@ -216,6 +178,39 @@ object ArcadePack {
             "  usb_keys: ${ready.size}/${KEY_GAMES.size} key folders have data in ${keyRoot.absolutePath}" +
                 (if (missing.isNotEmpty()) " (empty: ${missing.joinToString()}; a booted game's own DONGLE folder is used instead)" else ""),
         )
+    }
+
+    /** Arcade title ID to its game folder, from the last library scan. */
+    @Volatile private var libraryFolders: Map<String, File> = emptyMap()
+
+    /**
+     * After every library scan: note where the arcade games are and fill any empty `usb_keys/<ID>/`
+     * from their DONGLE folders, so a game that reads another game's key (TTT2 Unlimited, Gundam)
+     * finds it wherever the games are kept. Off the main thread.
+     */
+    fun onLibraryLoaded(games: List<com.armsx2.GameInfo>) {
+        val found = games.mapNotNull { g ->
+            val id = ArcadeGames.id(g) ?: return@mapNotNull null
+            gameFolder(g, id)?.let { id to it }
+        }.toMap()
+        if (found.isEmpty()) return
+        libraryFolders = found
+        val configDir = File(com.armsx3.core.ARMSX3.rootDirectory, "config")
+        Thread({ runCatching { collectUsbKeys(configDir) } }, "arcade-usb-keys").apply {
+            isDaemon = true
+            start()
+        }
+    }
+
+    /** The folder named [id] that [game]'s library entry is in or is. */
+    private fun gameFolder(game: com.armsx2.GameInfo, id: String): File? {
+        val path = when (game.uri.scheme) {
+            "file", null -> game.uri.path
+            "content" -> com.armsx2.storage.ContentUri.sharedStoragePath(game.uri)
+            else -> null
+        } ?: return null
+        return generateSequence(File(path)) { it.parentFile }.take(4)
+            .firstOrNull { it.name.equals(id, ignoreCase = true) && it.isDirectory }
     }
 
     private fun hasFiles(dir: File): Boolean =

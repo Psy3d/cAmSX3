@@ -52,7 +52,7 @@ struct cfg_usio final : public emulated_pad_config<usio_btn>
 	cfg_pad_btn<usio_btn> card_tapping{ this, "Card Tapping", usio_btn::card_tapping, pad_button::L1 };
 	cfg_pad_btn<usio_btn> gun{ this, "Gun", usio_btn::gun, pad_button::mouse };
 
-	// cAmSX3: two spare bindings per function, so one arcade input can sit on several buttons
+	// Arcade (from cAmSX3 by Psy3d): two spare bindings per function, so one arcade input can sit on several buttons
 	// (Razing Storm's pedal on LT, X and A). Same usio_btn id as the main entry: button_map takes
 	// any number of entries per function, so usio.cpp needs no change. "Mouse Button 8" is the
 	// unbound placeholder the cAmSX3 usio*.yml files already use; it never fires on Android.

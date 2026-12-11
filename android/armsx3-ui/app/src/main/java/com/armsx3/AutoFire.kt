@@ -11,21 +11,23 @@ import com.armsx2.runtime.MainActivityRuntime
 import java.io.File
 
 /**
- * cAmSX3 "Always fire" for the gun games (user, 2026-12-06). It's a per-game toggle on the
- * cabinet home (Select, or tap the hint). While it's on and the game is running (not paused), the
- * gun triggers are pulled on their own, about 10 times a second (Razing Storm: held down, see
- * [HOLD]), so nobody has to hold a trigger through a whole run.
+ * "Always fire" for the Namco light-gun games: a per-game switch (the game's Arcade settings, the
+ * pause menu, or R3 while playing). While it's on and the game is running (not paused), the gun
+ * triggers are pulled on their own, about 10 times a second (Razing Storm: held down, see [HOLD]),
+ * so nobody has to hold a trigger through a whole run.
  *
  * Which triggers:
  * - Razing Storm: only the 1P fire. Its second gun slot is the pedal, not a gun.
  * - Dark Escape, Deadstorm Pirates, Sailor Zombie: the 1P and 2P fire. One player holds both guns
- *   (left stick = 1P gun on LT, right stick = 2P gun on RT), so both fire.
+ *   (left stick = 1P gun, right stick = 2P gun), so both fire.
  *
  * The pulses go on the button each fire action is bound to: the player's Arcade Controls choice,
  * or the shipped layout. Nothing changes in the core or the usio files.
+ *
+ * Arcade support ported from cAmSX3 by Psy3d (https://github.com/Psy3d/cAmSX3).
  */
 object AutoFire {
-    private const val PREF = "camsx3.autoFire."
+    private const val PREF = "arcade.autoFire."
     private const val PHASE_MS = 50L
 
     /** Gun game title ID -> the Arcade Controls actions that fire. */
@@ -36,11 +38,11 @@ object AutoFire {
         "RZST00000" to listOf("fire"),
     )
 
-    /** Games whose guns are full auto: the trigger is held down, not pulsed. Pulsing made Razing
-     *  Storm fire slowly (user, 2026-12-06). The others need pulses (semi-auto shots). */
+    /** Games whose guns are full auto: the trigger is held down, not pulsed (pulsing made Razing
+     *  Storm fire slowly). The others need pulses (semi-auto shots). */
     private val HOLD = setOf("RZST00000")
 
-    // Bumped on every toggle so the cabinet redraws.
+    // Bumped on every toggle so the settings rows redraw.
     val revision = mutableIntStateOf(0)
 
     private fun key(id: String?): String? = id?.let { i -> SHOOTERS.keys.firstOrNull { it.equals(i, ignoreCase = true) } }
@@ -54,10 +56,16 @@ object AutoFire {
 
     fun toggle(id: String?): Boolean {
         val k = key(id) ?: return false
-        val on = !enabled(k)
-        MainActivityRuntime.prefs.edit { putBoolean(PREF + k, on) }
-        revision.intValue++
+        set(k, !enabled(k))
         return true
+    }
+
+    /** Sets [id]'s Always fire; when that game is running, it takes effect at once. */
+    fun set(id: String?, on: Boolean) {
+        val k = key(id) ?: return
+        MainActivityRuntime.prefs.edit { putBoolean(PREF + k, on) }
+        if (runningId == k) live = on
+        revision.intValue++
     }
 
     // --- runtime ---
@@ -80,10 +88,10 @@ object AutoFire {
      * true when Always fire takes it, so the caller sends nothing.
      *
      * While Always fire drives a trigger, the real one would fight it: every stick move carries a
-     * resting trigger axis that released the held trigger mid-aim (user: single pulls instead of a
+     * resting trigger axis that released the held trigger mid-aim (single pulls instead of a
      * machine gun). And a held trigger never "pulls", but Razing Storm starts and continues on a
-     * pull, so with the trigger held from boot the game looked dead (USIO diag, 2026-12-06: the
-     * board passed every button, the game just never saw a pull). So: real releases are dropped,
+     * pull, so with the trigger held from boot the game looked dead (the board passed every button,
+     * the game just never saw a pull). So: real releases are dropped,
      * and a real pull becomes a re-pull: let go for [REPULL_MS], then hold again.
      */
     fun takeRealInput(port: Int, code: Int, pressed: Boolean): Boolean {
@@ -112,7 +120,7 @@ object AutoFire {
     /** True when [keyCode] is the in-game Always fire switch for the gun game that's running. */
     fun isInGameToggle(keyCode: Int): Boolean = keyCode == IN_GAME_KEY && runningId != null && keyFree
 
-    /** Flip Always fire for the running gun game. The choice is saved, so the cabinet shows it too. */
+    /** Flip Always fire for the running gun game. The choice is saved, so the settings show it too. */
     fun toggleInGame(): Boolean? {
         val id = runningId ?: return null
         toggle(id)
@@ -155,7 +163,7 @@ object AutoFire {
     fun arm(context: Context, configDir: File, bootPath: String) {
         handler.post {
             stopTicking()
-            val id = SHOOTERS.keys.firstOrNull { bootPath.contains(it, ignoreCase = true) } ?: return@post
+            val id = key(ArcadeGames.idInPath(bootPath)) ?: return@post
             val buttons = SHOOTERS.getValue(id).mapNotNull { ArcadeControls.boundButton(context, id, it) }
             codes = buttons.mapNotNull { keycodeFor(it) }.distinct().toIntArray()
             if (codes.isEmpty()) return@post

@@ -1021,7 +1021,7 @@ object Ps3PatchRepo {
     private const val KEY_BUNDLED_RETRY = "ps3_bundled_patch_retry"
 
     /** PlayerName.signature() as last written into armsx3_patch.yml. */
-    private const val KEY_CARD_NAMES = "camsx3_card_names_written"
+    private const val KEY_CARD_NAMES = "arcade_card_names_written"
 
     /**
      * Import the bundled canary patches and switch them on, once per revision.
@@ -1054,7 +1054,8 @@ object Ps3PatchRepo {
         val storedRevision = prefs.getInt(KEY_BUNDLED_REVISION, 0)
         val retry = prefs.getStringSet(KEY_BUNDLED_RETRY, null).orEmpty()
         val fileMissing = !java.io.File(patchesDir(), BUNDLED_FILE).isFile
-        // cAmSX3: the card names (com.armsx3.PlayerName) ride in the same file, after the canary patches.
+        // The arcade card names (com.armsx3.PlayerName) ride in the same file, after the bundled
+        // patches. (Card name editor from cAmSX3 by Psy3d.)
         val cardSig = com.armsx3.PlayerName.signature(context)
         val cardChanged = prefs.getString(KEY_CARD_NAMES, null) != cardSig
         val needWrite = storedRevision < BUNDLED_REVISION || fileMissing || cardChanged
@@ -1077,7 +1078,7 @@ object Ps3PatchRepo {
                 android.util.Log.e("ARMSX3", "canary patches: could not write $BUNDLED_FILE")
                 return
             }
-            // A card name is the player's own choice from the cabinet: always on.
+            // A card name is the player's own choice: always on.
             val cardOk = cardOn.all { (hash, serial, name) ->
                 runCatching { ARMSX3.instance.patchSetEnabled(hash, name, serial, "All", true) }.getOrDefault(false)
             }

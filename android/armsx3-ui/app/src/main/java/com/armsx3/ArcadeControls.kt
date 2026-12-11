@@ -3,132 +3,165 @@ package com.armsx3
 import android.content.Context
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.core.content.edit
+import com.armsx2.i18n.I18n
 import com.armsx2.runtime.MainActivityRuntime
 import java.io.File
 
 /**
- * cAmSX3 "Arcade Controls": the player's own button choices for the cAm games, laid over the
- * layouts cAmSX3 ships (`assets/arcade/config/usio*.yml`).
+ * Arcade Controls: the player's own button choices for the Namco arcade games, laid over the
+ * layouts ARMSX3 ships (`assets/arcade/config/usio*.yml`).
  *
- * The core already reads `config/usio_<TITLE_ID>.yml` instead of `usio.yml` when that file exists
- * (sys_usbd.cpp), so no core change is needed. The choices live in the app's prefs; before each
- * boot [apply] writes the game's file from the shipped layout plus those choices. With no choices
- * the shipped layout is used as is, so an arcade pack update still reaches every game the player
- * hasn't touched, and Reset always goes back to it.
+ * The core reads `config/usio_<TITLE_ID>.yml` instead of `usio.yml` when that file exists
+ * (sys_usbd.cpp). The choices live in the app's prefs; before each boot [apply] writes the game's
+ * file from the shipped layout plus those choices. With no choices the shipped layout is used as
+ * is, so an update to it still reaches every game the player hasn't touched, and Reset always goes
+ * back to it.
  *
- * Android feeds the pad 1:1 into PS3 pad slot 1, so the yml names are PS3 names: Cross = A,
- * Circle = B, Square = X, Triangle = Y, L1/R1 = LB/RB, L2/R2 = LT/RT.
+ * Android feeds the pad 1:1 into PS3 pad slot 1, so the yml names are PS3 names.
+ *
+ * Arcade support ported from cAmSX3 by Psy3d (https://github.com/Psy3d/cAmSX3).
  */
 object ArcadeControls {
     private const val ASSET_DIR = "arcade/config"
-    private const val PREF_PREFIX = "camsx3.arcadeControls."
+    private const val PREF_PREFIX = "arcade.controls."
 
     /** "Mouse Button 8" is the unbound placeholder the shipped files use; it never fires on Android. */
     const val NONE = "Mouse Button 8"
 
-    /** Pad buttons a function can go on: yml name to the label shown (Xbox-style, as the Odin 3 prints). */
+    /** Pad buttons a function can go on: yml name to the label shown.
+     *  cAmSX3: Xbox-style labels, as Android handhelds print them (Cross = A, L2 = LT, ...). */
     val BUTTONS: List<Pair<String, String>> = listOf(
         "Cross" to "A", "Circle" to "B", "Square" to "X", "Triangle" to "Y",
         "L1" to "LB", "R1" to "RB", "L2" to "LT", "R2" to "RT",
         "L3" to "L3", "R3" to "R3", "Start" to "Start", "Select" to "Back",
-        "D-Pad Up" to "D-pad ↑", "D-Pad Down" to "D-pad ↓", "D-Pad Left" to "D-pad ←", "D-Pad Right" to "D-pad →",
-        NONE to "None",
+        "D-Pad Up" to "D-pad \u2191", "D-Pad Down" to "D-pad \u2193", "D-Pad Left" to "D-pad \u2190", "D-Pad Right" to "D-pad \u2192",
+        NONE to "",
     )
 
-    fun label(button: String): String = BUTTONS.firstOrNull { it.first == button }?.second ?: button
+    fun label(button: String): String =
+        if (button == NONE) I18n.get("arcade.button.none")
+        else BUTTONS.firstOrNull { it.first == button }?.second ?: button
 
     /** One USIO function of one player (1-4), named as in the yml ("Tekken Button 1"). */
     data class Target(val player: Int, val function: String)
 
-    /** A control as the player knows it ("Fire", "Button 3"); every target takes the same button. */
-    data class Action(val key: String, val label: String, val targets: List<Target>)
+    /** A control as the player knows it ("Fire", "Button 3"); every target takes the same button.
+     *  [textKey] is its name's string key; a "%d" in it takes [number]. */
+    data class Action(val key: String, val textKey: String, val targets: List<Target>, val number: Int? = null) {
+        val label: String get() = I18n.get(textKey).let { if (number != null) it.format(number) else it }
+    }
 
-    data class Game(val id: String, val name: String, val actions: List<Action>)
+    /** [twoPlayer]: player 2 is the second controller and gets controls of its own ([player2]). */
+    data class Game(val id: String, val name: String, val actions: List<Action>, val twoPlayer: Boolean = false)
 
     // Bumped on every change so the settings screen redraws.
     val revision = mutableIntStateOf(0)
 
     private fun both(fn: String) = listOf(Target(1, fn), Target(2, fn))
+    private fun p1(fn: String) = listOf(Target(1, fn))
     private fun gunCab(fn: String) = listOf(Target(1, fn), Target(3, fn))
 
     private fun cabinet(players: (String) -> List<Target>) = listOf(
-        Action("coin", "Coin", players("Coin")),
-        Action("test", "Test (operator menu)", players("Test")),
-        Action("service", "Service", players("Service")),
+        Action("coin", "arcade.coin", players("Coin")),
+        Action("test", "arcade.test", players("Test")),
+        Action("service", "arcade.service", players("Service")),
     )
 
-    private fun dirs(prefix: String) = listOf(
-        Action("up", "$prefix up", both("Up")),
-        Action("down", "$prefix down", both("Down")),
-        Action("left", "$prefix left", both("Left")),
-        Action("right", "$prefix right", both("Right")),
+    /** A two-player cabinet: each player has a coin slot; Test and Service are the operator's. */
+    private fun twoPlayerCabinet() = listOf(
+        Action("coin", "arcade.coin", p1("Coin")),
+        Action("test", "arcade.test", both("Test")),
+        Action("service", "arcade.service", both("Service")),
+    )
+
+    /** [kind] is "stick", "lever" or "menu": arcade.stick.up and so on. */
+    private fun dirs(kind: String) = listOf(
+        Action("up", "arcade.$kind.up", p1("Up")),
+        Action("down", "arcade.$kind.down", p1("Down")),
+        Action("left", "arcade.$kind.left", p1("Left")),
+        Action("right", "arcade.$kind.right", p1("Right")),
     )
 
     private val fighter: List<Action> =
-        listOf(Action("start", "Start", both("Enter/Start"))) + dirs("Stick") +
-            (1..5).map { Action("b$it", "Button $it", both("Tekken Button $it")) } + cabinet(::both)
+        listOf(Action("start", "arcade.start", p1("Enter/Start"))) + dirs("stick") +
+            (1..5).map { Action("b$it", "arcade.button", p1("Tekken Button $it"), number = it) } + twoPlayerCabinet()
 
     private val dbz: List<Action> =
-        listOf(Action("start", "Start", both("Enter/Start"))) + dirs("Stick") +
-            (1..5).map { Action("b$it", "Button $it", both("Tekken Button $it")) } +
-            Action("card", "Card tap", both("Card Tapping")) + cabinet(::both)
+        listOf(Action("start", "arcade.start", p1("Enter/Start"))) + dirs("stick") +
+            (1..5).map { Action("b$it", "arcade.button", p1("Tekken Button $it"), number = it) } +
+            Action("card", "arcade.cardTap", p1("Card Tapping")) + twoPlayerCabinet()
 
     private val gundam: List<Action> = listOf(
-        Action("start", "Start", both("Enter/Start")),
-    ) + dirs("Lever") + listOf(
-        Action("shoot", "Shoot", both("Tekken Button 1")),
-        Action("melee", "Melee", both("Tekken Button 2")),
-        Action("search", "Search", both("Tekken Button 3")),
-        Action("costume", "Costume", both("Tekken Button 4")),
-        Action("jump", "Jump / boost", both("Tekken Button 5")),
-        Action("card", "Card tap", both("Card Tapping")),
-    ) + cabinet(::both)
+        Action("start", "arcade.start", p1("Enter/Start")),
+    ) + dirs("lever") + listOf(
+        Action("shoot", "arcade.shoot", p1("Tekken Button 1")),
+        Action("melee", "arcade.melee", p1("Tekken Button 2")),
+        Action("search", "arcade.search", p1("Tekken Button 3")),
+        Action("costume", "arcade.costume", p1("Tekken Button 4")),
+        Action("jump", "arcade.jump", p1("Tekken Button 5")),
+        Action("card", "arcade.cardTap", p1("Card Tapping")),
+    ) + twoPlayerCabinet()
 
     private val taiko: List<Action> = listOf(
-        Action("donL", "Don (left)", both("Taiko Hit Center Left")),
-        Action("donR", "Don (right)", both("Taiko Hit Center Right")),
-        Action("kaL", "Ka (left)", both("Taiko Hit Side Left")),
-        Action("kaR", "Ka (right)", both("Taiko Hit Side Right")),
-        Action("start", "Start", both("Enter/Start")),
-    ) + dirs("Menu") + cabinet(::both)
+        Action("donL", "arcade.donLeft", p1("Taiko Hit Center Left")),
+        Action("donR", "arcade.donRight", p1("Taiko Hit Center Right")),
+        Action("kaL", "arcade.kaLeft", p1("Taiko Hit Side Left")),
+        Action("kaR", "arcade.kaRight", p1("Taiko Hit Side Right")),
+        Action("start", "arcade.start", p1("Enter/Start")),
+    ) + dirs("menu") + twoPlayerCabinet()
 
     // Gun games read the guns as USIO players 3 (1P) and 4 (2P); see usio.yml.
     private fun gun(extra: List<Action> = emptyList()): List<Action> = listOf(
-        Action("p1fire", "1P fire", listOf(Target(3, "Left"))),
-        Action("p1start", "1P start", listOf(Target(3, "Tekken Button 2"))),
-        Action("p1alt", "1P 2nd trigger", listOf(Target(3, "Right"))),
-        Action("p2fire", "2P fire", listOf(Target(4, "Left"))),
-        Action("p2start", "2P start", listOf(Target(4, "Tekken Button 2"))),
+        Action("p1fire", "arcade.p1Fire", listOf(Target(3, "Left"))),
+        Action("p1start", "arcade.p1Start", listOf(Target(3, "Tekken Button 2"))),
+        Action("p1alt", "arcade.p1Alt", listOf(Target(3, "Right"))),
+        Action("p2fire", "arcade.p2Fire", listOf(Target(4, "Left"))),
+        Action("p2start", "arcade.p2Start", listOf(Target(4, "Tekken Button 2"))),
     ) + extra + listOf(
-        Action("opEnter", "Operator menu: select", listOf(Target(3, "Enter/Start"))),
-        Action("opUp", "Operator menu: up", listOf(Target(3, "Up"))),
-        Action("opDown", "Operator menu: down", listOf(Target(3, "Down"))),
+        Action("opEnter", "arcade.opSelect", listOf(Target(3, "Enter/Start"))),
+        Action("opUp", "arcade.opUp", listOf(Target(3, "Up"))),
+        Action("opDown", "arcade.opDown", listOf(Target(3, "Down"))),
     ) + cabinet(::gunCab)
 
     private val razing: List<Action> = listOf(
-        Action("fire", "Fire", listOf(Target(3, "Tekken Button 2"))),
-        Action("pedal", "Pedal", listOf(Target(4, "Right"))),
-        Action("p1start", "1P start", listOf(Target(3, "Left"))),
-        Action("opEnter", "Operator menu: select", listOf(Target(3, "Enter/Start"))),
-        Action("opUp", "Operator menu: up", listOf(Target(3, "Up"))),
-        Action("opDown", "Operator menu: down", listOf(Target(3, "Down"))),
+        Action("fire", "arcade.fire", listOf(Target(3, "Tekken Button 2"))),
+        Action("pedal", "arcade.pedal", listOf(Target(4, "Right"))),
+        Action("p1start", "arcade.p1Start", listOf(Target(3, "Left"))),
+        Action("opEnter", "arcade.opSelect", listOf(Target(3, "Enter/Start"))),
+        Action("opUp", "arcade.opUp", listOf(Target(3, "Up"))),
+        Action("opDown", "arcade.opDown", listOf(Target(3, "Down"))),
     ) + cabinet(::gunCab)
 
     val games: List<Game> = listOf(
-        Game("T6AR00000", "Tekken 6", fighter),
-        Game("T6BR00000", "Tekken 6 BR", fighter),
-        Game("TTT2A0000", "Tekken Tag 2", fighter),
-        Game("TTT2U0000", "Tekken Tag 2 Unlimited", fighter),
-        Game("DBZBR0000", "DBZ Zenkai Battle", dbz),
-        Game("EXVSFB000", "Gundam EXVS Full Boost", gundam),
-        Game("TAIKOGRN0", "Taiko no Tatsujin", taiko),
-        Game("DE4D00000", "Dark Escape 4D", gun(listOf(Action("mode3d", "2D / 3D", listOf(Target(3, "Tekken Button 1")))))),
-        Game("DPSE00000", "Deadstorm Pirates SE", gun()),
-        Game("SZAKB0000", "Sailor Zombie", gun()),
-        Game("RZST00000", "Razing Storm", razing),
+        Game("T6AR00000", ArcadeGames.names.getValue("T6AR00000"), fighter, twoPlayer = true),
+        Game("T6BR00000", ArcadeGames.names.getValue("T6BR00000"), fighter, twoPlayer = true),
+        Game("TTT2A0000", ArcadeGames.names.getValue("TTT2A0000"), fighter, twoPlayer = true),
+        Game("TTT2U0000", ArcadeGames.names.getValue("TTT2U0000"), fighter, twoPlayer = true),
+        Game("DBZBR0000", ArcadeGames.names.getValue("DBZBR0000"), dbz, twoPlayer = true),
+        Game("EXVSFB000", ArcadeGames.names.getValue("EXVSFB000"), gundam, twoPlayer = true),
+        Game("TAIKOGRN0", ArcadeGames.names.getValue("TAIKOGRN0"), taiko, twoPlayer = true),
+        Game("DE4D00000", ArcadeGames.names.getValue("DE4D00000"), gun(listOf(Action("mode3d", "arcade.mode3d", listOf(Target(3, "Tekken Button 1")))))),
+        Game("DPSE00000", ArcadeGames.names.getValue("DPSE00000"), gun()),
+        Game("SZAKB0000", ArcadeGames.names.getValue("SZAKB0000"), gun()),
+        Game("RZST00000", ArcadeGames.names.getValue("RZST00000"), razing),
     )
 
     fun game(id: String?): Game? = games.firstOrNull { it.id.equals(id, ignoreCase = true) }
+
+    private const val P2 = "p2."
+
+    /** Player 2's own copies of [g]'s player 1 controls (key "p2.<key>"); empty for a one-player game.
+     *  Each follows player 1's choice until player 2 has one of its own. */
+    fun player2(g: Game): List<Action> =
+        if (!g.twoPlayer) emptyList()
+        else g.actions.filter { a -> a.targets.all { it.player == 1 } }
+            .map { a -> a.copy(key = P2 + a.key, targets = a.targets.map { it.copy(player = 2) }) }
+
+    private fun allActions(g: Game) = g.actions + player2(g)
+
+    /** The player 1 control a player 2 copy follows, or null. */
+    private fun followed(g: Game, actionKey: String): Action? =
+        if (!actionKey.startsWith(P2)) null else g.actions.firstOrNull { it.key == actionKey.removePrefix(P2) }
 
     // --- the player's choices (prefs) ---
 
@@ -138,7 +171,7 @@ object ArcadeControls {
         MainActivityRuntime.prefs.getString(prefKey(gameId, actionKey), null)
 
     fun hasOverrides(gameId: String): Boolean =
-        game(gameId)?.actions?.any { override(gameId, it.key) != null } == true
+        game(gameId)?.let { g -> allActions(g).any { override(gameId, it.key) != null } } == true
 
     fun set(gameId: String, actionKey: String, button: String?) {
         MainActivityRuntime.prefs.edit {
@@ -149,7 +182,7 @@ object ArcadeControls {
 
     fun reset(gameId: String) {
         val g = game(gameId) ?: return
-        MainActivityRuntime.prefs.edit { g.actions.forEach { remove(prefKey(gameId, it.key)) } }
+        MainActivityRuntime.prefs.edit { allActions(g).forEach { remove(prefKey(gameId, it.key)) } }
         revision.intValue++
     }
 
@@ -184,8 +217,10 @@ object ArcadeControls {
             parse(text)
         }
 
-    /** What an action is on in the shipped layout, e.g. "LT / X / A". */
+    /** What an action is on by default, e.g. "LT / X / A": the shipped layout, or for a player 2
+     *  control, player 1's choice when there is one. */
     fun shippedLabel(context: Context, gameId: String, action: Action): String {
+        game(gameId)?.let { g -> followed(g, action.key) }?.let { p1 -> override(gameId, p1.key)?.let { return label(it) } }
         val t = action.targets.first()
         val player = shippedLayout(context, gameId).firstOrNull { it.first == "Player ${t.player}" }?.second ?: return "?"
         val bound = listOfNotNull(player[t.function], player["${t.function} 2"], player["${t.function} 3"])
@@ -196,8 +231,10 @@ object ArcadeControls {
 
     /** The pad button (yml name) an action is on now: the player's choice, else the shipped one. Null when unbound. */
     fun boundButton(context: Context, gameId: String, actionKey: String): String? {
-        val action = game(gameId)?.actions?.firstOrNull { it.key == actionKey } ?: return null
+        val g = game(gameId) ?: return null
+        val action = allActions(g).firstOrNull { it.key == actionKey } ?: return null
         override(gameId, actionKey)?.let { return it.takeIf { b -> b != NONE } }
+        followed(g, actionKey)?.let { p1 -> override(gameId, p1.key)?.let { return it.takeIf { b -> b != NONE } } }
         val t = action.targets.first()
         val player = runCatching { shippedLayout(context, gameId) }.getOrNull()
             ?.firstOrNull { it.first == "Player ${t.player}" }?.second ?: return null
@@ -210,7 +247,7 @@ object ArcadeControls {
      * file is removed so the core falls back to the shipped usio.yml.
      */
     fun apply(context: Context, configDir: File, bootPath: String) {
-        val g = games.firstOrNull { bootPath.contains(it.id, ignoreCase = true) } ?: return
+        val g = game(ArcadeGames.idInPath(bootPath)) ?: return
         runCatching {
             val file = File(configDir, "usio_${g.id}.yml")
             val asset = shippedAsset(context, g.id)
@@ -224,10 +261,13 @@ object ArcadeControls {
             }
             val layout = shippedLayout(context, g.id).map { (name, keys) -> name to LinkedHashMap(keys) }
             val changed = mutableListOf<String>()
-            g.actions.forEach { action ->
+            // Player 1's choices first; player 2's own copies then replace what they follow.
+            allActions(g).forEach { action ->
                 val button = override(g.id, action.key) ?: return@forEach
-                changed += "${action.label}=${label(button)}"
-                action.targets.forEach { t ->
+                changed += "${if (action.key.startsWith(P2)) "P2 " else ""}${action.label}=${label(button)}"
+                // A player 1 choice is player 2's too until player 2 picks its own.
+                val follower = player2(g).firstOrNull { it.key == P2 + action.key }?.takeIf { override(g.id, it.key) == null }
+                (action.targets + follower?.targets.orEmpty()).forEach { t ->
                     val player = layout.firstOrNull { it.first == "Player ${t.player}" }?.second ?: return@forEach
                     player[t.function] = button
                     player["${t.function} 2"] = NONE

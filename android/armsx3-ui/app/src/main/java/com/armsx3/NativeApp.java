@@ -493,6 +493,7 @@ public final class NativeApp {
 
     /** [MAPPED] -> _armsx3_overlayPadData (the virtual pad handler). */
     public static void setPadButton(int index, int range, boolean pressed) {
+        // Always fire (Namco gun games) may take the real trigger; see AutoFire.takeRealInput.
         if (AutoFire.INSTANCE.takeRealInput(0, index, pressed)) return;
         Rpcs3Bridge.setPadButton(0, index, range, pressed);
     }
