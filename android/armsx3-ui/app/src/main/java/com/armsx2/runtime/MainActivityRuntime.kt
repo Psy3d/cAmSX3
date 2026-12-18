@@ -31,6 +31,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
@@ -481,6 +482,9 @@ open class MainActivityRuntime : ComponentActivity() {
 
         private var m_szGamefile = ""
         private val pendingExternalLaunch = mutableStateOf<String?>(null)
+        // The queued launch is ARMSX3's own restart (RestartActivity), not another app's: the
+        // player picked it in ARMSX3, so stopping it returns to the library like any other game.
+        @Volatile private var pendingLaunchIsRestart = false
         // A library game tapped before native init finished — deferred and fired once
         // nativeReady. Fixes the first-cold-launch / DeX crash: applyRendererPrefs
         // pushed GS settings before the base settings layer existed → native SIGSEGV.
@@ -1156,13 +1160,15 @@ open class MainActivityRuntime : ComponentActivity() {
             val queued = pendingExternalLaunch.value
             if (queued.isNullOrEmpty()) return
             pendingExternalLaunch.value = null
+            val restart = pendingLaunchIsRestart
+            pendingLaunchIsRestart = false
             // Launching from a frontend (Cocoon/Daijisho/ES-DE) used to pass a null GameInfo,
             // so settingsKey was null and launchGame resolved GLOBAL settings — per-game
             // settings, per-game memory cards and per-game orientation all silently ignored,
             // while the same title launched from our own library applied them correctly.
             // Build a GameInfo for the incoming URI so the external path keys off the same
             // settingsKey the library path does (serial for discs, filename stem otherwise).
-            launchGame(queued, externalGameInfo(queued), external = true)
+            launchGame(queued, externalGameInfo(queued), external = !restart)
         }
 
         /**
@@ -1962,8 +1968,7 @@ open class MainActivityRuntime : ComponentActivity() {
                 .filter { it.isReadPermission }
                 .map { it.uri.toString() }
                 .toHashSet()
-            val allFiles = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-                android.os.Environment.isExternalStorageManager()
+            val allFiles = com.armsx2.ui.common.AllFilesAccess.granted(context)
             // R+ scoped storage: a /storage path is only TRULY readable with all-files.
             // File.canRead() FALSE-POSITIVES there — it returns true for a path whose
             // contents scoped storage then refuses to list — which silently defeated this
@@ -2143,6 +2148,8 @@ open class MainActivityRuntime : ComponentActivity() {
      *  asset copy, EmuFolders setup, JIT test prelude — must run once
      *  per process. */
     private var emucoreInitDone = false
+    // Square's press opened a setting's description, so its release is swallowed too.
+    private var squareOpenedInfo = false
 
     /** Latch for the debug-build auto-boot-to-BIOS path. Fires once per
      *  process from kickoffEmucoreInit's tail so JIT tests finish first,
@@ -2584,6 +2591,9 @@ open class MainActivityRuntime : ComponentActivity() {
         // cAmSX3 0.0.3: arcade choices move to ARMSX3 1.8.2's pref names, once.
         com.armsx3.cabinet.ArcadePrefsMigration.run(applicationContext)
         com.armsx2.ui.ScreenPinning.load()
+        AynClocks.load()
+        TvMode.load()
+        AynClocks.restoreLeftover()
         com.armsx2.ui.theme.ToolbarPositionPreferences.load()
         com.armsx2.ui.theme.LibraryChromePreferences.load()
         com.armsx2.ui.home.LibraryScreensaver.load()
@@ -2748,6 +2758,7 @@ open class MainActivityRuntime : ComponentActivity() {
             println("DEVICE_UNSUPPORTED")
         }
         handleExternalLaunchIntent(intent)
+        com.armsx2.remoteplay.RemotePlayOnly.load(this)
         setContent {
             com.armsx2.ui.theme.Armsx2Theme {
             val themedWindowBackground = androidx.compose.material3.MaterialTheme.colorScheme.background
@@ -2785,7 +2796,7 @@ open class MainActivityRuntime : ComponentActivity() {
             // so this firing AFTER an onCreate-time call (returning user
             // with setupComplete already true) is a no-op.
             androidx.compose.runtime.LaunchedEffect(setupComplete.value) {
-                if (setupComplete.value) {
+                if (setupComplete.value && !com.armsx2.remoteplay.RemotePlayOnly.cpuCannotRunGames) {
                     kickoffEmucoreInit()
                 }
             }
@@ -2813,10 +2824,51 @@ open class MainActivityRuntime : ComponentActivity() {
                 launchPendingExternalGameIfReady()
             }
 
+            // The driver offer after an app update (DriverUpdateOffer), looked for once the library
+            // is up: not during setup, and not on a launch straight into a game.
+            androidx.compose.runtime.LaunchedEffect(
+                setupComplete.value,
+                setupEditorVisible.value,
+                nativeReady.value,
+                eState.value,
+                pendingExternalLaunch.value,
+            ) {
+                if (setupComplete.value && !setupEditorVisible.value && nativeReady.value &&
+                    eState.value == EmuState.STOPPED && pendingExternalLaunch.value == null
+                ) {
+                    com.armsx2.DriverUpdateOffer.lookOnce(applicationContext)
+                }
+            }
+
             // Setup wizard runs once. After it persists prefs and flips
             // setupComplete the main emulator UI takes over. Re-entering
             // setup requires clearing app data (or wiping the prefs key).
-            if (!setupComplete.value || setupEditorVisible.value) {
+            // A CPU the core cannot run on (ARMv8.0) never finishes setup, because firmware needs the
+            // core. It gets an explanation and remote play only instead (RemotePlayOnly).
+            if (com.armsx2.remoteplay.RemotePlayOnly.cpuCannotRunGames) {
+                if (com.armsx2.remoteplay.RemotePlayOnly.chosen.value) {
+                    com.armsx2.remoteplay.RemotePlayScreen(onBack = { moveTaskToBack(true) })
+                } else {
+                    com.armsx2.remoteplay.UnsupportedCpuScreen(
+                        onRemotePlay = { com.armsx2.remoteplay.RemotePlayOnly.choose(this@MainActivityRuntime) },
+                    )
+                }
+            } else if (com.armsx2.remoteplay.LegacyBuildNotice.showing) {
+                // An ARMv8.2 build on a CPU without dot product: games would die on the first such
+                // instruction, so point at the legacy build first (Rpcs3Bridge.needsLegacyBuild).
+                com.armsx2.remoteplay.NeedsLegacyBuildScreen(
+                    onOpenReleases = {
+                        runCatching {
+                            startActivity(
+                                android.content.Intent(
+                                    android.content.Intent.ACTION_VIEW,
+                                    android.net.Uri.parse(com.armsx2.remoteplay.LegacyBuildNotice.RELEASES_URL),
+                                ),
+                            )
+                        }
+                    },
+                )
+            } else if (!setupComplete.value || setupEditorVisible.value) {
                 com.armsx2.ui.onboarding.OnboardingScreen()
             } else if (setupComplete.value) {
                 // Per-game play-time tracking: count while RUNNING, accumulate on
@@ -3085,6 +3137,25 @@ open class MainActivityRuntime : ComponentActivity() {
                             })
                     }
 
+                    // TV mode: the game is drawn on the TV, so the handheld shows black behind its
+                    // controls and menus instead of the last frame it drew.
+                    // It says where the game went, as the remote screen does when the whole app is on the TV.
+                    if (com.armsx2.runtime.TvMode.active.value) {
+                        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
+                            Column(
+                                Modifier.align(Alignment.Center).padding(horizontal = 48.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Text("ARMSX3 is on your TV", fontSize = 22.sp, color = androidx.compose.ui.graphics.Color.White,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                Text("Your controllers play there. Unplug the TV to bring ARMSX3 back.", fontSize = 15.sp,
+                                    color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.67f),
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    modifier = Modifier.padding(top = 12.dp))
+                            }
+                        }
+                    }
+
                     if (eState.value == EmuState.STOPPED || eState.value == EmuState.RENDER_UNSUPPORTED || eState.value == EmuState.EMULATOR_UNSUPPORTED) {
                         Box(Modifier
                             .fillMaxSize()
@@ -3209,7 +3280,29 @@ open class MainActivityRuntime : ComponentActivity() {
         return true
     }
 
+    /** The corrected copy [SonyPadLayout] made of the event being dispatched, so its own
+     *  re-dispatch below is not corrected a second time. */
+    private var sonyKeyInFlight: KeyEvent? = null
+    private var sonyMotionInFlight: MotionEvent? = null
+
+    private var psPassthrough = false
+    private var psDownAt = 0L
+    private val PS_HOLD_MS = 500L
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // A DualSense or DualShock 4 that Android delivers out of the standard layout (Bluetooth on
+        // phones whose kernel lacks the PlayStation driver: Circle and R1 as Button C / Z, every
+        // other face and shoulder button one place off) is put back first, so menus, binding,
+        // hotkeys and the game all see Cross as Cross. No-op for every other controller.
+        if (event !== sonyKeyInFlight) {
+            val fixed = com.armsx2.input.SonyPadLayout.fixKey(event)
+            if (fixed !== event) {
+                sonyKeyInFlight = fixed
+                try {
+                    return com.armsx2.input.SonyPadLayout.dispatchFixed(fixed) { dispatchKeyEvent(it) }
+                } finally { sonyKeyInFlight = null }
+            }
+        }
         // Before anything can consume it: whether the pad is driving the menus decides whether
         // selection highlights show at all.
         com.armsx2.ui.common.PadInput.onKey(event)
@@ -3238,6 +3331,41 @@ open class MainActivityRuntime : ComponentActivity() {
                 KeyEvent.ACTION_UP -> heldKeys.remove(kc)
             }
         }
+        // The PS (or guide) button in a game: a tap opens the quick menu, so a player on the couch
+        // never needs the handheld; a hold sends the PS3's own PS button. Unless the player bound the
+        // PS button itself to a hotkey, which then keeps doing what they chose.
+        if (kc == KeyEvent.KEYCODE_BUTTON_MODE && !psPassthrough && event.repeatCount == 0) {
+            android.util.Log.i("ARMSX3", "PS button ${if (event.action == KeyEvent.ACTION_DOWN) "down" else "up"}: game ${eState.value}, " +
+                "bound to ${ControllerMappings.hotkeyFor(kc)}, on the TV ${TvMode.appOnTv}")
+        }
+        if (kc == KeyEvent.KEYCODE_BUTTON_MODE && !psPassthrough &&
+            (eState.value == EmuState.RUNNING || eState.value == EmuState.PAUSED) &&
+            ControllerMappings.hotkeyFor(kc) == null
+        ) {
+            when (event.action) {
+                KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) psDownAt = event.eventTime
+                KeyEvent.ACTION_UP -> {
+                    if (event.eventTime - psDownAt < PS_HOLD_MS) {
+                        InGameOverlay.toggle()
+                    } else {
+                        val press = KeyEvent(
+                            event.downTime, event.eventTime, KeyEvent.ACTION_DOWN, kc, 0,
+                            event.metaState, event.deviceId, event.scanCode, event.flags, event.source,
+                        )
+                        psPassthrough = true
+                        try { dispatchKeyEvent(press) } finally { psPassthrough = false }
+                        window.decorView.postDelayed({
+                            psPassthrough = true
+                            try { dispatchKeyEvent(KeyEvent.changeAction(press, KeyEvent.ACTION_UP)) } finally { psPassthrough = false }
+                        }, 120)
+                    }
+                }
+            }
+            return true
+        }
+        // On the TV, an unused PS press would fall back to Android's Home and leave ARMSX3 (the TV
+        // still showing it). Kept inside the app.
+        if (kc == KeyEvent.KEYCODE_BUTTON_MODE && !psPassthrough && TvMode.appOnTv) return true
         // The pad does nothing while XMB mode powers down: XMB mode is already off behind the black
         // and the intro, and the library there would take the presses (Cross would start the
         // highlighted game). After the held-key bookkeeping above, so the release of the Cross that
@@ -3321,6 +3449,20 @@ open class MainActivityRuntime : ComponentActivity() {
             // The event is already scanCode-rewritten at the top (Joy-Con code=0 → synthetic),
             // so Compose's binder and the in-game lookup both see the same real key.
             return super.dispatchKeyEvent(event)
+        }
+        // Square on a highlighted setting opens its full description: the "i" beside a setting is
+        // touch only, and the row itself shows three lines at most. Only when a setting row is
+        // highlighted and has one, so Square keeps every other job (the library's game settings,
+        // the pad in a game). Ported from ARMSX2.
+        if (kc == KeyEvent.KEYCODE_BUTTON_X && !com.armsx2.ui.settingshub.SettingsSearch.visible.value) {
+            if (event.action == KeyEvent.ACTION_DOWN) {
+                if (event.repeatCount > 0 && squareOpenedInfo) return true
+                squareOpenedInfo = event.repeatCount == 0 && com.armsx2.ui.settings.SettingsControllerNav.openInfo()
+                if (squareOpenedInfo) return true
+            } else if (event.action == KeyEvent.ACTION_UP && squareOpenedInfo) {
+                squareOpenedInfo = false
+                return true
+            }
         }
         // L1/R1 flick between settings tabs (as the old Refresh UI did). Handled here, not in
         // Compose, because a shoulder button never reaches a Composable — the overlay nav
@@ -4428,6 +4570,15 @@ open class MainActivityRuntime : ComponentActivity() {
     }
 
     override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
+        // The same pads' sticks and triggers, moved back to where a standard pad has them (their
+        // analog triggers otherwise arrive on axes nothing reads as triggers). See dispatchKeyEvent.
+        if (ev !== sonyMotionInFlight) {
+            val fixed = com.armsx2.input.SonyPadLayout.fixMotion(ev)
+            if (fixed !== ev) {
+                sonyMotionInFlight = fixed
+                try { return dispatchGenericMotionEvent(fixed) } finally { sonyMotionInFlight = null; fixed.recycle() }
+            }
+        }
         com.armsx2.ui.common.PadInput.onMotion(ev)
         if (com.armsx2.ui.home.LibraryScreensaver.onMotion(ev)) return true
         // Controller-input diagnostic (ARMSX2_JOYCON): logged before ANY gate so it
@@ -4703,6 +4854,7 @@ open class MainActivityRuntime : ComponentActivity() {
                 "  axis=%d (%s) src=0x%08x min=%.3f max=%.3f flat=%.3f fuzz=%.3f".format(
                     r.axis, MotionEvent.axisToString(r.axis), r.source, r.min, r.max, r.flat, r.fuzz))
         }
+        com.armsx2.input.SonyPadLayout.layoutOf(deviceId)?.let { joyconEmit("  corrected from $it") }
     }
 
     /** Throttled dump of every NON-ZERO axis on a controller motion event, so a reporter
@@ -4716,10 +4868,16 @@ open class MainActivityRuntime : ComponentActivity() {
         val now = SystemClock.uptimeMillis()
         if (now - lastJoyconMotionLogMs < 80) return
         val ranges = ev.device?.motionRanges ?: return
+        val axes = LinkedHashSet<Int>()
+        for (r in ranges) axes.add(r.axis)
+        // A corrected PlayStation pad's triggers are on axes its raw device may not list.
+        if (com.armsx2.input.SonyPadLayout.layoutOf(ev.deviceId) != null) {
+            axes.add(MotionEvent.AXIS_LTRIGGER); axes.add(MotionEvent.AXIS_RTRIGGER)
+        }
         val sb = StringBuilder()
-        for (r in ranges) {
-            val v = ev.getAxisValue(r.axis)
-            if (kotlin.math.abs(v) > 0.001f) sb.append(" %s=%.3f".format(MotionEvent.axisToString(r.axis), v))
+        for (axis in axes) {
+            val v = ev.getAxisValue(axis)
+            if (kotlin.math.abs(v) > 0.001f) sb.append(" %s=%.3f".format(MotionEvent.axisToString(axis), v))
         }
         if (sb.isEmpty()) return
         lastJoyconMotionLogMs = now
@@ -5640,6 +5798,7 @@ open class MainActivityRuntime : ComponentActivity() {
     private fun deviceHasAxis(deviceId: Int, axis: Int): Boolean {
         // A pad delivered over USB has no InputDevice to ask: it says which axes it sends.
         com.armsx2.input.UsbPadInput.hasAxis(deviceId, axis)?.let { return it }
+        com.armsx2.input.SonyPadLayout.hasAxis(deviceId, axis)?.let { return it }
         if (axis < 0) return false
         return axisPresenceCache.getOrPut((deviceId.toLong() shl 32) or (axis.toLong() and 0xffffffffL)) {
             runCatching { InputDevice.getDevice(deviceId)?.getMotionRange(axis) }.getOrNull() != null
@@ -5752,9 +5911,14 @@ open class MainActivityRuntime : ComponentActivity() {
      *  the stale dead id owning it and shunting gameplay to an un-armed pad (#394). Registered in
      *  onCreate and kept alive across pause so the wake-time remove/add is caught. */
     private val inputDeviceListener = object : android.hardware.input.InputManager.InputDeviceListener {
-        override fun onInputDeviceAdded(deviceId: Int) {}
-        override fun onInputDeviceChanged(deviceId: Int) {}
+        override fun onInputDeviceAdded(deviceId: Int) {
+            com.armsx2.input.SonyPadLayout.forget(deviceId)
+        }
+        override fun onInputDeviceChanged(deviceId: Int) {
+            com.armsx2.input.SonyPadLayout.forget(deviceId)
+        }
         override fun onInputDeviceRemoved(deviceId: Int) {
+            com.armsx2.input.SonyPadLayout.forget(deviceId, removed = true)
             com.armsx2.input.PadRouter.forgetDevice(deviceId)
         }
     }
@@ -5866,6 +6030,9 @@ open class MainActivityRuntime : ComponentActivity() {
             "paused, finishing=$isFinishing, screen on=" +
                 (getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager)?.isInteractive,
         )
+        // A window TV mode replaced: it pauses after the new one on the TV has resumed, so the app
+        // is not leaving and the music, menus and game must carry on.
+        if (instance !== this || TvMode.isReplaced(this)) { super.onPause(); return }
         // Take the second-display panel down with the app. A Presentation is not torn down by the
         // activity stopping, so it otherwise stayed on the external screen while the user was off
         // doing something else (reported).
@@ -5926,6 +6093,8 @@ open class MainActivityRuntime : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         logLifecycle("started")
+        // Underclocking holds only while ARMSX3 is in front (AynClocks).
+        AynClocks.onForeground(this, true)
         runCatching { NativeApp.setAppBackgrounded(false) }
         com.armsx2.DiscordPresence.setForeground(true)
         com.armsx2.input.MicDevices.watch(applicationContext)
@@ -5973,6 +6142,11 @@ open class MainActivityRuntime : ComponentActivity() {
 
     override fun onStop() {
         logLifecycle("stopped, finishing=$isFinishing")
+        // A window TV mode replaced (the app now runs in a new one on the TV): the app is not
+        // going to the background, so nothing here applies.
+        if (instance !== this || TvMode.isReplaced(this)) { super.onStop(); return }
+        // Out of sight, so any underclock is lifted; onStart applies it again.
+        AynClocks.onForeground(this, false)
         onlineSessionWatch?.cancel()
         onlineSessionWatch = null
         runCatching { NativeApp.setAppBackgrounded(true) }
@@ -5984,6 +6158,7 @@ open class MainActivityRuntime : ComponentActivity() {
         super.onResume()
         logLifecycle("resumed")
         runCatching { com.armsx2.SecondScreen.setForeground(applicationContext, true) }
+        TvMode.refresh(this)
         // Woke from a real sleep (paired with the onPause sleep chime): play the wake chime + a brief
         // top-left "Welcome Back!". A plain background return never set wasAsleep, so this only fires
         // after an actual screen-off sleep.
@@ -6019,8 +6194,16 @@ open class MainActivityRuntime : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        // TV mode moving the app to the TV: nothing to launch.
+        if (intent.getBooleanExtra(TvMode.EXTRA_TV_MOVE, false)) return
         setIntent(intent)
         handleExternalLaunchIntent(intent)
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Moving between the handheld and a TV arrives as a configuration change.
+        TvMode.refresh(this)
     }
 
     override fun onDestroy() {
@@ -6035,6 +6218,13 @@ open class MainActivityRuntime : ComponentActivity() {
             super.onDestroy()
             return
         }
+        // The window TV mode replaced: the app lives on in the new one, so no shutdown.
+        if (instance !== this || TvMode.isReplaced(this)) {
+            super.onDestroy()
+            return
+        }
+        // Any underclock ends with the app.
+        runCatching { AynClocks.restore() }
         // Real finish only — a configuration recreate must NOT tear the second-display panel
         // down (it would flicker away and rebuild on every rotation/density change).
         runCatching { com.armsx2.SecondScreen.release(applicationContext) }
@@ -6046,6 +6236,15 @@ open class MainActivityRuntime : ComponentActivity() {
     }
 
     private fun handleExternalLaunchIntent(intent: Intent?) {
+        // A restart RestartActivity made because the last game would not stop: boot the game the
+        // player picked, exactly as the core was asked to boot it before the restart.
+        intent?.getStringExtra(RestartActivity.EXTRA_BOOT)?.let { game ->
+            intent.removeExtra(RestartActivity.EXTRA_BOOT)
+            currentGame.value = null
+            pendingLaunchIsRestart = true
+            pendingExternalLaunch.value = game
+            return
+        }
         // An install another app asked for (issue #188), which carries no game. Taken first so
         // nothing below can read it as a launch.
         if (com.armsx2.packages.ExternalInstall.accept(intent)) return

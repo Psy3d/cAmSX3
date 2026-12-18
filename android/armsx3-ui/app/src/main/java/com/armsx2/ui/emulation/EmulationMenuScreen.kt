@@ -54,7 +54,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import com.armsx2.ui.common.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -1133,6 +1133,16 @@ private fun OnScreenCard(state: EmulationMenuUiState, viewModel: EmulationMenuVi
             valueLabel = "${com.armsx3.cabinet.Hud.sizePct.intValue}%",
         ) { step -> com.armsx3.cabinet.Hud.stepPreset(step) }
         Spacer(Modifier.height(6.dp))
+        // Underclocking's notices are on-screen messages, so their switch stays here; the setting
+        // itself is in Performance, above frame generation.
+        if (com.armsx2.runtime.AynClocks.supported) {
+            MenuSwitchRow(
+                str("underclock.notices.label"),
+                com.armsx2.runtime.AynClocks.notices.value,
+                description = str("underclock.notices.desc"),
+            ) { com.armsx2.runtime.AynClocks.setNotices(it) }
+            Spacer(Modifier.height(6.dp))
+        }
     // Removed: PS2 GS download mode.
         Spacer(Modifier.height(6.dp))
         // Removed: fast-forward speed. Speed control is PCSX2's -- speedhackLimitermode is an
@@ -1362,9 +1372,9 @@ private fun GraphicsPaneRest(settings: com.armsx2.config.Settings, viewModel: Em
         // cAmSX3: the orientation choice is gone; games are always landscape.
         // Where the picture sits in the window. In-game for the same reason as screen aspect:
         // you are looking at the thing you are moving, and on a handheld this is something you
-        // adjust once you can see the touch controls over the game. Two rows because a handheld
-        // Portrait only: landscape had the same control and it could never do anything, because
-        // a 16:9 game in a 16:9 window has no letterbox bar to move into.
+        // adjust once you can see the touch controls over the game. Two rows: portrait, and
+        // landscape (GitHub #403), which only moves the picture when the window is taller than the
+        // game's aspect, as on foldables and tablets; a 16:9 phone has no bar to move into.
         HorizontalOptions(
             title = str("renderer.portraitPosition.label"),
             options = listOf(
@@ -1372,6 +1382,15 @@ private fun GraphicsPaneRest(settings: com.armsx2.config.Settings, viewModel: Em
             ).mapIndexed { index, label -> index to label },
             selected = if (settings.portraitRenderTop) 0 else 1,
             onSelect = { v -> viewModel.updateSettings { it.copy(portraitRenderTop = v == 0) } },
+        )
+        Spacer(Modifier.height(6.dp))
+        HorizontalOptions(
+            title = str("renderer.landscapePosition.label"),
+            options = listOf(
+                str("renderer.portraitPosition.top"), str("renderer.portraitPosition.center"),
+            ).mapIndexed { index, label -> index to label },
+            selected = if (settings.landscapeRenderTop) 0 else 1,
+            onSelect = { v -> viewModel.updateSettings { it.copy(landscapeRenderTop = v == 0) } },
         )
         Spacer(Modifier.height(6.dp))
         // Cardboard VR, the Renderer tab's toggle and its three adjustments. In-game because the
@@ -1490,7 +1509,11 @@ private fun GraphicsPaneRest(settings: com.armsx2.config.Settings, viewModel: Em
         // GPU Turbo in-game: the whole point is A/B-ing it against a scene that is actually
         // stuttering, which is impossible if you have to quit to Settings to flip it. Applied
         // live, not just at the next renderer start.
-        MenuSwitchRow(str("renderer.gpuTurbo.label"), settings.ps3.gpuTurbo) { v ->
+        MenuSwitchRow(
+            str("renderer.gpuTurbo.label"),
+            settings.ps3.gpuTurbo,
+            description = if (com.armsx2.runtime.AynClocks.capping()) str("underclock.turboNote") else null,
+        ) { v ->
             viewModel.updateSettings { it.copy(ps3 = it.ps3.copy(gpuTurbo = v)) }
             runCatching { com.armsx3.core.ARMSX3.instance.setGpuTurbo(v) }
         }
@@ -1643,6 +1666,8 @@ private fun PerformancePane(state: EmulationMenuUiState, viewModel: EmulationMen
     // Removed: PS2 wait-loop detection.
     // The PS3's processors, not the PS2's. EE/IOP/VU0/VU1/Fastmem are PCSX2
     // recompiler toggles for silicon that does not exist here.
+    // Underclocking, above frame generation (both change how the game runs on this device).
+    UnderclockCard()
     // Frame generation first: it is the one setting here that changes the framerate rather than
     // how fast the emulator runs. ZeroFG's card is in every build; the experimental one only in the github build.
     ZeroFgCard(settings, viewModel)

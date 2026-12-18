@@ -35,9 +35,9 @@ android {
         // agree -- an APK that installs below its core's target is a dlopen failure at boot.
         minSdk = (project.findProperty("armsx3.minSdk") as String?)?.toInt() ?: 33
         targetSdk = 37
-        // cAmSX3 0.0.3 (2026-12-12), based on ARMSX3 1.8.2 (versionCode 125).
-        versionCode = 3
-        versionName = "0.0.3"
+        // cAmSX3 0.0.4 (2026-12-18), based on ARMSX3 1.9.4 (versionCode 130).
+        versionCode = 4
+        versionName = "0.0.4"
 
         // ARMSX2's UI reads these. STORAGE_ALL_FILES gates the all-files storage path in
         // onboarding; IN_APP_UPDATER gates the in-app GitHub-release updater.
@@ -52,6 +52,12 @@ android {
         // cAmSX3: off until the updater points at cAmSX3's own releases (it reads ARMSX3's).
         buildConfigField("boolean", "IN_APP_UPDATER", "false")
         buildConfigField("boolean", "FRAME_GENERATION", "true")
+
+        // Whether this APK's core was compiled -march=armv8.2-a+dotprod+fp16 (the a11/a13/a15
+        // builds). build-variants.sh passes it; anything built without it (a plain gradle build, the
+        // play bundle) reads false, so the "needs the legacy build" screen never shows by accident.
+        buildConfigField("boolean", "NEEDS_DOTPROD",
+            ((project.findProperty("armsx3.needsDotprod") as String?) == "true").toString())
 
         // The URI scheme Discord sign-in returns through. github keeps the SDK's default,
         // discord-<application id>, so DISCORD_AUTH_SCHEME is empty; play overrides both below.

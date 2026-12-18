@@ -157,7 +157,7 @@ private fun ConfigDatabaseRow() {
     }
 
     if (confirmRemove.value) {
-        androidx.compose.material3.AlertDialog(
+        com.armsx2.ui.common.AlertDialog(
             onDismissRequest = { confirmRemove.value = false },
             title = { Text(str("perf.configDb.remove")) },
             text = { Text(I18n.get("perf.configDb.removeConfirm").format(stored.value)) },
@@ -764,6 +764,16 @@ private fun AppTabRest() {
             value = com.armsx2.ui.ScreenPinning.enabled.value,
             description = str("app.blockHome.desc"),
             onChange = { com.armsx2.ui.ScreenPinning.set(it) },
+        )
+
+        // TV mode (on by default): with it off a TV or monitor just mirrors the handheld, or shows
+        // the second-screen panel below. Next to that panel's switch, as both decide what an
+        // external display shows; it was on the Underclocking page before.
+        ToggleRow(
+            label = str("tvmode.label"),
+            value = com.armsx2.runtime.TvMode.enabled.value,
+            description = str("tvmode.desc"),
+            onChange = { com.armsx2.runtime.TvMode.setEnabled(it) },
         )
 
         ToggleRow(

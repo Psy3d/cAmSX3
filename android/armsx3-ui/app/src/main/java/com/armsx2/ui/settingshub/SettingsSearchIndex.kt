@@ -29,6 +29,7 @@ internal val SETTINGS_SEARCH_INDEX: List<SettingsSearchEntry> = listOf(
     SettingsSearchEntry("app.bgColor.rgb", true, SettingsCategory.General),
     SettingsSearchEntry("app.bootLogo", true, SettingsCategory.General),
     SettingsSearchEntry("app.blockHome", true, SettingsCategory.General),
+    SettingsSearchEntry("tvmode.label", true, SettingsCategory.General),
     SettingsSearchEntry("secondScreen.label", true, SettingsCategory.General),
     SettingsSearchEntry("secondScreen.moveOsd", true, SettingsCategory.General),
     SettingsSearchEntry("app.batteryWarnings", true, SettingsCategory.General),
@@ -87,6 +88,7 @@ internal val SETTINGS_SEARCH_INDEX: List<SettingsSearchEntry> = listOf(
     SettingsSearchEntry("renderer.ps3Resolution.label", true, SettingsCategory.Graphics),
     SettingsSearchEntry("renderer.orientation.label", true, SettingsCategory.Graphics),
     SettingsSearchEntry("renderer.portraitPosition.label", true, SettingsCategory.Graphics),
+    SettingsSearchEntry("renderer.landscapePosition.label", true, SettingsCategory.Graphics),
     // Only the toggle: the three VR adjustments are not on screen until it is on.
     SettingsSearchEntry("renderer.cardboard.label", true, SettingsCategory.Graphics),
     SettingsSearchEntry("renderer.section.outputScaling", true, SettingsCategory.Graphics),

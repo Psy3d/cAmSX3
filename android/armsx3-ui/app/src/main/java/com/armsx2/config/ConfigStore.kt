@@ -49,8 +49,8 @@ object ConfigStore {
     private const val KEY_CAMSX3_LANDSCAPE = "config.migrated.camsx3Landscape"
     // cAmSX3: one-time Multithreaded RSX on for the handhelds we test on.
     private const val KEY_CAMSX3_MTRSX = "config.migrated.camsx3MtRsx"
-    // cAmSX3: one-time LLVM compile threads by RAM.
-    private const val KEY_CAMSX3_LLVM = "config.migrated.camsx3LlvmThreads"
+    // cAmSX3: one-time move of the old RAM-based LLVM compile threads to Auto (0.0.4).
+    private const val KEY_CAMSX3_LLVM_AUTO = "config.migrated.camsx3LlvmAuto"
     // cAmSX3: one-time Compatible Savestate Mode off.
     private const val KEY_CAMSX3_SAVESTATE_OFF = "config.migrated.camsx3SavestateOff"
     private const val KEY_CAMSX3_DMA_OFF = "config.migrated.camsx3AccurateDmaOff"
@@ -82,6 +82,8 @@ object ConfigStore {
     private const val KEY_CAMSX3_EMUC_DEFAULTS = "camsx3.migrated.emucDefaults"
     // cAmSX3: the shader / SPU compile notices default off; turn them off once on existing installs.
     private const val KEY_CAMSX3_COMPILE_HINTS_OFF = "camsx3.migrated.compileHintsOff"
+    // Max LLVM Compile Threads became Auto once the core could read free memory.
+    private const val KEY_LLVM_THREADS_AUTO = "config.migrated.llvmThreadsAuto"
     private const val KEY_ATOMIC_DMA_OFF = "config.migrated.atomicDmaStoresOff"
     // Bumped: the first pass recorded only Vblank Rate, which did not hold on its own.
     private const val KEY_VBLANK_60 = "config.migrated.frameCap60"
@@ -468,6 +470,16 @@ object ConfigStore {
                 dirty = true
             }
             MainActivityRuntime.prefs.edit { putBoolean(KEY_CAMSX3_COMPILE_HINTS_OFF, true) }
+        }
+
+        // Max LLVM Compile Threads is Auto now. Move installs sitting on the old default of 2;
+        // any other value was picked by hand and stays.
+        if (!MainActivityRuntime.prefs.getBoolean(KEY_LLVM_THREADS_AUTO, false)) {
+            if (raw != null && parsed.ps3.llvmThreads == 2) {
+                parsed = parsed.copy(ps3 = parsed.ps3.copy(llvmThreads = 0))
+                dirty = true
+            }
+            MainActivityRuntime.prefs.edit { putBoolean(KEY_LLVM_THREADS_AUTO, true) }
         }
 
         // The ARM64 block checksum is fixed, so the full-compare workaround can go.
@@ -900,12 +912,15 @@ object ConfigStore {
 
         // cAmSX3: LLVM compile threads by RAM (DeviceTier.llvmThreadsDefault), once, for saves
         // still on ARMSX3's old default of 2. A later choice of the player's is kept.
-        if (!MainActivityRuntime.prefs.getBoolean(KEY_CAMSX3_LLVM, false)) {
-            if (parsed.ps3.llvmThreads == 2 && com.armsx2.DeviceTier.llvmThreadsDefault != 2) {
-                parsed = parsed.copy(ps3 = parsed.ps3.copy(llvmThreads = com.armsx2.DeviceTier.llvmThreadsDefault))
+        // 0.0.4: ARMSX3 1.9 made Auto safe (the core gates each module on free memory), so the
+        // RAM-based value cAmSX3 used to set (4 / 3 / 2) moves to Auto once, like ARMSX3's own move
+        // from 2. Any other value was picked by hand and stays.
+        if (!MainActivityRuntime.prefs.getBoolean(KEY_CAMSX3_LLVM_AUTO, false)) {
+            if (raw != null && parsed.ps3.llvmThreads == com.armsx2.DeviceTier.llvmThreadsDefault) {
+                parsed = parsed.copy(ps3 = parsed.ps3.copy(llvmThreads = 0))
                 dirty = true
             }
-            MainActivityRuntime.prefs.edit { putBoolean(KEY_CAMSX3_LLVM, true) }
+            MainActivityRuntime.prefs.edit { putBoolean(KEY_CAMSX3_LLVM_AUTO, true) }
         }
 
         // cAmSX3: Compatible Savestate Mode now defaults off (no save states on the cAm boards,

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -52,6 +51,7 @@ fun SettingSwitchRow(
         modifier = modifier.fillMaxWidth()
             .controllerFocusable(
                 controllerId = "toggle:$title",
+                info = title to description,
                 shape = RoundedCornerShape(22.dp),
                 onConfirm = { emit(!checked) },
                 onLeft = { if (checked) emit(false) },
