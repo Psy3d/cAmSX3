@@ -26,6 +26,8 @@ import kotlinx.coroutines.withContext
 object DriverUpdateOffer {
     /** The versionCode the offer was last settled for: answered, or nothing to offer. */
     private const val KEY_SETTLED_VERSION = "driver.offerSettledVersion"
+    /** cAmSX3: the launch-time driver offer is off (see lookOnce). */
+    private const val ENABLED_IN_CAMSX3 = false
 
     enum class Stage { Offer, Installing, Installed, Failed }
 
@@ -64,6 +66,10 @@ object DriverUpdateOffer {
     fun lookOnce(context: Context) {
         if (looked) return
         looked = true
+        // cAmSX3: no pop-ups by default, and the GPU driver is the player's choice (Turnip builds
+        // glitched Gundam / Deadstorm on the Odin 3 where the system driver did not). The same
+        // drivers stay one tap away in Settings > GPU Driver. Never offered.
+        if (ENABLED_IN_CAMSX3.not()) return
         if (!due(MainActivityRuntime.prefs.getInt(KEY_SETTLED_VERSION, 0), BuildConfig.VERSION_CODE)) return
         val app = context.applicationContext
         scope.launch {
