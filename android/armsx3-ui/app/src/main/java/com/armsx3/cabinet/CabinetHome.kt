@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -203,8 +204,11 @@ object CabinetState {
         launch(g)
     }
 
+    /** A on the "No games found" screen: add a game folder. Null while games are listed. */
+    internal var emptyAction: (() -> Unit)? = null
+
     fun confirm(): Boolean {
-        val g = selected() ?: return false
+        val g = selected() ?: return emptyAction?.let { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); it(); true } ?: false
         com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
         play(g)
         return true
@@ -259,13 +263,34 @@ fun CabinetHome(
         viewModel.checkForChanges()
     }
 
+    // 0.0.4: only games that are on disk right now. The library cache keeps a game whose folder is
+    // gone (it reads a missing folder as an SD card not mounted yet), so a launch with the games
+    // deleted or moved still showed them, and A booted nothing. Checked off the main thread each
+    // time the list changes; null until the first answer, which reads as "still looking".
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val onDisk = remember { mutableStateOf<Set<String>?>(null) }
+    LaunchedEffect(state.allGames) {
+        val games = state.allGames
+        val present = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            games.filter { isOnDisk(context, it) }.map { it.uri.toString() }.toSet()
+        }
+        onDisk.value = present
+        // Something listed is gone: rescan so the library itself catches up.
+        if (present.size < games.size && !state.scanning) viewModel.refresh()
+    }
+    val present = onDisk.value
+    val checking = present == null && state.allGames.isNotEmpty()
+
     // The cabinet ignores ARMSX3's library search/sort/filters: always every game, by title.
-    val all = state.allGames.filterNot { it.extension.equals("pkg", ignoreCase = true) }
+    val all = state.allGames
+        .filterNot { it.extension.equals("pkg", ignoreCase = true) }
+        .filter { present != null && it.uri.toString() in present }
     val arcade = all.filter(CamGames::isCam).sortedBy { it.displayTitle(false).lowercase() }
     val ps3 = all.filterNot(CamGames::isCam).sortedBy { it.displayTitle(false).lowercase() }
     // Most recent first, only games still in the library (the repository already drops the rest).
     val recent = state.recentGames
         .filterNot { it.extension.equals("pkg", ignoreCase = true) }
+        .filter { present != null && it.uri.toString() in present }
         .take(RECENT_LIMIT)
 
     CabinetState.recent = recent
@@ -299,6 +324,21 @@ fun CabinetHome(
     val index = CabinetState.indexOf(section).intValue
     val selected = games.getOrNull(index)
     val sections = CabinetState.available()
+
+    // No games anywhere (not just none in this section): the whole screen says so and offers
+    // the way out, instead of an empty strip, a hint bar promising "Play" and a stale list.
+    val looking = checking || (state.scanning && all.isEmpty()) || (!state.initialized && all.isEmpty())
+    if (all.isEmpty()) {
+        NoGamesScreen(
+            looking = looking,
+            folders = directories,
+            error = state.error,
+            onRescan = { CabinetState.rescan() },
+            onMenu = onOpenMenu,
+        )
+        return
+    }
+    CabinetState.emptyAction = null
 
     Box(Modifier.fillMaxSize().background(Ink)) {
         // Backdrop: the selected game's own art, blurred and darkened.
@@ -766,6 +806,165 @@ private fun EmptyCabinet(scanning: Boolean) {
                 fontSize = 14.sp,
             )
         }
+    }
+}
+
+/** Whether a listed game's file or folder is there now. Unsure (a provider error) counts as there. */
+internal fun isOnDisk(context: android.content.Context, game: GameInfo): Boolean = runCatching {
+    when (game.uri.scheme) {
+        null, "file" -> java.io.File(game.uri.path ?: return@runCatching true).exists()
+        "content" -> androidx.documentfile.provider.DocumentFile.fromSingleUri(context, game.uri)?.exists() ?: true
+        else -> true
+    }
+}.getOrDefault(true)
+
+/** A game folder as a person reads it: "Roms/Namco System 3xx", not a content:// tree URI. */
+private fun prettyFolder(raw: String): String {
+    if (!raw.startsWith("content:")) return raw.removePrefix("/storage/emulated/0/")
+    val decoded = android.net.Uri.decode(raw)
+    val tail = decoded.substringAfterLast("/tree/", decoded).substringBefore("/document/")
+    return tail.substringAfter(':', tail).ifBlank { tail }
+}
+
+/**
+ * The cabinet with no games at all (0.0.4). Shown on launch whenever nothing is found on disk:
+ * never a stale list, never an empty strip with a "Play" hint. A adds a game folder (the same
+ * picker as Settings > App > Game folders), Y rescans, B opens the menu.
+ */
+@Composable
+private fun NoGamesScreen(
+    looking: Boolean,
+    folders: List<String>,
+    error: String?,
+    onRescan: () -> Unit,
+    onMenu: () -> Unit,
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val addFolder = com.armsx2.ui.common.rememberFolderPicker(
+        title = "Add game folder",
+        onTree = { uri ->
+            // Persist the grant before storing it: a SAF uri without one reads as an empty folder.
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+            }
+            MainActivityRuntime.setRomsDirs((MainActivityRuntime.romsDirs.value + uri.toString()).distinct())
+        },
+        onPath = { MainActivityRuntime.setRomsDirs((MainActivityRuntime.romsDirs.value + it.absolutePath).distinct()) },
+        needsAllFiles = true,
+    )
+    DisposableEffect(addFolder) {
+        CabinetState.emptyAction = addFolder
+        onDispose { if (CabinetState.emptyAction === addFolder) CabinetState.emptyAction = null }
+    }
+
+    Box(Modifier.fillMaxSize().background(Ink)) {
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = 0.45f }) { CamScreensaver() }
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(0f to Ink.copy(alpha = 0.35f), 1f to Ink.copy(alpha = 0.9f)),
+            ),
+        )
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                Modifier.fillMaxWidth().height(58.dp).padding(start = 28.dp, end = 28.dp, top = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Logo(Modifier.offset(y = 6.dp))
+                Spacer(Modifier.weight(1f))
+                BatteryLabel()
+            }
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Column(
+                    Modifier.padding(horizontal = 40.dp).widthIn(max = 620.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        if (looking) "LOOKING FOR GAMES" else "NO GAMES FOUND",
+                        color = CamRed,
+                        fontSize = 13.sp,
+                        fontFamily = CamDisplay,
+                        letterSpacing = 2.sp,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        if (looking) "One moment…"
+                        else if (folders.isEmpty()) "Add your game folder"
+                        else "No games in your folders",
+                        color = Color.White,
+                        fontSize = 30.sp,
+                        lineHeight = 36.sp,
+                        fontFamily = CamDisplay,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                    if (!looking) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            "Pick the folder that holds your game folders, each named after its title ID " +
+                                "(like RZST00000 or TTT2U0000).",
+                            color = Color.White.copy(alpha = 0.65f),
+                            fontSize = 15.sp,
+                            lineHeight = 21.sp,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                        if (folders.isNotEmpty()) {
+                            Spacer(Modifier.height(16.dp))
+                            Text("SCANNED", color = Color.White.copy(alpha = 0.4f), fontSize = 11.sp, fontFamily = CamDisplay, letterSpacing = 1.5.sp)
+                            Spacer(Modifier.height(4.dp))
+                            folders.take(4).forEach {
+                                Text(
+                                    prettyFolder(it),
+                                    color = Color.White.copy(alpha = 0.8f),
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            if (folders.size > 4) Text("+${folders.size - 4} more", color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp)
+                        }
+                        if (error != null) {
+                            Spacer(Modifier.height(10.dp))
+                            Text(error, color = CamRed.copy(alpha = 0.9f), fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        }
+                        Spacer(Modifier.height(22.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            EmptyButton("A", "Add game folder", primary = true, onClick = addFolder)
+                            EmptyButton("Y", "Rescan", onClick = onRescan)
+                        }
+                    }
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 28.dp, vertical = 9.dp),
+                horizontalArrangement = Arrangement.spacedBy(22.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.tap(onTap = addFolder)) { Hint("A", "Add game folder") }
+                Box(Modifier.tap(onTap = onRescan)) { Hint("Y", if (looking) "Scanning…" else "Rescan") }
+                Box(Modifier.tap(onTap = onMenu)) { Hint("B", "Menu") }
+                Spacer(Modifier.weight(1f))
+                Text("0 games", color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyButton(key: String, label: String, primary: Boolean = false, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (primary) CamRed else Color.White.copy(alpha = 0.08f))
+            .border(BorderStroke(1.dp, if (primary) CamRed else Color.White.copy(alpha = 0.18f)), RoundedCornerShape(8.dp))
+            .tap(onTap = onClick)
+            .padding(horizontal = 18.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(key, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.width(10.dp))
+        Text(label, color = Color.White, fontSize = 15.sp, fontFamily = CamDisplay)
     }
 }
 

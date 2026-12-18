@@ -64,6 +64,12 @@ import com.armsx2.i18n.str
 import com.armsx2.ui.common.ArmsLogo
 import com.armsx2.ui.common.StatusChip
 import com.armsx2.ui.settings.controllerFocusable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import com.armsx3.cabinet.CamDisplay
+import com.armsx3.cabinet.CamRed
 
 // Warm gold for the RetroAchievements trophy, matching the old (refresh) UI's
 // gold trophy rather than the flat monochrome nav glyphs.
@@ -72,6 +78,9 @@ private val TrophyGold = Color(0xFFFFC93C)
 // Exit is the only row here that ends your session, so it gets the standard power-red rather
 // than the neutral row tint — the same reason the trophy keeps its gold.
 private val ExitRed = Color(0xFFE60012)
+
+// cAmSX3: the menu panel, a shade above the cabinet's near-black.
+private val PanelInk = Color(0xFF0E0E10)
 
 // Community/project links for the drawer's About section. Plain https on purpose: Android App
 // Links hand these to the Discord/GitHub apps when they're installed and fall back to the
@@ -106,21 +115,12 @@ internal fun openExternalUrl(context: Context, url: String) {
 
 private data class DrawerItem(
     val titleKey: String,
-    val glyph: String,
-    // A nav destination OR an action (onAction). Action rows (e.g. Boot BIOS) run onAction and
-    // close the drawer instead of navigating to a screen.
+    val glyph: Glyph,
+    // A nav destination OR an action (onAction): action rows run it and close the drawer.
     val destination: AppRoute? = null,
-    val iconRes: Int? = null,
-    // Null = tint the icon like the row's text. Only the trophy pins a fixed colour.
-    val iconTint: Color? = null,
     val onAction: (() -> Unit)? = null,
-    // Overlay the live "friends online" count on this row's glyph. Only Friends uses it — the
-    // point is to be visible from the drawer without opening the screen.
-    val friendsBadge: Boolean = false,
-    // RPCN shows the firmware's own avatar for this user in place of its glyph, once it is read
-    val rpcnAvatar: Boolean = false,
-    // XMB Mode shows the ARMSX3 logo's wave in place of a glyph
-    val xmbWave: Boolean = false,
+    // cAmSX3's own wording where ARMSX3's string reads wrong for the cAm menu; else str(titleKey).
+    val label: String? = null,
 )
 
 @Composable
@@ -166,14 +166,18 @@ fun NavigationDrawer(
             exit = slideOutHorizontally(tween(220, easing = EaseIn)) { -it },
             modifier = Modifier.align(Alignment.CenterStart),
         ) {
+            // cAmSX3 0.0.4: the cabinet's panel. Near-black, square, one thin Namco red edge.
             Surface(
                 modifier = Modifier
                     .fillMaxHeight()
-                    .widthIn(min = 286.dp, max = 340.dp)
-                    .fillMaxWidth(0.42f),
-                shape = RoundedCornerShape(topEnd = 30.dp, bottomEnd = 30.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
+                    .widthIn(min = 280.dp, max = 330.dp)
+                    .fillMaxWidth(0.40f)
+                    .drawBehind {
+                        val w = 2.dp.toPx()
+                        drawRect(CamRed.copy(alpha = 0.85f), topLeft = Offset(size.width - w, 0f), size = Size(w, size.height))
+                    },
+                shape = RoundedCornerShape(0.dp),
+                color = PanelInk,
                 shadowElevation = 18.dp,
             ) {
                 DrawerContent(selected, onNavigate, onDismiss, onExit = { exitConfirm.value = true })
@@ -200,89 +204,64 @@ fun NavigationDrawer(
     }
 }
 
+/**
+ * cAmSX3 0.0.4: the menu (B on the cabinet). What a cAm player uses sits up front: the games,
+ * settings, controls, the game folders and the firmware. ARMSX3's PS3 tools (core settings,
+ * packages, saves, patches, mods, trophies, online...) are all still here, folded under
+ * "Advanced" so they don't crowd the list; it opens by itself when one of them is the current
+ * screen. Flat line glyphs, Russo One, Namco red as the only accent.
+ */
 @Composable
 private fun DrawerContent(selected: AppRoute, onNavigate: (AppRoute) -> Unit, onDismiss: () -> Unit, onExit: () -> Unit) {
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val context = LocalContext.current
-    // Intuitive glyphs that read as what they do — matching the in-game overlay's emoji-icon style
-    // (the old box-drawing characters like ▦ ◉ ⌁ ✦ were unclear per tester feedback).
     val xmbEnabled = com.armsx2.ui.xmb.XmbMode.enabled.value
-    val primary = listOfNotNull(
-        DrawerItem("games.section.library", "🎮", AppRoute.Home),
-        // Boot any file without adding it to the library: an ISO, a playlist, an EBOOT, or a .pkg,
-        // which installs first. Ported from ARMSX2's drawer.
-        DrawerItem("action.launchGame", "📂", onAction = { MainActivityRuntime.promptLaunchGame(); onDismiss() }),
-        // Boot straight into the PS2 system BIOS with no disc — distinct from "BIOS Location"
-        // below, which only points the emulator at your BIOS file.
-        DrawerItem("bios.boot.title", "▶️", onAction = { MainActivityRuntime.startBios(); onDismiss() }),
-        // The app itself laid out as the console's XMB, coming up with its boot animation.
-        // cAmSX3: only while App settings > XMB Mode is on (off by default, user 2026-12-05).
-        if (xmbEnabled) DrawerItem("xmb.mode", "", onAction = { com.armsx2.ui.xmb.XmbMode.enter(); onDismiss() }, xmbWave = true) else null,
-        // ARMSX3: RetroAchievements removed - RA has no PS3 support at all, so
-        // the screen could only ever be empty. PS3 TROPHIES take its slot: RPCS3
-        // tracks the real ones the games unlock, and its own list is reachable only
-        // from inside a running game (the home menu's Trophies item, which shows
-        // that game's set alone). This is the across-titles browser, which was
-        // Qt-only upstream and so had no Android entry point at all.
-        DrawerItem("trophies.title", "🏆", AppRoute.Trophies),
-        DrawerItem("action.appSettings", "⚙️", AppRoute.Settings()),
-        // Everything the core exposes, generated from its config tree rather than
-        // hand-written. The curated tabs above stay small on purpose; this is the
-        // escape hatch for the rest of the PS3 config.
-        DrawerItem("core.settings.title", "🧩", AppRoute.CoreSettings),
+
+    val play = listOfNotNull(
+        DrawerItem("games.section.library", Glyph.Games, AppRoute.Home, label = "Games"),
+        // The app laid out as the console's XMB. Only while App settings > XMB Mode is on.
+        if (xmbEnabled) DrawerItem("xmb.mode", Glyph.Wave, onAction = { com.armsx2.ui.xmb.XmbMode.enter(); onDismiss() }) else null,
     )
-    val managers = listOf(
-        // Moved off the library overflow menu, which was its only entry point. Sits first, beside
-        // BIOS Location: both answer "where are my files".
-        DrawerItem("games.overflow.setup", "📂",
-            onAction = { MainActivityRuntime.reopenSetup(); onDismiss() }),
-        DrawerItem("setup.step.bios.title", "📀", AppRoute.BiosManager),
-        // Install .pkg games/updates/DLC. The native installer was always there; this
-        // is the entry point it never had.
-        DrawerItem("packages.title", "📦", AppRoute.PackageInstaller),
-        // Online play: the RPCN account, its friends and servers. In Settings it only appears
-        // once PSN status is RPCN, which was no help to someone looking for where to sign in.
-        DrawerItem("rpcn.screen.title", "\uD83D\uDEF0\uFE0F", AppRoute.Rpcn, rpcnAvatar = true),
-        // ARMSX3: PS2 memory cards removed - PS3 uses HDD save data instead.
-        DrawerItem("savestate.title.loadManage", "📥", AppRoute.SaveManager()),
-        DrawerItem("tab.controls", "🕹️", AppRoute.ControllerManager),
-        // Patches: RPCS3's own hash-addressed patch.yml, not PNACH. Goes to the
-        // global list; per-game patches are reached from the game's own settings,
-        // where the serial filters the list.
-        DrawerItem("tab.patches", "\u2728", AppRoute.Settings(SettingsCategory.Patches)),
-        // Mods: the library filtered to titles that can take them. Unlike Patches there is no
-        // global mod list to show, so this is a front door rather than a second view of the
-        // same data. The per-game tab is the last chip in a scrolling strip behind a long
-        // press, which is no way to find out a feature exists.
-        DrawerItem("mods.library.title", "\uD83D\uDEE0\uFE0F", AppRoute.ModLibrary),
-        // Its own row under Mods, not a tab inside it: both change how a game runs, but clock caps
-        // are for every game at once and have nothing to do with the moddable-titles list.
-        DrawerItem("underclock.title", "\uD83C\uDF21\uFE0F", AppRoute.Underclocking),
-        // ARMSX3: texture packs removed. PCSX2 replaces GS textures by hash;
-        // RPCS3 has no texture-replacement system, so the screen managed nothing.
-        // RetroArch shader chains cover this ground and live in Renderer settings.
+    val setup = listOf(
+        DrawerItem("action.appSettings", Glyph.Settings, AppRoute.Settings(), label = "Settings"),
+        DrawerItem("tab.controls", Glyph.Pad, AppRoute.ControllerManager, label = "Controllers"),
+        DrawerItem("games.overflow.setup", Glyph.Folder, onAction = { MainActivityRuntime.reopenSetup(); onDismiss() }, label = "Game folders"),
+        DrawerItem("setup.step.bios.title", Glyph.Disc, AppRoute.BiosManager),
     )
-    // Link-out rows: they reuse the existing onAction path (like Boot BIOS) rather than a
-    // destination, so they leave the drawer via startActivity and close it behind them.
-    val about = listOf(
-        DrawerItem("about.github", "🐙", iconRes = com.armsx2.R.drawable.ic_github,
-            onAction = { openExternalUrl(context, GithubUrl); onDismiss() }),
-        // In-app release notes. A destination rather than a link-out because the point is to read
-        // what changed without leaving for a browser — the GitHub row above is still there for
-        // anyone who wants the repo itself.
-        DrawerItem("news.title", "📰", AppRoute.News),
-        DrawerItem("friends.title", "👥", AppRoute.Friends, friendsBadge = true),
-        DrawerItem("remoteplay.title", "📡", AppRoute.RemotePlay),
-        // About left the settings tab strip: it is a read-only page, not a setting, and it sat in
-        // the tab row costing a slot on every settings visit.
-        DrawerItem("about.title", "ℹ️", AppRoute.About),
+    val advanced = listOf(
+        DrawerItem("core.settings.title", Glyph.Dot, AppRoute.CoreSettings),
+        DrawerItem("action.launchGame", Glyph.Dot, onAction = { MainActivityRuntime.promptLaunchGame(); onDismiss() }, label = "Launch a file"),
+        DrawerItem("bios.boot.title", Glyph.Dot, onAction = { MainActivityRuntime.startBios(); onDismiss() }),
+        DrawerItem("packages.title", Glyph.Dot, AppRoute.PackageInstaller),
+        DrawerItem("savestate.title.loadManage", Glyph.Dot, AppRoute.SaveManager()),
+        DrawerItem("tab.patches", Glyph.Dot, AppRoute.Settings(SettingsCategory.Patches)),
+        DrawerItem("mods.library.title", Glyph.Dot, AppRoute.ModLibrary),
+        DrawerItem("underclock.title", Glyph.Dot, AppRoute.Underclocking),
+        DrawerItem("trophies.title", Glyph.Dot, AppRoute.Trophies),
+        DrawerItem("rpcn.screen.title", Glyph.Dot, AppRoute.Rpcn),
+        DrawerItem("friends.title", Glyph.Dot, AppRoute.Friends),
+        DrawerItem("remoteplay.title", Glyph.Dot, AppRoute.RemotePlay),
     )
-    // Exit gets its own trailing section. It was briefly filed under ABOUT, next to the Discord and
-    // GitHub links, where nobody would think to look for "quit".
-    val session = listOf(
-        DrawerItem("games.toolbar.exit", "⏻", iconRes = com.armsx2.R.drawable.ic_power,
-            iconTint = ExitRed, onAction = onExit),
+    val info = listOf(
+        DrawerItem("news.title", Glyph.News, AppRoute.News),
+        DrawerItem("about.github", Glyph.Link, onAction = { openExternalUrl(context, GithubUrl); onDismiss() }),
+        DrawerItem("about.title", Glyph.Info, AppRoute.About, label = "About"),
     )
+    val exit = DrawerItem("games.toolbar.exit", Glyph.Power, onAction = onExit)
+
+    // Settings and Patches share AppRoute.Settings: only the Patches row lights up on the Patches page.
+    fun isOn(item: DrawerItem): Boolean {
+        val d = item.destination ?: return false
+        if (!sameDestination(selected, d)) return false
+        if (d is AppRoute.Settings) {
+            val onPatches = (selected as? AppRoute.Settings)?.category == SettingsCategory.Patches
+            return (d.category == SettingsCategory.Patches) == onPatches
+        }
+        return true
+    }
+
+    val advancedOpen = androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    if (advanced.any(::isOn)) advancedOpen.value = true
 
     Column(
         Modifier
@@ -293,126 +272,259 @@ private fun DrawerContent(selected: AppRoute, onNavigate: (AppRoute) -> Unit, on
                     if (isLandscape) WindowInsetsSides.Bottom else WindowInsetsSides.Vertical,
                 ),
             )
-            .padding(horizontal = 8.dp, vertical = 16.dp),
+            .padding(start = 10.dp, end = 14.dp, top = 18.dp, bottom = 12.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            ArmsLogo(Modifier.weight(1f))
-            StatusChip(if (MainActivityRuntime.nativeReady.value) str("backend.driver.active") else str("memcard.status.coreStarting"))
+        DrawerHeader()
+        Spacer(Modifier.height(18.dp))
+
+        DrawerSection("Play")
+        play.forEach { DrawerRow(it, isOn(it), onNavigate = onNavigate) }
+
+        DrawerSection("Set up")
+        setup.forEach { DrawerRow(it, isOn(it), onNavigate = onNavigate) }
+
+        // Advanced: one row that folds the PS3 tools in and out.
+        val toggle = { advancedOpen.value = !advancedOpen.value }
+        DrawerRowShell(
+            controllerId = "drawer.advanced",
+            selected = false,
+            onClick = toggle,
+        ) { color ->
+            LineGlyph(Glyph.More, color)
+            Text("Advanced", color = color, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text(
+                if (advancedOpen.value) "−" else "+",
+                color = if (advancedOpen.value) CamRed else color.copy(alpha = 0.6f),
+                fontSize = 20.sp,
+                fontFamily = CamDisplay,
+            )
         }
-        Spacer(Modifier.height(20.dp))
-        DrawerSection(str("games.section.library"), primary, selected, onNavigate, focusFirst = true)
+        AnimatedVisibility(advancedOpen.value) {
+            Column(Modifier.padding(start = 14.dp)) {
+                advanced.forEach { DrawerRow(it, isOn(it), compact = true, onNavigate = onNavigate) }
+            }
+        }
+
+        DrawerSection("Info")
+        info.forEach { DrawerRow(it, isOn(it), onNavigate = onNavigate) }
+
+        Spacer(Modifier.height(10.dp))
+        HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+        Spacer(Modifier.height(6.dp))
+        DrawerRow(exit, false, accent = ExitRed, onNavigate = onNavigate)
+
         Spacer(Modifier.height(14.dp))
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
-        Spacer(Modifier.height(14.dp))
-        DrawerSection(str("ra.options.header"), managers, selected, onNavigate)
-        Spacer(Modifier.height(14.dp))
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
-        Spacer(Modifier.height(14.dp))
-        DrawerSection(str("about.section.header"), about, selected, onNavigate)
-        Spacer(Modifier.height(14.dp))
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
-        Spacer(Modifier.height(14.dp))
-        DrawerSection(str("games.section.app"), session, selected, onNavigate)
+        Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            DrawerHint("A", "Select")
+            DrawerHint("B", "Close")
+        }
+    }
+}
+
+/** The cabinet's wordmark and version, and whether the core is up. */
+@Composable
+private fun DrawerHeader() {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Row {
+                Text("cAm", color = CamRed, fontSize = 26.sp, lineHeight = 28.sp, fontFamily = CamDisplay)
+                Text("SX3", color = Color.White, fontSize = 26.sp, lineHeight = 28.sp, fontFamily = CamDisplay)
+            }
+            Text(
+                "v${com.armsx2.BuildConfig.VERSION_NAME}",
+                color = Color.White.copy(alpha = 0.4f),
+                fontSize = 10.sp,
+                letterSpacing = 1.sp,
+            )
+        }
+        val ready = MainActivityRuntime.nativeReady.value
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(7.dp).background(
+                    if (ready) Color(0xFF3DDC84) else Color(0xFFFFB020),
+                    androidx.compose.foundation.shape.CircleShape,
+                ),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                if (ready) "Ready" else "Starting…",
+                color = Color.White.copy(alpha = 0.55f),
+                fontSize = 11.sp,
+                fontFamily = CamDisplay,
+            )
+        }
     }
 }
 
 @Composable
-private fun DrawerSection(
-    title: String,
-    items: List<DrawerItem>,
-    selected: AppRoute,
-    onNavigate: (AppRoute) -> Unit,
-    focusFirst: Boolean = false,
-) {
+private fun DrawerSection(title: String) {
     Text(
         title.uppercase(),
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        letterSpacing = 1.2.sp,
-        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+        color = CamRed,
+        fontSize = 11.sp,
+        fontFamily = CamDisplay,
+        letterSpacing = 1.8.sp,
+        modifier = Modifier.padding(start = 14.dp, top = 14.dp, bottom = 4.dp),
     )
-    items.forEachIndexed { index, item ->
-        DrawerRow(
-            // Keyed by titleKey, NOT by the destination class: SettingsControllerNav keys both
-            // register() and setPosition() by this id, so two rows sharing one id collapse into a
-            // single entry at whichever row composed last -- and the other becomes unreachable by
-            // controller while still clickable by touch. Settings and Patches are both
-            // AppRoute.Settings, which is exactly how the Settings row went missing from pad nav
-            // (it jumped Trophies -> All Core Settings). titleKeys are unique per row.
-            controllerId = "drawer.${item.titleKey}",
-            title = str(item.titleKey),
-            glyph = item.glyph,
-            iconRes = item.iconRes,
-            iconTint = item.iconTint,
-            friendsBadge = item.friendsBadge,
-            rpcnAvatar = item.rpcnAvatar,
-            xmbWave = item.xmbWave,
-            selected = item.destination != null && sameDestination(selected, item.destination),
-            onClick = { item.onAction?.invoke() ?: item.destination?.let(onNavigate) },
-        )
+}
+
+@Composable
+private fun DrawerHint(key: String, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(key, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.width(5.dp))
+        Text(label, color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp)
     }
 }
 
 @Composable
 private fun DrawerRow(
+    item: DrawerItem,
+    selected: Boolean,
+    onNavigate: (AppRoute) -> Unit,
+    compact: Boolean = false,
+    accent: Color? = null,
+) {
+    // Keyed by titleKey, NOT by the destination: Settings and Patches are both AppRoute.Settings,
+    // and two rows sharing one controller id collapse into one (the other becomes unreachable by pad).
+    DrawerRowShell(
+        controllerId = "drawer.${item.titleKey}",
+        selected = selected,
+        compact = compact,
+        onClick = { item.onAction?.invoke() ?: item.destination?.let(onNavigate) },
+    ) { color ->
+        val c = accent ?: color
+        if (item.glyph == Glyph.Wave) {
+            Box(Modifier.width(26.dp), contentAlignment = Alignment.CenterStart) {
+                com.armsx2.ui.xmb.XmbWaveIcon(Modifier.size(22.dp))
+            }
+        } else {
+            LineGlyph(item.glyph, if (selected) CamRed else c, small = compact)
+        }
+        Text(
+            item.label ?: str(item.titleKey),
+            color = c,
+            style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+        )
+    }
+}
+
+/** One row: a red bar and a faint plate when it is the current screen. */
+@Composable
+private fun DrawerRowShell(
     controllerId: String,
-    title: String,
-    glyph: String,
-    iconRes: Int? = null,
-    // Null tints the icon like the row's text. Only the trophy wants a fixed brand colour;
-    // the About rows' marks must follow the row so they don't render gold.
-    iconTint: Color? = null,
-    friendsBadge: Boolean = false,
-    rpcnAvatar: Boolean = false,
-    xmbWave: Boolean = false,
     selected: Boolean,
     onClick: () -> Unit,
+    compact: Boolean = false,
+    content: @Composable androidx.compose.foundation.layout.RowScope.(Color) -> Unit,
 ) {
-    val contentColor = when {
-        selected -> MaterialTheme.colorScheme.onPrimaryContainer
-        else -> MaterialTheme.colorScheme.onSurface
-    }
+    val color = if (selected) Color.White else Color.White.copy(alpha = 0.78f)
     Surface(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
-            .controllerFocusable(controllerId, RoundedCornerShape(18.dp), onConfirm = onClick),
-        shape = RoundedCornerShape(18.dp),
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp)
+            .controllerFocusable(controllerId, RoundedCornerShape(6.dp), onConfirm = onClick),
+        shape = RoundedCornerShape(6.dp),
+        color = if (selected) Color.White.copy(alpha = 0.07f) else Color.Transparent,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (iconRes != null) {
-                Box(Modifier.width(32.dp), contentAlignment = Alignment.Center) {
-                    Icon(painterResource(iconRes), contentDescription = null, tint = iconTint ?: contentColor, modifier = Modifier.size(24.dp))
-                }
-            } else if (xmbWave) {
-                Box(Modifier.width(32.dp), contentAlignment = Alignment.CenterStart) {
-                    com.armsx2.ui.xmb.XmbWaveIcon(Modifier.size(26.dp))
-                }
-            } else if (rpcnAvatar) {
-                // The glyph until the picture is read, and for good without the firmware
-                val avatar = com.armsx2.ui.settings.rememberDefaultAvatar()
-                Box(Modifier.width(32.dp), contentAlignment = Alignment.CenterStart) {
-                    if (avatar != null) {
-                        androidx.compose.foundation.Image(avatar, contentDescription = null, modifier = Modifier.size(28.dp))
-                    } else {
-                        Text(glyph, color = contentColor, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            modifier = Modifier
+                .drawBehind {
+                    if (selected) {
+                        val w = 3.dp.toPx()
+                        val inset = size.height * 0.22f
+                        drawRect(CamRed, topLeft = Offset(0f, inset), size = Size(w, size.height - inset * 2))
                     }
                 }
-            } else if (friendsBadge) {
-                Box(Modifier.width(32.dp)) {
-                    Text(glyph, color = contentColor, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    com.armsx2.ui.friends.FriendsCountBadge(
-                        Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-6).dp),
-                    )
-                }
-            } else {
-                Text(glyph, color = contentColor, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(32.dp))
+                .padding(horizontal = 14.dp, vertical = if (compact) 8.dp else 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) { content(color) }
+    }
+}
+
+/** Flat line glyphs for the menu, drawn rather than emoji: they take the row's colour. */
+private enum class Glyph { Games, Wave, Settings, Pad, Folder, Disc, More, Dot, News, Link, Info, Power }
+
+@Composable
+private fun LineGlyph(glyph: Glyph, color: Color, small: Boolean = false) {
+    val box = if (small) 18.dp else 22.dp
+    androidx.compose.foundation.Canvas(Modifier.width(26.dp).height(box)) {
+        val s = size.height
+        val ox = (size.width - s) / 2f
+        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.6.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        fun p(x: Float, y: Float) = Offset(ox + x * s, y * s)
+        fun line(x1: Float, y1: Float, x2: Float, y2: Float) =
+            drawLine(color, p(x1, y1), p(x2, y2), strokeWidth = stroke.width, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        when (glyph) {
+            Glyph.Games -> {
+                // Arcade stick: a ball top on a shaft, on a base.
+                drawCircle(color, radius = s * 0.17f, center = p(0.5f, 0.26f), style = stroke)
+                line(0.5f, 0.43f, 0.5f, 0.68f)
+                drawRoundRect(color, topLeft = p(0.1f, 0.68f), size = Size(s * 0.8f, s * 0.22f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(s * 0.06f), style = stroke)
             }
-            Text(title, color = contentColor, style = MaterialTheme.typography.titleMedium)
+            Glyph.Settings -> {
+                // Three sliders.
+                for ((i, k) in listOf(0.3f, 0.7f, 0.45f).withIndex()) {
+                    val y = 0.22f + i * 0.28f
+                    line(0.08f, y, 0.92f, y)
+                    drawCircle(color, radius = s * 0.09f, center = p(k, y))
+                }
+            }
+            Glyph.Pad -> {
+                drawRoundRect(color, topLeft = p(0.04f, 0.26f), size = Size(s * 0.92f, s * 0.5f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(s * 0.22f), style = stroke)
+                line(0.22f, 0.51f, 0.40f, 0.51f)
+                line(0.31f, 0.42f, 0.31f, 0.60f)
+                drawCircle(color, radius = s * 0.05f, center = p(0.66f, 0.45f))
+                drawCircle(color, radius = s * 0.05f, center = p(0.77f, 0.57f))
+            }
+            Glyph.Folder -> {
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(ox + 0.06f * s, 0.84f * s)
+                    lineTo(ox + 0.06f * s, 0.18f * s)
+                    lineTo(ox + 0.38f * s, 0.18f * s)
+                    lineTo(ox + 0.48f * s, 0.30f * s)
+                    lineTo(ox + 0.94f * s, 0.30f * s)
+                    lineTo(ox + 0.94f * s, 0.84f * s)
+                    close()
+                }
+                drawPath(path, color, style = stroke)
+            }
+            Glyph.Disc -> {
+                drawCircle(color, radius = s * 0.42f, center = p(0.5f, 0.5f), style = stroke)
+                drawCircle(color, radius = s * 0.10f, center = p(0.5f, 0.5f), style = stroke)
+            }
+            Glyph.More -> {
+                for (x in listOf(0.2f, 0.5f, 0.8f)) drawCircle(color, radius = s * 0.08f, center = p(x, 0.5f))
+            }
+            Glyph.Dot -> drawRect(color.copy(alpha = 0.6f), topLeft = p(0.42f, 0.42f), size = Size(s * 0.16f, s * 0.16f))
+            Glyph.News -> {
+                drawRoundRect(color, topLeft = p(0.1f, 0.12f), size = Size(s * 0.8f, s * 0.76f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(s * 0.08f), style = stroke)
+                line(0.26f, 0.34f, 0.74f, 0.34f)
+                line(0.26f, 0.5f, 0.74f, 0.5f)
+                line(0.26f, 0.66f, 0.56f, 0.66f)
+            }
+            Glyph.Link -> {
+                // Two linked rings.
+                drawRoundRect(color, topLeft = p(0.04f, 0.32f), size = Size(s * 0.5f, s * 0.36f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(s * 0.18f), style = stroke)
+                drawRoundRect(color, topLeft = p(0.46f, 0.32f), size = Size(s * 0.5f, s * 0.36f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(s * 0.18f), style = stroke)
+            }
+            Glyph.Info -> {
+                drawCircle(color, radius = s * 0.42f, center = p(0.5f, 0.5f), style = stroke)
+                drawCircle(color, radius = s * 0.04f, center = p(0.5f, 0.3f))
+                line(0.5f, 0.45f, 0.5f, 0.72f)
+            }
+            Glyph.Power -> {
+                drawArc(color, startAngle = -60f, sweepAngle = 300f, useCenter = false,
+                    topLeft = p(0.12f, 0.14f), size = Size(s * 0.76f, s * 0.76f), style = stroke)
+                line(0.5f, 0.06f, 0.5f, 0.46f)
+            }
+            Glyph.Wave -> Unit
         }
     }
 }
