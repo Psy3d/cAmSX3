@@ -110,7 +110,7 @@ fun DriverManagerSection() {
             delete = { driver ->
                 val wasSelected = InGameOverlay.settingsState.value.customDriverId == driver.id
                 CustomDriver.delete(driver)
-                if (wasSelected) selectDriver(null)
+                if (wasSelected) selectDriver(fallbackDriverId())
                 refreshInstalled()
             },
             busyId = busyId,
@@ -144,6 +144,36 @@ fun DriverManagerSection() {
             }
         }
 
+        // Games that pin a driver of their own win over this one, silently. Global settings only:
+        // say how many, and offer to put them all back on the global driver.
+        if (InGameOverlay.settingsScope.value == com.armsx2.config.SettingsScope.Global) {
+            val globalDriver = InGameOverlay.settingsState.value.customDriverId
+            var ownDriverGames by remember(globalDriver) {
+                mutableStateOf(runCatching { com.armsx2.config.ConfigStore.gamesWithOwnDriver() }.getOrDefault(0))
+            }
+            if (ownDriverGames > 0) {
+                val resetDone = str("backend.driver.perGameResetDone")
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            str("backend.driver.perGameCount").format(ownDriverGames),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        androidx.compose.material3.TextButton(onClick = {
+                            com.armsx2.config.ConfigStore.forgetPerGameDrivers()
+                            ownDriverGames = 0
+                            message = resetDone
+                        }) { Text(str("backend.driver.perGameReset")) }
+                    }
+                }
+            }
+        }
+
         // Adreno (Turnip on kgsl) or Mali (community PanVK builds on Arm's kbase). Elsewhere no
         // driver pack has a kernel interface to drive, and the list would be a trap. Say so
         // rather than let an install look like it took effect.
@@ -166,7 +196,7 @@ fun DriverManagerSection() {
         DriverRow(
             controllerId = "driver.system",
             title = str("backend.driver.systemVulkan"),
-            subtitle = str("renderer.orientation.device"),
+            subtitle = systemDriverSubtitle(),
             selected = InGameOverlay.settingsState.value.customDriverId.isBlank(),
             onClick = { selectDriver(null) },
         )
@@ -178,12 +208,12 @@ fun DriverManagerSection() {
                     .ifBlank { str("backend.driver.installed") },
                 selected = InGameOverlay.settingsState.value.customDriverId == driver.id,
                 onClick = { selectDriver(driver.id) },
-                onDelete = {
+                onDelete = if (isBuiltIn(driver)) null else ({
                     val wasSelected = InGameOverlay.settingsState.value.customDriverId == driver.id
                     CustomDriver.delete(driver)
-                    if (wasSelected) selectDriver(null)
+                    if (wasSelected) selectDriver(fallbackDriverId())
                     refreshInstalled()
-                },
+                }),
             )
         }
 
@@ -427,6 +457,24 @@ private fun selectDriver(id: String?) {
 private fun str0(key: String) = com.armsx2.i18n.I18n.get(key)
 
 /**
+ * The system driver's line in the picker. Always offered: on the Adreno parts the built-in ARMSX2
+ * Turnip drives it is not the recommended one (Qualcomm's driver is where the out-of-memory kills
+ * and most of the driver bug reports came from, and ARMSX3 is built and tested against Turnip),
+ * and it says so, but some devices run better on it (an Adreno 650 player lost 10-20 fps and got
+ * crashes on Turnip, #419), and hiding it left them no way back.
+ */
+/** The built-in ARMSX2 Turnip on a GPU it drives: the default, so it cannot be deleted. */
+private fun isBuiltIn(driver: CustomDriver.InstalledDriver): Boolean =
+    driver.id == CustomDriver.bundledId && CustomDriver.bundledApplies()
+
+/** What a deleted selected driver falls back to: the built-in Turnip where it applies. */
+private fun fallbackDriverId(): String? =
+    CustomDriver.bundledId.takeIf { CustomDriver.bundledApplies() }
+
+private fun systemDriverSubtitle(): String =
+    if (CustomDriver.bundledApplies()) str0("backend.driver.systemNotRecommended") else str0("renderer.orientation.device")
+
+/**
  * The Vulkan driver in the XMB: GPU Driver as a choice of the system's and every installed one
  * (Triangle on an installed one deletes it), Download Drivers by source, Import, and Turnip's
  * options once a custom driver is installed.
@@ -456,7 +504,8 @@ private fun XmbDriverNodes(
     val gpuRec = remember(gpuModel) { com.armsx2.GpuInfo.recommendation(gpuModel) }
     val recommended = "${str("backend.driver.gpuModel")} ${gpuModel ?: str("backend.driver.gpuUnknown")}   " +
         "${str("backend.driver.recommended")} ${gpuRec?.sourceLabel ?: str("backend.driver.recommendSystem")}"
-    val labels = listOf(system) + installed.map { it.name }
+    val systemLabel = if (CustomDriver.bundledApplies()) "$system (${str("backend.driver.systemNotRecommended")})" else system
+    val labels = listOf(systemLabel) + installed.map { it.name }
     val ids = listOf("") + installed.map { it.id }
     val selected = { ids.indexOf(InGameOverlay.settingsState.value.customDriverId).coerceAtLeast(0) }
     com.armsx2.ui.xmb.XmbCollected(
@@ -464,15 +513,35 @@ private fun XmbDriverNodes(
         com.armsx2.ui.xmb.XmbNode.Setting(
             "xmb.driver", title, c.icon,
             com.armsx2.ui.xmb.XmbEditor.Choice(labels, selected) { i -> selectDriver(ids.getOrNull(i)?.ifBlank { null }) },
-            { labels.getOrElse(selected()) { system } },
+            { labels.getOrElse(selected()) { systemLabel } },
             "$recommended   $desc",
         ),
     )
-    if (installed.isNotEmpty()) {
+    if (InGameOverlay.settingsScope.value == com.armsx2.config.SettingsScope.Global) {
+        val ownDriverGames = remember(InGameOverlay.settingsState.value.customDriverId) {
+            runCatching { com.armsx2.config.ConfigStore.gamesWithOwnDriver() }.getOrDefault(0)
+        }
+        if (ownDriverGames > 0) {
+            val resetTitle = str("backend.driver.perGameReset")
+            val countText = str("backend.driver.perGameCount").format(ownDriverGames)
+            com.armsx2.ui.xmb.XmbCollected(
+                c,
+                com.armsx2.ui.xmb.XmbNode.Action("xmb.driver.perGameReset", resetTitle, c.icon, countText) {
+                    com.armsx2.ui.xmb.XmbDialogs.target()?.let { x ->
+                        com.armsx2.ui.xmb.XmbDialogs.ask(x, resetTitle, countText, resetTitle, str0("action.cancel"), {
+                            com.armsx2.config.ConfigStore.forgetPerGameDrivers()
+                        }, {})
+                    }
+                },
+            )
+        }
+    }
+    val deletable = installed.filterNot(::isBuiltIn)
+    if (deletable.isNotEmpty()) {
         com.armsx2.ui.xmb.XmbCollected(
             c,
-            com.armsx2.ui.xmb.XmbNode.Folder("xmb.driver.installed", deleteTitle, c.icon, installed.joinToString { it.name }) {
-                installed.map { d ->
+            com.armsx2.ui.xmb.XmbNode.Folder("xmb.driver.installed", deleteTitle, c.icon, deletable.joinToString { it.name }) {
+                deletable.map { d ->
                     com.armsx2.ui.xmb.XmbNode.Action("xmb.driver.del.${d.id}", d.name, c.icon, listOf(d.vendor, d.version).filter(String::isNotBlank).joinToString(" \u00B7 ")) {
                         com.armsx2.ui.xmb.XmbDialogs.target()?.let { x ->
                             com.armsx2.ui.xmb.XmbDialogs.ask(x, deleteTitle, d.name, deleteTitle, str0("action.cancel"), { delete(d) }, {})

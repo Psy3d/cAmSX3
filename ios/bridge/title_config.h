@@ -563,6 +563,9 @@ namespace armsx3::bridge::title_config
 		// PS3 Native is the only limit mode that honours the game's vsync flip mode, so battles stop running at double speed.
 		{"BLUS31213", "Video:\n  Frame limit: PS3 Native\n"},
 		{"BLES01935", "Video:\n  Frame limit: PS3 Native\n"},
+		// Daytona USA (GitHub #410): flicker with the vertex cache on, or at 720x576.
+		{"NPUB30493", "Video:\n  Resolution: 1280x720\n  Frame limit: PS3 Native\n  Disable Vertex Cache: true\n"},
+		{"NPEB00630", "Video:\n  Resolution: 1280x720\n  Frame limit: PS3 Native\n  Disable Vertex Cache: true\n"},
 
 		// Battles hold 60 here; tied to the bundled "Field at 30 fps with a 60 fps limit" patch.
 		{"BLUS30903", "Video:\n  Frame limit: 60\n"},
@@ -682,6 +685,22 @@ namespace armsx3::bridge::title_config
 		{"BLES00783", "Core:\n  SPU Block Size: Mega\n  Stub PPU Traps: 20\n"},
 		{"BLJM67005", "Core:\n  SPU Block Size: Mega\n  Stub PPU Traps: 20\n"},
 		{"BCAS25005", "Core:\n  SPU Block Size: Mega\n  Stub PPU Traps: 20\n"},
+		// Ratchet & Clank: Full Frontal Assault / QForce: the RSX no longer waits for every occlusion result.
+		{"BCUS98380", "Video:\n  Relaxed ZCULL Sync: true\n"},
+		{"BCES01594", "Video:\n  Relaxed ZCULL Sync: true\n"},
+		{"NPUA80642", "Video:\n  Relaxed ZCULL Sync: true\n"},
+		{"NPEA00378", "Video:\n  Relaxed ZCULL Sync: true\n"},
+		{"BCES01626", "Video:\n  Relaxed ZCULL Sync: true\n"},
+		{"BCAS01594", "Video:\n  Relaxed ZCULL Sync: true\n"},
+		{"NPJA00089", "Video:\n  Relaxed ZCULL Sync: true\n"},
+		{"XCUS00001", "Video:\n  Relaxed ZCULL Sync: true\n"},
+		{"XCES00001", "Video:\n  Relaxed ZCULL Sync: true\n"},
+
+		// Super Mario Galaxy port: the star pointer reads depth back from video memory.
+		{"SMGP00001", "Video:\n  Write Depth Buffer: true\n"},
+
+		// sm64coopdx port: an online game, so the network is on for it.
+		{"COOPDX001", "Net:\n  Internet enabled: Connected\n"},
 
 		// Relaxed XFloat clears the graphical errors in its cutscenes.
 		{"BCUS98111", "Core:\n  SPU XFloat Accuracy: Relaxed\n"},

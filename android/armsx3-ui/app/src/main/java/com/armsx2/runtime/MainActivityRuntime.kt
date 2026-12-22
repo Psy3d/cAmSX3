@@ -1000,6 +1000,7 @@ open class MainActivityRuntime : ComponentActivity() {
                     android.widget.Toast.makeText(ctx, notice, android.widget.Toast.LENGTH_LONG).show()
                 }
             }
+
             // ANGLE or the system GLES driver, from this title's own settings. The launch path set it
             // from the global ones, and a per-game OpenGL + ANGLE pick has to win before the boot.
             ctx?.let { applyAngleEnv(it, resolved) }
@@ -2196,6 +2197,9 @@ open class MainActivityRuntime : ComponentActivity() {
         runCatching { com.armsx2.config.ConfigStore.migrateLowLatencyOff(applicationContext) }
         // One-time: Auto renderer removed, existing installs move to Vulkan.
         runCatching { com.armsx2.config.ConfigStore.migrateRendererVulkan() }
+        runCatching { com.armsx2.config.ConfigStore.moveCoreFieldsToAllCore() }
+        // Built-in ARMSX2 Turnip: unpacked so it is in the driver list. Never switched to on its own.
+        runCatching { com.armsx2.CustomDriver.adoptBundled(applicationContext) }
         // Steer the renderer's Auto resolution to Vulkan HW on Adreno (tile-memory framebuffer-fetch
         // fast path); Mali/others stay on OpenGL. Sets a native flag GSUtil::GetPreferredRenderer reads
         // before the GS starts, so an explicit GL/SW pick still wins. Re-asserted each launch.

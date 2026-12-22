@@ -131,6 +131,14 @@ object ConfigDatabase {
         "BLUS31213" to "Video:\n  Frame limit: PS3 Native\n",
         "BLES01935" to "Video:\n  Frame limit: PS3 Native\n",
 
+        // Daytona USA (GitHub #410): the road and cars flicker with the vertex cache on. RPCS3's
+        // forum fix for the US and EU releases, at default resolution and any scale: Disable
+        // Vertex Cache, and Frame limit PS3 Native. Resolution pinned to that default: a tester's
+        // 720x576 kept the flicker (and put the EU release in its 25 fps PAL mode in races), and
+        // 1280x720 fixed it.
+        "NPUB30493" to "Video:\n  Resolution: 1280x720\n  Frame limit: PS3 Native\n  Disable Vertex Cache: true\n",
+        "NPEB00630" to "Video:\n  Resolution: 1280x720\n  Frame limit: PS3 Native\n  Disable Vertex Cache: true\n",
+
         // Tales of Graces f (issue #210): the database's PS3 Native holds the field at 30 but lets battle
         // drop to 30 to 50 fps, where the PS3 holds 60, since a frame that misses its vblank by a little
         // waits a whole extra one. At 60 battle holds 60, and the bundled "Field at 30 fps with a 60 fps
@@ -380,6 +388,29 @@ object ConfigDatabase {
         "BLES00783" to "Core:\n  SPU Block Size: Mega\n  Stub PPU Traps: 20\n",
         "BLJM67005" to "Core:\n  SPU Block Size: Mega\n  Stub PPU Traps: 20\n",
         "BCAS25005" to "Core:\n  SPU Block Size: Mega\n  Stub PPU Traps: 20\n",
+
+        // Ratchet & Clank: Full Frontal Assault / QForce: Relaxed ZCULL Sync. The RSX stopped about 13
+        // times a frame to wait for every occlusion result (16 ms a frame on the Odin 3), so it dipped
+        // to 26-29 fps; relaxed, it holds its 30 with nothing drawn wrong (user, Odin 3, 12-20). Strict
+        // Rendering Mode from RPCS3's database stays on for the HUD meters.
+        "BCUS98380" to "Video:\n  Relaxed ZCULL Sync: true\n",
+        "BCES01594" to "Video:\n  Relaxed ZCULL Sync: true\n",
+        "NPUA80642" to "Video:\n  Relaxed ZCULL Sync: true\n",
+        "NPEA00378" to "Video:\n  Relaxed ZCULL Sync: true\n",
+        "BCES01626" to "Video:\n  Relaxed ZCULL Sync: true\n",
+        "BCAS01594" to "Video:\n  Relaxed ZCULL Sync: true\n",
+        "NPJA00089" to "Video:\n  Relaxed ZCULL Sync: true\n",
+        "XCUS00001" to "Video:\n  Relaxed ZCULL Sync: true\n",
+        "XCES00001" to "Video:\n  Relaxed ZCULL Sync: true\n",
+
+        // Super Mario Galaxy (Nebulega homebrew port): the star pointer reads the depth under it by copying
+        // depth pixels out of video memory, so the depth buffer has to be written back for it to see
+        // anything; without it the pointer could not grab blue stars or collect star bits.
+        "SMGP00001" to "Video:\n  Write Depth Buffer: true\n",
+
+        // sm64coopdx (PS3 port): an online game, so it starts with the network on. The app keeps the
+        // network off otherwise, and the lobby list would stay empty. A per-game choice still wins.
+        "COOPDX001" to "Net:\n  Internet enabled: Connected\n",
 
         // God of War III: SPU XFloat Accuracy Relaxed. At the default (Approximate) its cutscenes
         // render with graphical errors, and Relaxed clears them (user, Odin 3, 11-06). Relaxed keeps
