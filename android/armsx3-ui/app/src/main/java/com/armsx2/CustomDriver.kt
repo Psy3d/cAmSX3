@@ -133,8 +133,6 @@ object CustomDriver {
     private const val BUNDLED_TAG = "axfl3-011"
     private const val BUNDLED_ASSET_NAME = "turnip-axfl3-011-android.zip"
     private const val BUNDLED_ASSET = "drivers/$BUNDLED_ASSET_NAME"
-    private const val KEY_BUNDLED_ADOPTED = "driver.bundled.adopted"
-    private const val KEY_BUNDLED_LAST = "driver.bundled.lastId"
 
     /** Id of the built-in pack. */
     val bundledId: String = makeId("$ARMSX2_TURNIP_PREFIX-$BUNDLED_TAG", BUNDLED_ASSET_NAME)
@@ -162,17 +160,9 @@ object CustomDriver {
             Log.w(TAG, "built-in Turnip could not be unpacked")
             return
         }
-        val prefs = MainActivityRuntime.prefs
-        val global = com.armsx2.config.ConfigStore.loadGlobal()
-        val current = global.customDriverId
-        val olderTurnip = current != bundledId && current.startsWith("$ARMSX2_TURNIP_PREFIX-")
-        val adopt = if (!prefs.getBoolean(KEY_BUNDLED_ADOPTED, false)) current.isBlank() || olderTurnip
-        else prefs.getString(KEY_BUNDLED_LAST, null) != bundledId && olderTurnip
-        if (adopt) {
-            com.armsx2.config.ConfigStore.saveGlobal(global.copy(customDriverId = bundledId))
-            Log.i(TAG, "global driver: '${current.ifBlank { "system" }}' -> built-in $bundledId")
-        }
-        prefs.edit().putBoolean(KEY_BUNDLED_ADOPTED, true).putString(KEY_BUNDLED_LAST, bundledId).apply()
+        // cAmSX3: unpacked so it can be picked offline, and nothing more. ARMSX3 makes it the global
+        // driver here; the driver is the player's choice in cAmSX3, because Turnip builds glitched
+        // Gundam and Deadstorm Pirates on the Odin 3 where the system driver was clean.
     }
 
     /** Whether the installed pack [id] came from the source labelled [sourceLabel]. False for

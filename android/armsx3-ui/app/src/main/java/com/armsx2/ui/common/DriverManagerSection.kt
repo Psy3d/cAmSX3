@@ -463,16 +463,15 @@ private fun str0(key: String) = com.armsx2.i18n.I18n.get(key)
  * and it says so, but some devices run better on it (an Adreno 650 player lost 10-20 fps and got
  * crashes on Turnip, #419), and hiding it left them no way back.
  */
-/** The built-in ARMSX2 Turnip on a GPU it drives: the default, so it cannot be deleted. */
+/** The built-in ARMSX2 Turnip on a GPU it drives: it comes with the app, so it cannot be deleted. */
 private fun isBuiltIn(driver: CustomDriver.InstalledDriver): Boolean =
     driver.id == CustomDriver.bundledId && CustomDriver.bundledApplies()
 
-/** What a deleted selected driver falls back to: the built-in Turnip where it applies. */
-private fun fallbackDriverId(): String? =
-    CustomDriver.bundledId.takeIf { CustomDriver.bundledApplies() }
+/** What a deleted selected driver falls back to: the system driver. */
+private fun fallbackDriverId(): String? = null
 
 private fun systemDriverSubtitle(): String =
-    if (CustomDriver.bundledApplies()) str0("backend.driver.systemNotRecommended") else str0("renderer.orientation.device")
+    str0("renderer.orientation.device")
 
 /**
  * The Vulkan driver in the XMB: GPU Driver as a choice of the system's and every installed one
@@ -504,7 +503,7 @@ private fun XmbDriverNodes(
     val gpuRec = remember(gpuModel) { com.armsx2.GpuInfo.recommendation(gpuModel) }
     val recommended = "${str("backend.driver.gpuModel")} ${gpuModel ?: str("backend.driver.gpuUnknown")}   " +
         "${str("backend.driver.recommended")} ${gpuRec?.sourceLabel ?: str("backend.driver.recommendSystem")}"
-    val systemLabel = if (CustomDriver.bundledApplies()) "$system (${str("backend.driver.systemNotRecommended")})" else system
+    val systemLabel = system
     val labels = listOf(systemLabel) + installed.map { it.name }
     val ids = listOf("") + installed.map { it.id }
     val selected = { ids.indexOf(InGameOverlay.settingsState.value.customDriverId).coerceAtLeast(0) }

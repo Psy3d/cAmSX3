@@ -19,6 +19,8 @@ if not defined NDK_VERSION set "NDK_VERSION=29.0.14206865"
 if not defined CMAKE_VERSION set "CMAKE_VERSION=3.30.5"
 if not defined ANDROID_API set "ANDROID_API=33"
 if not defined ARM_MARCH set "ARM_MARCH=armv8.2-a+dotprod+fp16"
+rem ThinLTO, as in ARMSX3's own release builds. USE_LTO=OFF links in seconds, for quick test builds.
+if not defined USE_LTO set "USE_LTO=ON"
 
 set "NDK=%SDK%\ndk\%NDK_VERSION%"
 set "CM=%SDK%\cmake\%CMAKE_VERSION%\bin"
@@ -60,7 +62,7 @@ if not defined PYTHON_EXE (echo Python 3 not found 1>&2 & exit /b 1)
   -DWITH_LLVM=ON ^
   -DBUILD_LLVM=ON ^
   -DSTATIC_LINK_LLVM=ON ^
-  -DUSE_LTO=OFF ^
+  -DUSE_LTO=%USE_LTO% ^
   -DASMJIT_NO_SHM_OPEN=ON ^
   -DARMSX3_ARM_MARCH=%ARM_MARCH% ^
   -DPython3_EXECUTABLE="%PYTHON_EXE%" ^

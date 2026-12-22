@@ -910,7 +910,10 @@ VKGSRender::VKGSRender(rsx::context* ctx, rsx::display_output* output) noexcept 
 	// contexts share one ringbuffer and run one after the other, so the gain is fewer passes, not
 	// overlap. Turned on by itself for this case (no setting): with any other Turnip pack the
 	// graphics family has one queue and nothing below changes.
-	const bool turnip_spare_gfx_queue = vk::get_driver_vendor() == vk::driver_vendor::TURNIP &&
+	// cAmSX3: ARMSX3_SPARE_QUEUE=0 in driver_env.txt turns it off, to compare the two.
+	const char* const spare_queue_env = std::getenv("ARMSX3_SPARE_QUEUE");
+	const bool turnip_spare_gfx_queue = !(spare_queue_env && spare_queue_env[0] == '0') &&
+		vk::get_driver_vendor() == vk::driver_vendor::TURNIP &&
 		m_device->transfer_queue_is_spare_graphics_queue();
 
 	// Async compute and related operations
