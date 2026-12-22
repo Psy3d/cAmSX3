@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -87,30 +88,52 @@ private const val RECENT_LIMIT = 10
 /** PlayStation blue, lifted for a near-black background: the system label of PS3 games. */
 val Ps3Blue = Color(0xFF3D9BFF)
 
-/** The Namco cAm set: title ID -> (control type, key controls). */
 /** Russo One (SIL OFL, docs/licenses/RussoOne-OFL.txt): the cabinet's display face. One weight only. */
 val CamDisplay = androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(com.armsx2.R.font.russo_one))
 
 object CamGames {
-    data class Info(val kind: String, val controls: String)
+    data class Info(val kind: String, val controls: List<Control>)
 
-    private const val FIGHT = "D-pad move · X Y A B = 1 2 3 4 · RB = 5"
-    private const val GUN = "Left stick aim · LT fire · LB start · 2P on right stick / RT"
+    /**
+     * One control on the home screen: what it does, and which pad buttons do it. [actions] are
+     * ArcadeControls keys, so a button the player moved shows where it is now; [fixed] is for the
+     * sticks and the D-pad. [player2] starts the second player's row.
+     */
+    data class Control(val label: String, val actions: List<String> = emptyList(), val fixed: String? = null, val player2: Boolean = false)
 
+    private fun on(label: String, vararg actions: String) = Control(label, actions.toList())
+    private fun fixed(pad: String, label: String) = Control(label, fixed = pad)
+
+    private val FIGHT = listOf(fixed("D-pad", "Move")) + (1..5).map { on("$it", "b$it") } + on("Start", "start")
+    private val GUN = listOf(
+        fixed("LS", "Aim"), on("Fire", "p1fire"), on("Start", "p1start"),
+    )
+    private val GUN2 = listOf(
+        Control("2P aim", fixed = "RS", player2 = true),
+        Control("2P fire", listOf("p2fire"), player2 = true),
+        Control("2P start", listOf("p2start"), player2 = true),
+    )
+
+    /** The Namco cAm set: title ID -> control type and key controls. */
     val all: Map<String, Info> = mapOf(
         "T6AR00000" to Info("Arcade Fighter", FIGHT),
         "T6BR00000" to Info("Arcade Fighter", FIGHT),
         "TTT2A0000" to Info("Arcade Fighter", FIGHT),
         "TTT2U0000" to Info("Arcade Fighter", FIGHT),
-        "DBZBR0000" to Info("Arcade Fighter", "D-pad · X Y A B RB = 1–5 · LB = card"),
-        "EXVSFB000" to Info("Arcade Versus", "D-pad lever · X shoot · Y melee · RB jump · A search"),
-        "TAIKOGRN0" to Info("Arcade Rhythm", "X / A = Don · LB / RB = Ka"),
-        "RZST00000" to Info("Arcade Gun · pedal", "Left stick aim · RT fire · LT pedal"),
-        "DPSE00000" to Info("Arcade Gun · wheel", "$GUN · spin stick = wheel"),
-        "DE4D00000" to Info("Arcade Gun", "$GUN · Y = 2D / 3D"),
-        "SZAKB0000" to Info("Arcade Gun", GUN),
+        "DBZBR0000" to Info("Arcade Fighter", FIGHT + on("Card", "card")),
+        "EXVSFB000" to Info(
+            "Arcade Versus",
+            listOf(
+                fixed("D-pad", "Lever"), on("Shoot", "shoot"), on("Melee", "melee"), on("Jump", "jump"),
+                on("Search", "search"), on("Card", "card"), on("Start", "start"),
+            ),
+        ),
+        "TAIKOGRN0" to Info("Arcade Rhythm", listOf(on("Don", "donL", "donR"), on("Ka", "kaL", "kaR"), on("Start", "start"))),
+        "RZST00000" to Info("Arcade Gun · pedal", listOf(fixed("LS", "Aim"), on("Fire", "fire"), on("Pedal", "pedal"), on("Start", "p1start"))),
+        "DPSE00000" to Info("Arcade Gun · wheel", GUN + fixed("LS", "Spin = wheel") + GUN2),
+        "DE4D00000" to Info("Arcade Gun", GUN + on("2D / 3D", "mode3d") + GUN2),
+        "SZAKB0000" to Info("Arcade Gun", GUN + GUN2),
     )
-
     fun isCam(game: GameInfo): Boolean = info(game) != null
 
     /**
@@ -322,7 +345,6 @@ fun CabinetHome(
     val section = CabinetState.section.value
     val games = CabinetState.gamesOf(section)
     val index = CabinetState.indexOf(section).intValue
-    val selected = games.getOrNull(index)
     val sections = CabinetState.available()
 
     // No games anywhere (not just none in this section): the whole screen says so and offers
@@ -340,8 +362,37 @@ fun CabinetHome(
     }
     CabinetState.emptyAction = null
 
+    Box(Modifier.fillMaxSize()) {
+        CabinetScreen(
+            section = section,
+            sections = sections,
+            games = games,
+            index = index,
+            scanning = state.scanning,
+            initialized = state.initialized,
+            onOpenGameSettings = onOpenGameSettings,
+        )
+        CabinetState.nameEditor.value?.let { g ->
+            PlayerNameDialog(g) { CabinetState.nameEditor.value = null }
+        }
+    }
+}
+
+/** The cabinet as drawn: no scanning, no view model. */
+@Composable
+internal fun CabinetScreen(
+    section: CabinetSection,
+    sections: List<CabinetSection>,
+    games: List<GameInfo>,
+    index: Int,
+    scanning: Boolean,
+    initialized: Boolean,
+    onOpenGameSettings: (GameInfo) -> Unit,
+) {
+    val selected = games.getOrNull(index)
     Box(Modifier.fillMaxSize().background(Ink)) {
-        // Backdrop: the selected game's own art, blurred and darkened.
+        // Backdrop: the selected game's own art, blurred, brightest behind the art itself and
+        // falling to near-black under the text and the strip.
         AnimatedContent(
             targetState = selected,
             transitionSpec = { fadeIn(tween(350)) togetherWith fadeOut(tween(350)) },
@@ -352,79 +403,88 @@ fun CabinetHome(
                     model = g.discIconFile ?: g.coverModel,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().blur(36.dp).graphicsLayer { alpha = 0.55f },
+                    modifier = Modifier.fillMaxSize().blur(48.dp).graphicsLayer { alpha = 0.75f },
                 )
             }
         }
         Box(
             Modifier.fillMaxSize().background(
+                Brush.horizontalGradient(0f to Ink.copy(alpha = 0.10f), 0.5f to Ink.copy(alpha = 0.45f), 1f to Ink.copy(alpha = 0.72f)),
+            ),
+        )
+        Box(
+            Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
-                    0f to Ink.copy(alpha = 0.55f),
-                    0.55f to Ink.copy(alpha = 0.35f),
-                    1f to Ink.copy(alpha = 0.92f),
+                    0f to Ink.copy(alpha = 0.80f),
+                    0.22f to Ink.copy(alpha = 0.25f),
+                    0.60f to Ink.copy(alpha = 0.45f),
+                    1f to Ink.copy(alpha = 0.96f),
                 ),
             ),
         )
 
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val h = maxHeight
-            // 4:3-ish screens (Retroid Pocket Nova, 640x480 dp) get a compact layout: a two-row
-            // header, tighter facts and smaller tiles. 16:9 (Odin 3) keeps the original layout.
+            // 4:3-ish screens (640x480 dp) get a compact layout: a two-row header, tighter facts
+            // and smaller tiles.
             val compact = maxWidth / maxHeight < 1.6f
             Column(Modifier.fillMaxSize()) {
                 if (compact) TopBarCompact(section, sections) else TopBar(section, sections)
 
-                // Hero: big art on the left, what the game is on the right.
+                // Hero: big art on the left, what the game is and how it plays on the right.
                 Row(
-                    Modifier.fillMaxWidth().height(h * (if (compact) 0.44f else 0.47f)).padding(horizontal = 28.dp),
+                    Modifier.fillMaxWidth().weight(1f).padding(horizontal = 28.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (selected != null) {
-                        Box(
-                            Modifier.weight(1.15f).fillMaxHeight().padding(vertical = 10.dp),
-                            contentAlignment = Alignment.CenterStart,
-                        ) {
+                        // A fixed share of the width, so the text starts right beside the art.
+                        BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                            val artWidth = minOf(maxWidth, (maxHeight - 20.dp) * (320f / 176f))
                             Box(
                                 Modifier
-                                    .aspectRatio(320f / 176f, matchHeightConstraintsFirst = true)
+                                    .width(artWidth)
+                                    .aspectRatio(320f / 176f)
+                                    .shadow(18.dp, RoundedCornerShape(14.dp))
                                     .clip(RoundedCornerShape(14.dp))
-                                    .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)), RoundedCornerShape(14.dp))
+                                    .background(Ink)
+                                    .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)), RoundedCornerShape(14.dp))
                                     .tap { CabinetState.play(selected) },
-                            ) { GameArt(selected) }
+                            ) {
+                                AnimatedContent(
+                                    targetState = selected,
+                                    transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(200)) },
+                                    label = "cabinet-hero",
+                                ) { GameArt(it) }
+                            }
                         }
-                        Spacer(Modifier.width(if (compact) 20.dp else 28.dp))
+                        Spacer(Modifier.width(if (compact) 20.dp else 30.dp))
                         GameFacts(selected, Modifier.weight(1f), compact)
                     } else {
-                        EmptyCabinet(scanning = state.scanning || !state.initialized)
+                        EmptyCabinet(scanning = scanning || !initialized)
                     }
                 }
 
-                Spacer(Modifier.weight(1f))
                 Marquees(
+                    section = section,
                     games = games,
                     selectedIndex = index,
-                    tileHeight = h * (if (compact) 0.19f else 0.24f),
+                    tileHeight = h * (if (compact) 0.155f else 0.185f),
                     onTap = { i ->
                         if (i == index) games.getOrNull(i)?.let(CabinetState::play) else CabinetState.select(i)
                     },
                     onLongPress = { i -> games.getOrNull(i)?.let(onOpenGameSettings) },
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(6.dp))
                 HintBar(
                     position = if (games.isEmpty()) "" else "${index + 1} / ${games.size}",
-                    multiSection = sections.size > 1,
-                    scanning = state.scanning,
+                    scanning = scanning,
                     autoFireId = selected?.let(CamGames::id)?.takeIf(com.armsx3.AutoFire::supports),
                     cardName = selected?.let(CamGames::id)?.let(com.armsx3.PlayerName::supports) == true,
                 )
             }
         }
-        CabinetState.nameEditor.value?.let { g ->
-            PlayerNameDialog(g) { CabinetState.nameEditor.value = null }
-        }
     }
 }
-
 /**
  * Logo + version on the left, the section tabs centred on the screen between LB / RB bumper
  * glyphs (the shoulders switch sections), battery on the right. The tab group sits midway
@@ -626,6 +686,8 @@ private fun GameArt(game: GameInfo) {
             model = icon,
             contentDescription = game.title,
             contentScale = ContentScale.Crop,
+            // ICON0 is 320x176 and the hero shows it at over twice that.
+            filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
             modifier = Modifier.fillMaxSize(),
         )
     } else {
@@ -633,99 +695,166 @@ private fun GameArt(game: GameInfo) {
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun GameFacts(game: GameInfo, modifier: Modifier, compact: Boolean = false) {
     val info = CamGames.info(game)
+    val id = CamGames.id(game)
     Column(modifier) {
         Text(
             (info?.kind ?: "PlayStation 3").uppercase(),
             // Namco red for the cAm set, PlayStation blue for PS3 games.
             color = if (info != null) CamRed else Ps3Blue,
-            fontSize = if (compact) 12.sp else 14.sp,
+            fontSize = if (compact) 12.sp else 13.sp,
             fontFamily = CamDisplay,
             letterSpacing = 1.5.sp,
         )
-        Spacer(Modifier.height(if (compact) 4.dp else 6.dp))
+        Spacer(Modifier.height(if (compact) 2.dp else 4.dp))
         Text(
             game.displayTitle(false),
             color = Color.White,
-            fontSize = if (compact) 24.sp else 32.sp,
-            lineHeight = if (compact) 28.sp else 38.sp,
+            fontSize = if (compact) 22.sp else 30.sp,
+            lineHeight = if (compact) 26.sp else 35.sp,
             fontFamily = CamDisplay,
-            maxLines = if (compact) 2 else 3,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        Spacer(Modifier.height(if (compact) 8.dp else 10.dp))
-        if (info != null) {
-            Text(
-                info.controls,
-                color = Color.White.copy(alpha = 0.72f),
-                fontSize = if (compact) 12.sp else 14.sp,
-                lineHeight = if (compact) 16.sp else 20.sp,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                // Gun games: RS click flips Always fire in play (com.armsx3.AutoFire.IN_GAME_KEY).
-                if (com.armsx3.AutoFire.supports(CamGames.id(game)))
-                    "Back = Test · LS click = Coin · RS click = Auto Fire"
-                else "Back = Test · LS click = Coin · RS click = Service",
-                color = Color.White.copy(alpha = 0.45f),
-                fontSize = if (compact) 11.sp else 13.sp,
-                lineHeight = if (compact) 15.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
-            )
-            com.armsx3.AutoFire.revision.intValue
-            if (com.armsx3.AutoFire.enabled(CamGames.id(game))) {
-                Spacer(Modifier.height(if (compact) 6.dp else 8.dp))
-                Text(
-                    "AUTO FIRE ON",
-                    color = CamRed,
-                    fontSize = if (compact) 11.sp else 13.sp,
-                    fontFamily = CamDisplay,
-                    letterSpacing = 1.5.sp,
-                )
-            }
-        } else {
-            game.serial?.let { Text(it, color = Color.White.copy(alpha = 0.45f), fontSize = 13.sp) }
+        Spacer(Modifier.height(if (compact) 8.dp else 12.dp))
+        if (info == null || id == null) {
+            game.serial?.let { Text(it, color = Color.White.copy(alpha = 0.55f), fontSize = 13.sp) }
+            return@Column
         }
+        val context = androidx.compose.ui.platform.LocalContext.current
+        com.armsx3.ArcadeControls.revision.intValue // redraw when the player moves a button
+        fun buttons(c: CamGames.Control): List<String> =
+            c.fixed?.let(::listOf) ?: c.actions.mapNotNull { a ->
+                com.armsx3.ArcadeControls.boundButton(context, id, a)?.let(com.armsx3.ArcadeControls::label)
+            }
+        val gap = if (compact) 6.dp else 8.dp
+
+        @Composable
+        fun Chips(controls: List<CamGames.Control>, quiet: Boolean = false) {
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp),
+                verticalArrangement = Arrangement.spacedBy(gap),
+            ) {
+                controls.forEach { c ->
+                    val pads = buttons(c)
+                    if (pads.isNotEmpty()) ControlChip(pads, c.label, compact, quiet)
+                }
+            }
+        }
+
+        // One player's Start is obvious, so it goes with Coin; a gun game's Start is per player and stays up here.
+        val (start, play) = info.controls.partition { it.actions == listOf("start") }
+        Chips(play.filterNot { it.player2 })
+        info.controls.filter { it.player2 }.takeIf { it.isNotEmpty() }?.let {
+            Spacer(Modifier.height(gap))
+            Chips(it)
+        }
+        Spacer(Modifier.height(if (compact) 8.dp else 12.dp))
+        val gun = com.armsx3.AutoFire.supports(id)
+        Chips(
+            start + listOf(
+                CamGames.Control("Coin", listOf("coin")),
+                CamGames.Control("Test", listOf("test")),
+                // Gun games: RS click flips Auto Fire in play (com.armsx3.AutoFire.IN_GAME_KEY).
+                if (gun) CamGames.Control("Auto Fire", fixed = "R3") else CamGames.Control("Service", listOf("service")),
+            ),
+            quiet = true,
+        )
+    }
+}
+
+/** Pad buttons and what they do: [LT] Fire. */
+@Composable
+private fun ControlChip(pads: List<String>, label: String, compact: Boolean, quiet: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        pads.forEach {
+            PadGlyph(it, if (compact) 18.dp else 21.dp, quiet)
+            Spacer(Modifier.width(4.dp))
+        }
+        Spacer(Modifier.width(2.dp))
+        Text(
+            label,
+            color = Color.White.copy(alpha = if (quiet) 0.6f else 0.9f),
+            fontSize = if (compact) 12.sp else 14.sp,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+/** A pad button: a ring for A / B / X / Y, a pill for everything else. */
+@Composable
+internal fun PadGlyph(name: String, size: androidx.compose.ui.unit.Dp, quiet: Boolean = false, accent: Color? = null) {
+    val shape = if (name.length == 1) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(size * 0.3f)
+    val ink = accent ?: Color.White
+    Box(
+        Modifier
+            .height(size)
+            .widthIn(min = size)
+            .clip(shape)
+            .background(ink.copy(alpha = if (quiet) 0.06f else 0.14f))
+            .border(BorderStroke(1.2.dp, ink.copy(alpha = if (quiet) 0.35f else 0.75f)), shape)
+            .padding(horizontal = if (name.length == 1) 0.dp else size * 0.28f),
+        contentAlignment = Alignment.Center,
+    ) {
+        val fs = with(androidx.compose.ui.platform.LocalDensity.current) { (size * 0.54f).toSp() }
+        Text(
+            name,
+            color = ink.copy(alpha = if (quiet) 0.7f else 1f),
+            fontSize = fs,
+            lineHeight = fs,
+            fontFamily = CamDisplay,
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Marquees(
+    section: CabinetSection,
     games: List<GameInfo>,
     selectedIndex: Int,
     tileHeight: androidx.compose.ui.unit.Dp,
     onTap: (Int) -> Unit,
     onLongPress: (Int) -> Unit,
 ) {
-    val list = rememberLazyListState()
-    LaunchedEffect(selectedIndex, games.size) {
-        if (games.isNotEmpty()) {
-            // Keep the selection roughly centred.
-            val visible = list.layoutInfo.visibleItemsInfo.size.coerceAtLeast(1)
-            list.animateScrollToItem((selectedIndex - visible / 2).coerceAtLeast(0))
-        }
+    // Each section keeps a strip of its own, so switching doesn't scroll through the other's games.
+    val list = androidx.compose.runtime.key(section) { rememberLazyListState() }
+    val tileWidth = tileHeight * (320f / 176f)
+    val tilePx = with(androidx.compose.ui.platform.LocalDensity.current) { tileWidth.roundToPx() }
+    LaunchedEffect(section, selectedIndex, games.size) {
+        if (games.isEmpty()) return@LaunchedEffect
+        // Keep the selection in the middle; the list clamps itself at both ends.
+        val info = list.layoutInfo
+        val room = (info.viewportSize.width - tilePx) / 2 - info.beforeContentPadding
+        list.animateScrollToItem(selectedIndex, -room.coerceAtLeast(0))
     }
     LazyRow(
         state = list,
-        contentPadding = PaddingValues(horizontal = 28.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier.fillMaxWidth().height(tileHeight + 20.dp),
+        contentPadding = PaddingValues(horizontal = 28.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxWidth().height(tileHeight + 16.dp),
     ) {
         itemsIndexed(games, key = { _, g -> g.uri.toString() }) { i, g ->
             val on = i == selectedIndex
-            val scale by animateFloatAsState(if (on) 1.06f else 0.94f, tween(180), label = "tile")
-            val dim by animateFloatAsState(if (on) 1f else 0.55f, tween(180), label = "dim")
+            val scale by animateFloatAsState(if (on) 1.07f else 0.96f, tween(160), label = "tile")
+            val dim by animateFloatAsState(if (on) 1f else 0.62f, tween(160), label = "dim")
             Box(
                 Modifier
                     .height(tileHeight)
-                    .aspectRatio(320f / 176f)
+                    .width(tileWidth)
                     .graphicsLayer { scaleX = scale; scaleY = scale; alpha = dim }
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(9.dp))
+                    // Logos on a transparent ICON0 (Tekken 6) read as a tile, not as floating art.
+                    .background(Color(0xFF151517))
                     .border(
-                        BorderStroke(if (on) 2.5.dp else 0.dp, if (on) CamRed else Color.Transparent),
-                        RoundedCornerShape(10.dp),
+                        BorderStroke(if (on) 2.5.dp else 1.dp, if (on) CamRed else Color.White.copy(alpha = 0.10f)),
+                        RoundedCornerShape(9.dp),
                     )
                     .tap(onLongPress = { onLongPress(i) }) { onTap(i) },
             ) { GameArt(g) }
@@ -733,62 +862,61 @@ private fun Marquees(
     }
 }
 
+/** What the buttons do here. Every hint is also a touch target. */
 @Composable
-private fun HintBar(position: String, multiSection: Boolean, scanning: Boolean, autoFireId: String? = null, cardName: Boolean = false) {
+private fun HintBar(position: String, scanning: Boolean, autoFireId: String? = null, cardName: Boolean = false) {
     Row(
-        Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 28.dp, vertical = 9.dp),
-        horizontalArrangement = Arrangement.spacedBy(22.dp),
+        Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 28.dp),
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Hint("A", "Play")
-        Hint("X", "Game settings")
-        Box(Modifier.tap { CabinetState.rescan() }) { Hint("Y", if (scanning) "Scanning…" else "Rescan") }
-        if (multiSection) Hint("↑↓", "Section")
-        Hint("B", "Menu")
-        // Gun games only: Back flips "Always fire" (com.armsx3.AutoFire).
+        if (position.isNotEmpty()) {
+            Hint("A", "Play") { CabinetState.confirm() }
+            Hint("X", "Settings") { CabinetState.options() }
+        }
+        Hint("Y", if (scanning) "Scanning…" else "Rescan") { CabinetState.rescan() }
+        Hint("B", "Menu") { CabinetState.back() }
+        // Gun games only: Back flips Auto Fire (com.armsx3.AutoFire). Namco red, so the one
+        // game-specific option stands out from the rest.
         if (autoFireId != null) {
             com.armsx3.AutoFire.revision.intValue
             val on = com.armsx3.AutoFire.enabled(autoFireId)
-            Box(Modifier.tap { CabinetState.toggleAutoFire() }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    // Namco red so the one game-specific option stands out from the nav hints.
-                    Text("Back", color = CamRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Auto Fire", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        if (on) "ON" else "OFF",
-                        color = if (on) CamRed else Color.White.copy(alpha = 0.45f),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            }
+            Hint("Back", "Auto Fire", accent = CamRed, value = if (on) "ON" else "OFF", valueOn = on) { CabinetState.toggleAutoFire() }
         }
         // DBZ / Gundam: Back opens the card name editor (com.armsx3.PlayerName).
-        if (cardName) {
-            Box(Modifier.tap { CabinetState.editPlayerName() }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Back", color = CamRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Card name", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
-                }
-            }
-        }
+        if (cardName) Hint("Back", "Card name", accent = CamRed) { CabinetState.editPlayerName() }
         Spacer(Modifier.weight(1f))
-        Text(position, color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
+        Text(position, color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp, fontFamily = CamDisplay)
     }
 }
 
 @Composable
-private fun Hint(key: String, label: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(key, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.width(6.dp))
-        Text(label, color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+private fun Hint(
+    key: String,
+    label: String,
+    accent: Color? = null,
+    value: String? = null,
+    valueOn: Boolean = false,
+    onTap: () -> Unit,
+) {
+    // The padding is inside the tap area, so the whole height of the bar answers a finger.
+    Row(Modifier.tap(onTap = onTap).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        PadGlyph(key, 20.dp, accent = accent)
+        Spacer(Modifier.width(7.dp))
+        Text(label, color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp, maxLines = 1, softWrap = false)
+        if (value != null) {
+            Spacer(Modifier.width(6.dp))
+            Text(
+                value,
+                color = if (valueOn) CamRed else Color.White.copy(alpha = 0.55f),
+                fontSize = 13.sp,
+                fontFamily = CamDisplay,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
     }
 }
-
 @Composable
 private fun EmptyCabinet(scanning: Boolean) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -937,13 +1065,13 @@ private fun NoGamesScreen(
                 }
             }
             Row(
-                Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 28.dp, vertical = 9.dp),
+                Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 28.dp),
                 horizontalArrangement = Arrangement.spacedBy(22.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.tap(onTap = addFolder)) { Hint("A", "Add game folder") }
-                Box(Modifier.tap(onTap = onRescan)) { Hint("Y", if (looking) "Scanning…" else "Rescan") }
-                Box(Modifier.tap(onTap = onMenu)) { Hint("B", "Menu") }
+                Hint("A", "Add game folder", onTap = addFolder)
+                Hint("Y", if (looking) "Scanning…" else "Rescan", onTap = onRescan)
+                Hint("B", "Menu", onTap = onMenu)
                 Spacer(Modifier.weight(1f))
                 Text("0 games", color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
             }
@@ -962,7 +1090,7 @@ private fun EmptyButton(key: String, label: String, primary: Boolean = false, on
             .padding(horizontal = 18.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(key, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        PadGlyph(key, 22.dp)
         Spacer(Modifier.width(10.dp))
         Text(label, color = Color.White, fontSize = 15.sp, fontFamily = CamDisplay)
     }
