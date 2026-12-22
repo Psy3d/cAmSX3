@@ -2,6 +2,7 @@ package com.armsx3.cabinet
 
 import android.content.Context
 import android.net.Uri
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -81,4 +82,21 @@ class CabinetShots {
     @Test
     @Config(qualifiers = "w640dp-h480dp-land-320dpi")
     fun compactGundam() = shot("home-4x3-gundam") { Home("EXVSFB000") }
+
+    @Test
+    fun menu() {
+        com.armsx2.ui.common.PadInput.active.value = true
+        // As the pad would leave it; the rows register only once they are composed.
+        val nav = com.armsx2.ui.settings.SettingsControllerNav
+        @Suppress("UNCHECKED_CAST")
+        (nav.javaClass.getDeclaredField("selectedId").apply { isAccessible = true }.get(nav)
+            as androidx.compose.runtime.MutableState<String?>).value = "drawer.action.appSettings"
+        shot("menu") {
+            Home("DPSE00000")
+            com.armsx2.ui.theme.Armsx2Theme {
+                Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.54f)))
+                com.armsx2.navigation.MenuPanel(com.armsx2.navigation.AppRoute.Home, {}, {}, {})
+            }
+        }
+    }
 }

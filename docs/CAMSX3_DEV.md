@@ -18,7 +18,7 @@ working folder. For the current state and open items, see `projects\cAmSX3\NEXT_
 | EXVSFB000 | Gundam Extreme VS Full Boost | versus |
 | TAIKOGRN0 | Taiko no Tatsujin | rhythm |
 
-The per-game control lines shown on the home screen live in `CamGames` (CabinetHome.kt).
+What the home screen calls each game ("Arcade Gun") lives in `CamGames` (CabinetHome.kt).
 
 - The folder name matches the PARAM.SFO TITLE_ID, which becomes `GameInfo.serial`.
 - On the Odin 3 the games sit in `/storage/emulated/0/Roms/Namco System 3xx/`.
@@ -29,9 +29,13 @@ The per-game control lines shown on the home screen live in `CamGames` (CabinetH
 ### cAmSX3's own code: `com/armsx3/`
 - `cabinet/CabinetHome.kt` is the home screen.
   - `CamRed`.
-  - `CamGames`: the title-ID table and the per-game "controls" line.
+  - `CamGames`: the title-ID table and each game's kind.
   - `CabinetState`: pad navigation, with Namco Arcade and PS3 sections.
   - The composable `CabinetHome`.
+- `cabinet/CabinetStage.kt` draws it: `LedWall` (an AGSL shader showing the game's 320x176 icon as LED lamps),
+  `StageTitle`, and `Blades` (the rack; widths are springs). `LEAN` is the one slant everything shares, the B menu too.
+- `app/src/shots/.../CabinetShots.kt` draws the home and menu to PNG on the PC, no device needed (opt-in: see the
+  `camsx3.shots` block at the end of `app/build.gradle.kts`).
 - `cabinet/Hud.kt` is the performance HUD.
   - The `Hud` object holds the preset, corner and background prefs (`camsx3.hud.*`).
   - `HwStats` reads `/proc/stat`, kgsl and the thermal zones.
@@ -91,7 +95,12 @@ The per-game control lines shown on the home screen live in `CamGames` (CabinetH
 - `rpcs3/Emu/Io/usio_config.h`: extra "<name> 2/3" bindings.
 - `android/src/armsx3-core.cpp`: pads 3 and 4 count as connected in Shooter mode, plus `getPadRumble`.
 
+- `rpcs3/Emu/RSX/VK/VKGSRender.cpp`: `ARMSX3_SPARE_QUEUE=0` turns off uploads on Turnip's second queue.
+- `android/configure-windows.cmd`: ThinLTO is on; `USE_LTO=OFF` turns it off. An existing build dir must be reconfigured.
+
 ## Testing on the device
+- Frame rates: `projects\cAmSX3\ab-fps.ps1` compares a core switch (`files/driver_env.txt`) on and off in attract mode.
+- Start a game without input: `am start -n io.github.psy3d.camsx3/com.armsx2.BootSplashActivity --es title_id T6BR00000`.
 1. Run `build-camsx3.cmd apk`, then `adb install -r projects\cAmSX3\cAmSX3-latest.apk`.
 2. Launch with `adb shell monkey -p io.github.psy3d.camsx3 -c android.intent.category.LAUNCHER 1`.
 3. In the cabinet:
