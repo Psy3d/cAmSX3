@@ -4869,7 +4869,7 @@ public:
 			fpm.run(*f, fam);
 		}
 
-		// ARMSX3_SPU_INSERT_SELECT (default on). AArch64 lowers an insertelement at a variable lane through the
+		// ARMSX3_SPU_INSERT_SELECT=1 (cAmSX3: default off, it slowed the Tekkens). AArch64 lowers an insertelement at a variable lane through the
 		// stack (store the vector, store the element, reload the vector), and the reload can't forward from
 		// the narrower store, so it stalls. cbd/chd/cwd/cdd (and SHUFB's fold of them) produce exactly that.
 		// A lane-id compare + select does the same in registers (cmeq + bsl). Done after the passes, so the

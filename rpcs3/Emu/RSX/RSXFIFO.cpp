@@ -1897,7 +1897,14 @@ namespace rsx
 #endif
 					constexpr std::chrono::microseconds block_sleep{50};
 
-					if (s_fifo_idle_spins >= 8 && get_system_time() - performance_counters.FIFO_idle_timestamp >= default_wfe_window_us)
+#if defined(__ANDROID__)
+					// cAmSX3: CAMSX3_FIFO_SLEEP=0 in driver_env.txt keeps the WFE park for the whole idle, as before 1.9
+					static const bool s_idle_sleep = [] { const char* v = std::getenv("CAMSX3_FIFO_SLEEP"); return !(v && *v == '0'); }();
+#else
+					constexpr bool s_idle_sleep = true;
+#endif
+
+					if (s_idle_sleep && s_fifo_idle_spins >= 8 && get_system_time() - performance_counters.FIFO_idle_timestamp >= default_wfe_window_us)
 					{
 						std::this_thread::sleep_for(block_sleep);
 						return;

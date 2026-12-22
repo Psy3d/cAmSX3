@@ -176,7 +176,7 @@ struct spu_ls_trust
 
 static_assert(sizeof(spu_ls_trust) == 0x21000);
 
-// True when local-storage code trust runs (Android ARM64, ARMSX3_SPU_TRUST not 0)
+// True when local-storage code trust runs (Android ARM64, only with ARMSX3_SPU_TRUST=1)
 bool spu_trust_enabled();
 // ARMSX3: automatic SPU poll parking (SPUThread.cpp); ARMSX3_SPU_POLL_PARK=0 turns it off
 class spu_thread;

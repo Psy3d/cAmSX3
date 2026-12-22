@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include <cstdlib>
 #include "Emu/RSX/rsx_profiler.h"
 #include "util/vm.hpp"
 #include "util/asm.hpp"
@@ -268,7 +269,9 @@ namespace utils
 		// each 4 KiB of hot code it runs.
 		// Guest memory, SPU local storage and Vulkan host buffers keep 64 KiB: a huge page there could
 		// turn a 4 KiB touch into 2 MiB of RAM.
-		const usz align = can_be_jit && orig_size % 0x200000 == 0 ? 0x200000 : 0x10000;
+		// cAmSX3: CAMSX3_JIT_ALIGN=0 in driver_env.txt goes back to 64 KiB for what is reserved after start.
+		const char* const align_env = can_be_jit ? std::getenv("CAMSX3_JIT_ALIGN") : nullptr;
+		const usz align = can_be_jit && orig_size % 0x200000 == 0 && !(align_env && *align_env == '0') ? 0x200000 : 0x10000;
 #else
 		constexpr usz align = 0x10000;
 #endif

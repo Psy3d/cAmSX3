@@ -2121,10 +2121,12 @@ static u64 spu_obj_cache_settings()
 }
 
 // SPU codegen switches measured with the offline harness (both in the object cache key above).
-// ARMSX3_SPU_INSERT_SELECT=0 / ARMSX3_SPU_NO_STORE_SINK=0 turn them off.
+// ARMSX3_SPU_NO_STORE_SINK=0 turns that one off.
+// cAmSX3: insert-select is off by default; ARMSX3_SPU_INSERT_SELECT=1 turns it on. Tekken 6 BR fights on an
+// Adreno 830 device ran at 41-46 fps with it and 54-57 without, on the same stage (12-23, docs/CAMSX3_DEV.md).
 bool spu_insert_select_enabled()
 {
-	static const bool s_on = [] { const char* v = std::getenv("ARMSX3_SPU_INSERT_SELECT"); return !(v && v[0] == '0'); }();
+	static const bool s_on = [] { const char* v = std::getenv("ARMSX3_SPU_INSERT_SELECT"); return v && v[0] == '1'; }();
 	return s_on;
 }
 
@@ -2328,7 +2330,8 @@ spu_runtime::spu_runtime()
 			(static_cast<u32>(spu_insert_select_enabled())                << 13) |
 			(static_cast<u32>(spu_no_store_sink_enabled())                << 14) |
 			(static_cast<u32>(spu_spill_size_enabled())                   << 15) |
-			(static_cast<u32>(spu_poll_park_enabled())                    << 16);
+			(static_cast<u32>(spu_poll_park_enabled())                    << 16) |
+			(static_cast<u32>([] { const char* v = std::getenv("CAMSX3_JIT_TAIL"); return v && *v == '0'; }()) << 17); // AArch64JIT.cpp
 		fold(flags);
 
 #ifdef __APPLE__
@@ -3760,6 +3763,14 @@ static bool spu_async_dispatch(spu_thread& spu, std::unique_ptr<spu_recompiler_b
 // B are both on the ARMv8 list of instructions that may be swapped while other cores run them.
 static void spu_patchpoint_set_direct(u8* rip, u64 target)
 {
+	// cAmSX3: CAMSX3_SPU_DIRECT=0 in driver_env.txt keeps the slot a nop (the literal load and indirect branch)
+	static const bool s_on = [] { const char* v = std::getenv("CAMSX3_SPU_DIRECT"); return !(v && *v == '0'); }();
+
+	if (!s_on)
+	{
+		return;
+	}
+
 	u8* const slot = rip - 12;
 	const s64 off = static_cast<s64>(target) - reinterpret_cast<s64>(slot);
 	u32 insn = 0xD503201F; // nop

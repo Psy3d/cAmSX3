@@ -7001,7 +7001,11 @@ bool ppu_initialize(const ppu_module<lv2_obj>& info, bool check_only, u64 file_s
 				settings += ppu_settings::arm64_llvm_early_cse;
 #else
 			// v15: block hand-offs became tail calls (AArch64JIT.cpp, LLVM mayTailCallThisCC).
-			settings += ppu_settings::arm64_codegen_v15;
+			// CAMSX3_JIT_TAIL=0 (driver_env.txt) builds them the old way, under the old key.
+			if (const char* v = std::getenv("CAMSX3_JIT_TAIL"); v && *v == '0')
+				settings += ppu_settings::arm64_codegen_v12;
+			else
+				settings += ppu_settings::arm64_codegen_v15;
 #endif
 #endif
 			if (g_cfg.core.use_accurate_dfma)

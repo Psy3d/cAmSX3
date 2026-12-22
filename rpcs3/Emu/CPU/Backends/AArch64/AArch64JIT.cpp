@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include <cstdlib>
 
 #include "AArch64JIT.h"
 #include "AArch64ASM.h"
@@ -424,6 +425,16 @@ namespace aarch64
             // stack (see the GHC case in AArch64ISelLowering.cpp mayTailCallThisCC). Left adjacent, the call
             // becomes a plain B. If LLVM ever declines the tail call it is still a BL that never comes back
             // here: every GHC ret reloads x30 from the hypervisor context first.
+            // cAmSX3: CAMSX3_JIT_TAIL=0 in driver_env.txt puts the trap back (both cache keys follow it).
+            static const bool s_tail = [] { const char* v = std::getenv("CAMSX3_JIT_TAIL"); return !(v && *v == '0'); }();
+
+            if (!s_tail)
+            {
+                ASMBlock c;
+                c.brk(0x99);
+                c.insert(irb, f.getContext());
+            }
+
             return where;
         }
 

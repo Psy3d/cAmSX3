@@ -99,7 +99,8 @@ What the home screen calls each game ("Arcade Gun") lives in `CamGames` (Cabinet
 - `android/configure-windows.cmd`: ThinLTO is on; `USE_LTO=OFF` turns it off. An existing build dir must be reconfigured.
 
 ## Testing on the device
-- Frame rates: `projects\cAmSX3\ab-fps.ps1` compares a core switch (`files/driver_env.txt`) on and off in attract mode.
+- Frame rates: `projects\cAmSX3\bench\bench.sh` plays the same Tekken 6 BR fight with any core switch (`files/driver_env.txt`) and stops at 95 C. Attract mode is a video: never measure it.
+- Core switches we added or changed (driver_env.txt): `ARMSX3_SPU_INSERT_SELECT=1` turns insert-select on (off here, which suits the cAm games best on Snapdragon). `ARMSX3_SPU_TRUST=1` turns SPU code trust on. `CAMSX3_FIFO_SLEEP=0`, `CAMSX3_SPU_DIRECT=0`, `CAMSX3_JIT_TAIL=0` and `CAMSX3_JIT_ALIGN=0` go back to the older behaviour. `CAMSX3_SPU_LIGHT=<1|2|4|8 added up>` tries lighter SPU locks. When ARMSX3 is merged again, check the first one is still off.
 - Start a game without input: `am start -n io.github.psy3d.camsx3/com.armsx2.BootSplashActivity --es title_id T6BR00000`.
 1. Run `build-camsx3.cmd apk`, then `adb install -r projects\cAmSX3\cAmSX3-latest.apk`.
 2. Launch with `adb shell monkey -p io.github.psy3d.camsx3 -c android.intent.category.LAUNCHER 1`.

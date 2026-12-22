@@ -548,6 +548,34 @@ static bool spu_poll_park_thread(spu_thread& spu)
 // use: copy the line under its reservation lock and advance the timestamp, without the writer lock.
 static atomic_t<bool> g_spu_light_putlluc{false};
 
+// cAmSX3: the same lighter paths, one bit each, for the arcade games. T6BR in a fight took vm::writer_lock
+// about 1.7 million times a second from its SPURS kernels (12-22), each one stopping every PPU thread.
+//   1  a PUTLLC changing one 16-byte chunk: compare-and-swap under the range lock, reread, undo if raced
+//   2  a PUTLLC changing several chunks: under the range lock with the line's reservation held
+//   4  PUTLLUC without the writer lock
+//   8  an unchanged PUTLLC keeps the other SPUs' reservations
+// CAMSX3_SPU_LIGHT=<sum> in driver_env.txt overrides it, for an A/B.
+enum : u32
+{
+	spu_light_chunk = 1,
+	spu_light_multi = 2,
+	spu_light_putlluc = 4,
+	spu_light_keep = 8,
+};
+
+static atomic_t<u32> g_spu_light{0};
+
+static u32 spu_light_for_title(std::string_view)
+{
+	static const s32 s_forced = []
+	{
+		const char* v = std::getenv("CAMSX3_SPU_LIGHT");
+		return v && *v ? static_cast<s32>(std::strtoul(v, nullptr, 10) & 15) : -1;
+	}();
+
+	return s_forced >= 0 ? static_cast<u32>(s_forced) : 0;
+}
+
 static bool spu_light_putlluc_title(std::string_view title)
 {
 	static constexpr std::string_view s_titles[] =
@@ -2456,10 +2484,13 @@ bool spu_trust_enabled()
 #if defined(__ANDROID__) && defined(ARCH_ARM64)
 	static const bool s_on = []
 	{
+		// cAmSX3: off by default; ARMSX3_SPU_TRUST=1 turns it on. With the shadow compare on (upstream's
+		// default, since trusting without it crashed games) a trusted entry still runs the whole compare,
+		// so all the tracking on stores, GETs and entries is added work and nothing is skipped.
 		const char* v = std::getenv("ARMSX3_SPU_TRUST");
-		const bool on = !(v && v[0] == '0');
+		const bool on = v && v[0] == '1';
 		const char* sv = std::getenv("ARMSX3_SPU_TRUST_VERIFY");
-		spu_log.notice("SPU code trust: %s%s", on ? "on" : "off (ARMSX3_SPU_TRUST=0)", on && !(sv && sv[0] == '0') ? ", shadow compare on" : "");
+		spu_log.notice("SPU code trust: %s%s", on ? "on" : "off", on && !(sv && sv[0] == '0') ? ", shadow compare on" : "");
 		g_spu_trust_on = on;
 		return on;
 	}();
@@ -2837,6 +2868,7 @@ spu_thread::spu_thread(lv2_spu_group* group, u32 index, std::string_view name, u
 
 	g_spu_noop_putllc_keeps_reservation = spu_noop_putllc_keeps_reservation_title(Emu.GetTitleID());
 	g_spu_light_putlluc = spu_light_putlluc_title(Emu.GetTitleID());
+	g_spu_light = spu_light_for_title(Emu.GetTitleID());
 	g_spu_poll_park_title = spu_poll_park_title(Emu.GetTitleID());
 	spu_ea_cache_forget(id);
 
@@ -2911,6 +2943,7 @@ spu_thread::spu_thread(utils::serial& ar, lv2_spu_group* group)
 
 	g_spu_noop_putllc_keeps_reservation = spu_noop_putllc_keeps_reservation_title(Emu.GetTitleID());
 	g_spu_light_putlluc = spu_light_putlluc_title(Emu.GetTitleID());
+	g_spu_light = spu_light_for_title(Emu.GetTitleID());
 	g_spu_poll_park_title = spu_poll_park_title(Emu.GetTitleID());
 	spu_ea_cache_forget(id);
 
@@ -5418,7 +5451,7 @@ bool spu_thread::do_putllc(const spu_mfc_cmd& args)
 				// Keep the first comparison's loads ahead of the timestamp check below
 				atomic_fence_acquire();
 
-				if (g_spu_noop_putllc_keeps_reservation.observe())
+				if (g_spu_noop_putllc_keeps_reservation.observe() || (g_spu_light.observe() & spu_light_keep))
 				{
 					// Nothing is stored, so an unchanged timestamp after the second comparison is enough
 					if (res == rtime && cmp_rdata(rdata, vm::_ref<spu_rdata_t>(addr)) && rdata_fence() && res == rtime)
@@ -5612,7 +5645,7 @@ bool spu_thread::do_putllc(const spu_mfc_cmd& args)
 #else
 			constexpr bool chunk_cas_platform = false;
 #endif
-			if (diff16_pos != umax && (chunk_cas_platform || g_spu_light_putlluc.observe()))
+			if (diff16_pos != umax && (chunk_cas_platform || g_spu_light_putlluc.observe() || (g_spu_light.observe() & spu_light_chunk)))
 			{
 				vm::range_lock<128>(range_lock, addr, 128);
 
@@ -5643,7 +5676,7 @@ bool spu_thread::do_putllc(const spu_mfc_cmd& args)
 			// the line wait for it, as on the reservations-off SPURS path. Only plain PPU accesses to the line
 			// are not stopped; at the hub the full lock below ran ~40,000 times a frame, each one stopping
 			// every PPU thread.
-			if (g_spu_light_putlluc.observe())
+			if (g_spu_light_putlluc.observe() || (g_spu_light.observe() & spu_light_multi))
 			{
 				vm::range_lock<128>(range_lock, addr, 128);
 				const bool ok = cmp_rdata(rdata, super_data);
@@ -5873,7 +5906,7 @@ void do_cell_atomic_128_store(u32 addr, const void* to_write, bool lock_rsx)
 
 		u64 result = 1;
 
-		if (!g_cfg.core.spu_accurate_reservations || g_spu_light_putlluc.observe())
+		if (!g_cfg.core.spu_accurate_reservations || g_spu_light_putlluc.observe() || (g_spu_light.observe() & spu_light_putlluc))
 		{
 #ifdef __APPLE__
 			mov_rdata_ordered(sdata, *static_cast<const spu_rdata_t*>(to_write));
