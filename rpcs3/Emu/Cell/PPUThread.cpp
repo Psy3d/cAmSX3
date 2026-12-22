@@ -4610,7 +4610,7 @@ extern bool ppu_stdcx(ppu_thread& ppu, u32 addr, u64 reg_value)
 
 struct jit_core_allocator
 {
-	const s16 thread_count = g_cfg.core.llvm_threads ? std::min<s32>(g_cfg.core.llvm_threads, limit()) : limit();
+	const s16 thread_count = g_cfg.core.llvm_threads ? std::min<s32>(g_cfg.core.llvm_threads, limit()) : std::min<s32>(rpcs3::utils::get_max_threads(), limit());
 
 	// Initialize global semaphore with the max number of threads
 	::semaphore<0x7fff> sem{std::max<s16>(thread_count, 1)};
@@ -4863,7 +4863,7 @@ struct jit_core_allocator
 			// Every core gets a worker; take_compile_slot() decides per module from the memory
 			// free at that moment, as on iOS. The fixed 1.5 GB per worker came from August, when each
 			// compile JIT kept 768 MiB of address space reserved (fixed 72c5a0c2e).
-			ppu_log.notice("LLVM: %d compile workers (%d by the old memory rule, %u MB available)", by_cores, std::max<s32>(1, std::min<s32>(by_cores, by_memory)), avail_mem >> 20);
+			ppu_log.notice("LLVM: %d compile workers (up to %d by cores, %d by the old memory rule, %u MB available)", std::min<s32>(by_cores, rpcs3::utils::get_max_threads()), by_cores, std::max<s32>(1, std::min<s32>(by_cores, by_memory)), avail_mem >> 20);
 			return static_cast<s16>(by_cores);
 		}
 

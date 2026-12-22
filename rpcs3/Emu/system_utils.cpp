@@ -25,7 +25,14 @@ namespace rpcs3::utils
 	{
 		const u32 max_threads = static_cast<u32>(g_cfg.core.llvm_threads);
 		const u32 hw_threads = ::utils::get_thread_count();
-		const u32 thread_count = max_threads > 0 ? std::min(max_threads, hw_threads) : hw_threads;
+#ifdef __ANDROID__
+		// cAmSX3: Auto uses half the cores. With all 8 compiling, the first launch of two Tekken games took a
+		// handheld past 95 C before the title screen (12-23). A number picked in the settings is used as it is.
+		const u32 auto_threads = std::max<u32>(hw_threads / 2, std::min<u32>(hw_threads, 2));
+#else
+		const u32 auto_threads = hw_threads;
+#endif
+		const u32 thread_count = max_threads > 0 ? std::min(max_threads, hw_threads) : auto_threads;
 		return thread_count;
 	}
 
