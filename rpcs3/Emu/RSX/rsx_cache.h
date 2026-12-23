@@ -228,6 +228,9 @@ namespace rsx
 			{
 				named_thread_group workers("RSX Worker ", nb_workers, [&]()
 				{
+					// cAmSX3: every start loads the shader cache here. On all fast cores that took a Snapdragon 8 Gen 2
+					// from 70 to 93 C in 12 seconds (2026-12-24)
+					thread_ctrl::scoped_compile_cores compile_cores;
 					worker(entry_count);
 				});
 

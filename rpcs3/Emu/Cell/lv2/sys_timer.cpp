@@ -4,6 +4,7 @@
 #include "Emu/IdManager.h"
 #include "Emu/Cell/ErrorCodes.h"
 #include "Emu/Cell/PPUThread.h"
+#include "Emu/Cell/PPUDisAsm.h"
 #include "Emu/Cell/timers.hpp"
 
 #include "util/asm.hpp"
@@ -14,6 +15,8 @@
 
 #include <thread>
 #include <deque>
+#include <map>
+#include <set>
 
 LOG_CHANNEL(sys_timer);
 
@@ -452,6 +455,109 @@ error_code sys_timer_sleep(ppu_thread& ppu, u32 sleep_time)
 // without a hook in the interpreter's load path.
 extern void ppu_watch_arm(const ppu_thread& ppu);
 
+// cAmSX3: CAMSX3_USLEEP_WHY=1 reports every 10 s who sleeps in sys_timer_usleep, how long they asked for and how late
+// they woke. One sleep in 64 also takes the guest call stack. For finding what a polling game waits for.
+static bool usleep_why()
+{
+	static const bool on = [] { const char* v = std::getenv("CAMSX3_USLEEP_WHY"); return v && *v == '1'; }();
+	return on;
+}
+
+static void usleep_why_add(ppu_thread& ppu, u64 asked, u64 took)
+{
+	struct site
+	{
+		u64 count = 0;
+		u64 asked = 0;
+		u64 took = 0;
+		std::string stack;
+	};
+
+	static shared_mutex s_mutex;
+	static std::map<std::pair<u32, u32>, site> s_sites;
+	static std::set<std::pair<u32, u32>> s_shown;
+	static u64 s_last = get_system_time();
+
+	std::lock_guard lock(s_mutex);
+
+	site& s = s_sites[{ppu.id, static_cast<u32>(ppu.lr)}];
+
+	if (s.count++ % 64 == 0)
+	{
+		if (s.count == 1 && s_shown.emplace(ppu.id, static_cast<u32>(ppu.lr)).second)
+		{
+			// First time here: the game's code around the sleep and its two callers, and the registers
+			PPUDisAsm dis_asm(cpu_disasm_mode::normal, vm::g_sudo_addr);
+			std::string code;
+			std::vector<u32> places{static_cast<u32>(ppu.lr)};
+
+			for (const auto& [addr, sp] : ppu.dump_callstack_list())
+			{
+				if (places.size() < 3) places.push_back(addr);
+			}
+
+			for (const u32 at : places)
+			{
+				fmt::append(code, "\n\t== 0x%x", at);
+
+				for (u32 a = (at & ~3) - std::min<u32>(at & ~3, 0xa0); a <= at + 0x60; a += 4)
+				{
+					if (vm::check_addr(a, vm::page_readable, 4))
+					{
+						dis_asm.disasm(a);
+						fmt::append(code, "\n\t%s %s", a == at ? "->" : "  ", dis_asm.last_opcode);
+					}
+				}
+			}
+
+			for (u32 i = 0; i < 32; i++)
+			{
+				const u32 v = static_cast<u32>(ppu.gpr[i]);
+				fmt::append(code, "\n\tr%u = 0x%llx", i, ppu.gpr[i]);
+
+				if (vm::check_addr(v, vm::page_readable, 16))
+				{
+					const auto p = reinterpret_cast<const be_t<u32>*>(vm::g_sudo_addr + (v & ~3));
+					fmt::append(code, " -> %08x %08x %08x %08x", +p[0], +p[1], +p[2], +p[3]);
+				}
+			}
+
+			sys_timer.success("usleep code, thread 0x%x '%s' lr 0x%x:%s", ppu.id, ppu.get_name(), static_cast<u32>(ppu.lr), code);
+		}
+		s.stack.clear();
+
+		for (const auto& [addr, sp] : ppu.dump_callstack_list())
+		{
+			fmt::append(s.stack, " %x", addr);
+		}
+	}
+
+	s.asked += asked;
+	s.took += took;
+
+	const u64 now = get_system_time();
+
+	if (now - s_last < 10'000'000)
+	{
+		return;
+	}
+
+	std::vector<std::pair<std::pair<u32, u32>, site>> list(s_sites.begin(), s_sites.end());
+	std::sort(list.begin(), list.end(), [](const auto& a, const auto& b) { return a.second.took > b.second.took; });
+
+	std::string out;
+
+	for (usz i = 0; i < std::min<usz>(list.size(), 12); i++)
+	{
+		const auto& [key, v] = list[i];
+		fmt::append(out, "\n\tthread 0x%x lr 0x%x: %u sleeps, asked %u us, took %u us each, %u ms in all; stack%s",
+			key.first, key.second, v.count, v.asked / v.count, v.took / v.count, v.took / 1000, v.stack);
+	}
+
+	sys_timer.success("usleep in %.1f s:%s", (now - s_last) / 1'000'000., out);
+	s_sites.clear();
+	s_last = now;
+}
 error_code sys_timer_usleep(ppu_thread& ppu, u64 sleep_time)
 {
 	ppu.state += cpu_flag::wait;
@@ -476,9 +582,16 @@ error_code sys_timer_usleep(ppu_thread& ppu, u64 sleep_time)
 
 		lv2_obj::sleep(ppu, g_cfg.core.sleep_timers_accuracy < sleep_timers_accuracy_level::_usleep ? sleep_time : 0);
 
+		const u64 why_from = usleep_why() ? get_system_time() : 0;
+
 		if (!lv2_obj::wait_timeout(sleep_time, &ppu, true, true))
 		{
 			ppu.state += cpu_flag::again;
+		}
+
+		if (why_from)
+		{
+			usleep_why_add(ppu, sleep_time, get_system_time() - why_from);
 		}
 	}
 	else
