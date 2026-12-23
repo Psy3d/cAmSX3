@@ -116,6 +116,8 @@ object CabinetState {
     internal var ps3: List<GameInfo> = emptyList()
     /** Opens on Recently Played once per app start, when there is something in it. */
     internal var openedOnRecent = false
+    /** The last answer to which games are on disk, so coming back from Settings or a game shows them at once. */
+    internal var onDisk: Set<String>? = null
     internal var launch: (GameInfo) -> Unit = {}
     internal var openOptions: (GameInfo) -> Unit = {}
     internal var openMenu: () -> Unit = {}
@@ -245,13 +247,14 @@ fun CabinetHome(
     // deleted or moved still showed them, and A booted nothing. Checked off the main thread each
     // time the list changes; null until the first answer, which reads as "still looking".
     val context = androidx.compose.ui.platform.LocalContext.current
-    val onDisk = remember { mutableStateOf<Set<String>?>(null) }
+    val onDisk = remember { mutableStateOf(CabinetState.onDisk) }
     LaunchedEffect(state.allGames) {
         val games = state.allGames
         val present = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             games.filter { isOnDisk(context, it) }.map { it.uri.toString() }.toSet()
         }
         onDisk.value = present
+        CabinetState.onDisk = present
         // Something listed is gone: rescan so the library itself catches up.
         if (present.size < games.size && !state.scanning) viewModel.refresh()
     }
@@ -281,8 +284,9 @@ fun CabinetHome(
         CabinetState.openedOnRecent = true
         CabinetState.section.value = CabinetSection.Recent
     }
-    // Only once the library has an answer, so a scan in progress doesn't flip the section.
-    if (CabinetState.section.value !in CabinetState.available() && (state.initialized || all.isNotEmpty())) {
+    // Only once the library and the disk check have an answer, so neither flips the section meanwhile:
+    // coming back to the home screen used to land on Namco System 3xx instead of where you were.
+    if (!checking && CabinetState.section.value !in CabinetState.available() && (state.initialized || all.isNotEmpty())) {
         CabinetState.section.value = CabinetSection.Arcade
     }
     CabinetState.select(CabinetState.indexOf(CabinetState.section.value).intValue)
@@ -295,6 +299,8 @@ fun CabinetHome(
             HomeInputController.unbind(viewModel)
         }
     }
+
+    LaunchedEffect(arcade) { com.armsx3.Romset.read(arcade) }
 
     val section = CabinetState.section.value
     val games = CabinetState.gamesOf(section)

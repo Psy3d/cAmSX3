@@ -383,10 +383,13 @@ internal object SettingsControllerNav {
             // per-item distance score) so Up and Down are symmetric and can never skip
             // a row or pick a far diagonal item — the old score could make Up land
             // nowhere useful on the card grid.
+            // The title strip's buttons stay put while the page scrolls under them, so going up they
+            // are above every row, also one that has slid out of sight behind the strip.
+            fun above(id: String, y: Float) = if (dy < 0 && com.armsx3.cabinet.isStripAction(id)) y - 1_000_000f else y
             var rowY: Float? = null
             for ((id, p) in positions) {
                 if (id == curId || registry[id] == null || !inActiveLayer(id)) continue
-                val py = p.first
+                val py = above(id, p.first)
                 if (dy < 0 && py >= cy - rowTol) continue   // need a row strictly above
                 if (dy > 0 && py <= cy + rowTol) continue   // need a row strictly below
                 rowY = when {
@@ -401,7 +404,7 @@ internal object SettingsControllerNav {
                 var bestDx = Float.MAX_VALUE
                 for ((id, p) in positions) {
                     if (id == curId || registry[id] == null || !inActiveLayer(id)) continue
-                    if (abs(p.first - ry) > rowTol) continue
+                    if (abs(above(id, p.first) - ry) > rowTol) continue
                     val d = abs(p.second - cx)
                     if (d < bestDx) { bestDx = d; bestId = id }
                 }
@@ -1240,7 +1243,7 @@ private fun ChoiceBlade(
             inline -> ({ com.armsx3.cabinet.CabChoices(options, selectedIndex, onChange = onChange) })
             many -> ({
                 com.armsx3.cabinet.StepMark("\u2039") { onChange((selectedIndex - 1).coerceAtLeast(0)) }
-                com.armsx3.cabinet.RowValue(options.getOrElse(selectedIndex) { "" }, Modifier.widthIn(max = 260.dp))
+                com.armsx3.cabinet.RowValue(options.getOrElse(selectedIndex) { com.armsx2.i18n.I18n.get("overlay.osdColor.custom") }, Modifier.widthIn(max = 260.dp))
                 com.armsx3.cabinet.StepMark("\u203A") { onChange((selectedIndex + 1).coerceAtMost(options.lastIndex)) }
             })
             else -> null

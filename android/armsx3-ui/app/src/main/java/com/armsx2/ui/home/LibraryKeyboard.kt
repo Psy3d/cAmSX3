@@ -247,10 +247,9 @@ object LibraryKeyboard {
         Surface(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(10.dp),
-            shape = RoundedCornerShape(22.dp),
-            color = MaterialTheme.colorScheme.surface,
+                .fillMaxWidth(),
+            shape = androidx.compose.ui.graphics.RectangleShape,
+            color = com.armsx3.cabinet.PanelInk,
             shadowElevation = 18.dp,
         ) {
             Column(
@@ -516,10 +515,10 @@ object LibraryKeyboard {
             modifier = Modifier
                 .weight(weight)
                 .height(52.dp)
-                .clip(RoundedCornerShape(11.dp))
+                .clip(com.armsx3.cabinet.CabShape())
                 .background(
                     if (selected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.surfaceVariant,
+                    else Color(0xFF212124),
                 )
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center,

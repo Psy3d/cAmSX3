@@ -77,6 +77,14 @@ fun ConfirmOverlay(
         }
     }
     val layer = "confirm-overlay:$idPrefix"
+    // B, and Android's own Back, answer Cancel. Without this they left the screen behind the question.
+    val dismiss = androidx.compose.runtime.rememberUpdatedState(onDismiss)
+    androidx.activity.compose.BackHandler { dismiss.value() }
+    DisposableEffect(layer) {
+        val close = { dismiss.value() }
+        ConfirmBack.open.add(close)
+        onDispose { ConfirmBack.open.remove(close) }
+    }
     DisposableEffect(layer) {
         val previous = SettingsControllerNav.activeLayer.value
         SettingsControllerNav.activeLayer.value = layer
@@ -161,6 +169,16 @@ fun ConfirmOverlay(
                 }
             }
         }
+    }
+}
+
+/** The questions on screen, newest last. The pad's B asks here first (MainActivityRuntime). */
+internal object ConfirmBack {
+    val open = mutableListOf<() -> Unit>()
+
+    fun back(): Boolean {
+        (open.lastOrNull() ?: return false)()
+        return true
     }
 }
 

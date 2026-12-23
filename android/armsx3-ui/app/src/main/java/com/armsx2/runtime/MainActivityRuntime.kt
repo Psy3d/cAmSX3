@@ -3726,7 +3726,7 @@ open class MainActivityRuntime : ComponentActivity() {
                 KeyEvent.KEYCODE_ENTER,
                 KeyEvent.KEYCODE_NUMPAD_ENTER -> { if (down) emu.confirm(); true }
                 KeyEvent.KEYCODE_BUTTON_B,
-                KeyEvent.KEYCODE_BACK -> { if (down) emu.back(); true }
+                KeyEvent.KEYCODE_BACK -> { if (down && !com.armsx2.ui.common.ConfirmBack.back()) emu.back(); true }
                 else -> false
             }
             if (handled) return true
@@ -4924,6 +4924,7 @@ open class MainActivityRuntime : ComponentActivity() {
     // library sub-route (Settings/Bios/... reached inside the in-game library) >
     // the library overlay itself > a root sub-route > (root Home) open the drawer.
     private fun handleFrontendBack() {
+        if (com.armsx2.ui.common.ConfirmBack.back()) return
         com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.BACK)
         val nav = com.armsx2.navigation.UiNavigator
         val onHome = nav.route.value == com.armsx2.navigation.AppRoute.Home

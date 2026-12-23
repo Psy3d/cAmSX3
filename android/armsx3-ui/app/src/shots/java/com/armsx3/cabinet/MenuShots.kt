@@ -10,6 +10,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
 import androidx.test.core.app.ApplicationProvider
 import coil.Coil
 import coil.ImageLoader
@@ -96,9 +98,30 @@ abstract class ShotBase {
             Thread.sleep(3)
         }
         activity.window.decorView.captureRoboImage(File(out, "$name.png").path)
+        cutText(name, activity.window.decorView)
         controller.pause().stop().destroy()
         // The old screen lets go of the pad before the next one takes it.
         repeat(4) { shadowOf(android.os.Looper.getMainLooper()).idleFor(16, TimeUnit.MILLISECONDS) }
+    }
+
+    /** Every text that does not show in full goes to cut.txt, one line each. */
+    private fun cutText(name: String, view: android.view.View) {
+        if (view is android.view.ViewGroup) for (i in 0 until view.childCount) cutText(name, view.getChildAt(i))
+        val root = view as? androidx.compose.ui.node.RootForTest ?: return
+        for (node in root.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false)) {
+            val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            node.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+            val t = layouts.firstOrNull() ?: continue
+            val right = node.positionInRoot.x + t.size.width
+            val why = when {
+                (0 until t.lineCount).any { t.isLineEllipsized(it) } ||
+                    t.getLineEnd(t.lineCount - 1) < t.layoutInput.text.length -> "cut"
+                (0 until t.lineCount).any { t.getLineRight(it) - t.getLineLeft(it) > t.size.width + 2 } -> "wider than its box"
+                right > view.width + 1 || node.positionInRoot.x < -1 -> "off-screen"
+                else -> continue
+            }
+            File(out, "cut.txt").appendText("$name | $why | ${t.layoutInput.text.text.take(90)}\n")
+        }
     }
 
     internal val enter: suspend () -> Unit = { SettingsControllerNav.confirm() }
@@ -128,8 +151,9 @@ class SettingsShots : ShotBase() {
 }
 
 class PauseShots : ShotBase() {
-    private fun pause(name: String, tab: EmulationMenuTab, script: suspend () -> Unit = {}) {
-        MainActivityRuntime.currentGame.value = pickedGame()
+    private fun pause(name: String, tab: EmulationMenuTab, ps3: Boolean = false, script: suspend () -> Unit = {}) {
+        MainActivityRuntime.currentGame.value =
+            if (ps3) GameInfo(Uri.parse("file:///games/x"), "MotorStorm\u2122", "BCUS98137", platform = GamePlatform.PS3) else pickedGame()
         shot(name, script) {
             Box(Modifier.fillMaxSize().background(Color(0xFF3B5870)))
             EmulationMenuInputController.open(tab)
@@ -147,6 +171,10 @@ class PauseShots : ShotBase() {
 
 
     @Test fun draw() { pauseSession(); pauseSessionRack(); pauseGraphics(); pauseControls(); pauseOptions(); pauseSession43() }
+
+    @Test fun ps3() = EmulationMenuTab.visible.forEach { tab ->
+        pause("pause-ps3-${tab.name.lowercase()}", tab, true) { EmulationMenuInputController.move(1, 0); delay(150); EmulationMenuInputController.move(1, 0) }
+    }
 }
 
 class ScreenShots : ShotBase() {

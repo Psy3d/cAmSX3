@@ -59,6 +59,17 @@ object Hud {
     private const val KEY_OFF_DEFAULT = "camsx3.hud.migrated.offDefault"
 
     val preset = mutableStateOf(Preset.Off)
+
+    /** The running game's, kept here because the HUD leaves the screen while the pause menu is open. */
+    private var speedOf: Pair<String, FullSpeed>? = null
+    internal fun fullSpeed(serial: String): FullSpeed {
+        speedOf?.let { if (it.first == serial) return it.second }
+        val key = "camsx3.hud.is30.$serial"
+        return FullSpeed(MainActivityRuntime.prefs.getBoolean(key, false)) {
+            if (serial.isNotEmpty()) MainActivityRuntime.prefs.edit().putBoolean(key, true).apply()
+        }.also { speedOf = serial to it }
+    }
+
     val corner = mutableStateOf(Corner.TopRight)
 
     /** How dark the plate behind the HUD is. The numbers themselves stay fully opaque. */
@@ -245,7 +256,8 @@ private val deviceName: String by lazy {
 private val Good = Color(0xFF8BD450)
 private val Warn = Color(0xFFF2B33D)
 private val Bad = Color(0xFFFF5A55)
-private fun fpsColor(f: Float) = when { f >= 57f -> Good; f >= 45f -> Warn; else -> Bad }
+/** Against the game's own full speed, [target]: at 30, a game made for 30 is as green as one at 60. */
+private fun fpsColor(f: Float, target: Float) = when { f >= target * 0.95f -> Good; f >= target * 0.75f -> Warn; else -> Bad }
 private fun tempColor(t: Int) = when { t < 65 -> Color.White.copy(alpha = 0.8f); t < 80 -> Warn; else -> Bad }
 
 @Composable
@@ -261,8 +273,10 @@ fun CamHud() {
     val sample = remember { mutableStateOf(HudSample()) }
     val frameTimes = remember { mutableStateOf(List(40) { 16.7f }) }
     val tick = remember { mutableIntStateOf(0) }
+    val serial = MainActivityRuntime.currentGame.value?.serial.orEmpty()
+    val fullSpeed = remember(serial) { Hud.fullSpeed(serial) }
 
-    LaunchedEffect(preset) {
+    LaunchedEffect(preset, serial) {
         var lastFrames = runCatching { com.armsx3.core.ARMSX3.instance.getPresentedFrames() }.getOrDefault(0L)
         var lastNs = System.nanoTime()
         var slow = 0
@@ -272,6 +286,7 @@ fun CamHud() {
             val now = System.nanoTime()
             val fps = ((frames - lastFrames) * 1e9 / (now - lastNs).coerceAtLeast(1)).toFloat().coerceIn(0f, 240f)
             lastFrames = frames; lastNs = now
+            fullSpeed.add(fps)
             var s = sample.value.copy(fps = fps)
             if (preset == Hud.Preset.Full && slow++ % 2 == 0) {
                 // Once a second: the file reads.
@@ -302,6 +317,7 @@ fun CamHud() {
         Hud.Corner.BottomRight -> Alignment.BottomEnd
     }
     val s = sample.value
+    val speedColor = fpsColor(s.fps, fullSpeed.fps)
     // HUD size: every text size, gap and the sparkline scale together.
     val k = Hud.sizePct.intValue / 100f
     val mono = TextStyle(fontFamily = FontFamily.Monospace, fontSize = (13 * k).sp, color = Color.White.copy(alpha = 0.85f))
@@ -310,7 +326,7 @@ fun CamHud() {
         if (preset == Hud.Preset.Minimal) {
             Text(
                 "%.0f".format(s.fps),
-                style = mono.copy(fontSize = (18 * k).sp, fontWeight = FontWeight.Bold, color = fpsColor(s.fps)),
+                style = mono.copy(fontSize = (18 * k).sp, fontWeight = FontWeight.Bold, color = speedColor),
                 modifier = Modifier.background(Color.Black.copy(alpha = Hud.backing.value.alpha * 0.7f), RoundedCornerShape((6 * k).dp))
                     .padding(horizontal = (7 * k).dp, vertical = (1 * k).dp),
             )
@@ -336,14 +352,14 @@ fun CamHud() {
             OsdLine(
                 osd,
                 "FPS - " to label,
-                "%.0f".format(s.fps) to fpsColor(s.fps),
+                "%.0f".format(s.fps) to speedColor,
                 " | " to label,
                 (if (s.fps > 0.5f) "%.1fms".format(1000f / s.fps) else "--ms") to Color.White,
             )
             // The frame-time sparkline is Full only (user, 2026-12-05).
             if (preset == Hud.Preset.Full) {
                 Spacer(Modifier.height(gap))
-                Sparkline(frameTimes.value, k)
+                Sparkline(frameTimes.value, k, speedColor, 1000f / fullSpeed.fps)
             }
             Spacer(Modifier.height(gap))
             // Version, device, driver: the bigger lines. Red version, PS3-blue device, orange driver.
@@ -389,17 +405,17 @@ private fun StatLine(style: TextStyle, label: Color, name: String, load: String?
 }
 
 @Composable
-private fun Sparkline(values: List<Float>, k: Float) {
+private fun Sparkline(values: List<Float>, k: Float, color: Color, normalMs: Float) {
     Canvas(Modifier.width((120 * k).dp).height((18 * k).dp)) {
-        // Spikes point up: 0 ms at the bottom, 33.3 ms (30 fps) at the top; 16.7 ms drawn faintly.
-        fun y(ms: Float) = size.height * (1f - (ms / 33.3f).coerceIn(0f, 1f))
-        drawLine(Color.White.copy(alpha = 0.15f), Offset(0f, y(16.7f)), Offset(size.width, y(16.7f)), 1f)
+        // Spikes point up: 0 ms at the bottom, twice the game's normal frame time at the top; the normal one faint.
+        fun y(ms: Float) = size.height * (1f - (ms / (normalMs * 2f)).coerceIn(0f, 1f))
+        drawLine(Color.White.copy(alpha = 0.15f), Offset(0f, y(normalMs)), Offset(size.width, y(normalMs)), 1f)
         if (values.size < 2) return@Canvas
         val path = Path()
         values.forEachIndexed { i, v ->
             val x = size.width * i / (values.size - 1)
             if (i == 0) path.moveTo(x, y(v)) else path.lineTo(x, y(v))
         }
-        drawPath(path, CamRed, style = Stroke(width = (1.5f * k).dp.toPx()))
+        drawPath(path, color, style = Stroke(width = (1.5f * k).dp.toPx()))
     }
 }

@@ -21,10 +21,8 @@ import java.io.File
  * observed reclaiming that stream when the VM pauses (issue #333). A second long-lived
  * stream competing over gameplay would land straight on top of that.
  *
- * cAmSX3: the bundled tracks are our own, made by tools/camsx3/menu_music. "Night Arcade"
- * (res/raw/menu_night_arcade.wav, a 53 s seamless loop) is the default; the others are in
- * assets/menu_music. The player picks one, or has them all take turns. On by default, like the
- * splash sound; the player can turn it off.
+ * cAmSX3: the five bundled tracks (assets/menu_music) are our own, made by tools/camsx3/menu_music.
+ * The first is the default.
  */
 object LibraryMusic {
     private const val TAG = "LibraryMusic"
@@ -44,12 +42,11 @@ object LibraryMusic {
     private const val DefaultVolumePercent = 30
     private const val MigratedOnKey = "camsx3.migrated.menuMusicOn"
 
-    /** A track of the app's own. [asset] is null for the default one, which is a raw resource. */
-    data class Bundled(val id: String, val name: String, val asset: String?)
+    /** A track of the app's own. */
+    data class Bundled(val id: String, val name: String, val asset: String)
 
     /** The names are titles, the same in every language. */
     val BUNDLED = listOf(
-        Bundled("night_arcade", "Night Arcade", null),
         Bundled("after_hours", "After Hours", "menu_music/after_hours.m4a"),
         Bundled("standby", "Standby", "menu_music/standby.m4a"),
         Bundled("afterimage", "Afterimage", "menu_music/afterimage.m4a"),
@@ -209,7 +206,8 @@ object LibraryMusic {
             }
         }
         enabled.value = MainActivityRuntime.prefs.getBoolean(EnabledKey, true)
-        bundledChoice.value = MainActivityRuntime.prefs.getString(BundledChoiceKey, null) ?: BUNDLED.first().id
+        bundledChoice.value = MainActivityRuntime.prefs.getString(BundledChoiceKey, null)
+            ?.takeIf { c -> c == ALL_TRACKS || BUNDLED.any { it.id == c } } ?: BUNDLED.first().id
         bundledTurn = MainActivityRuntime.prefs.getInt(BundledTurnKey, 0)
         // Each launch opens on the next one.
         if (bundledChoice.value == ALL_TRACKS) nextTurn()
@@ -594,8 +592,7 @@ object LibraryMusic {
                         true
                     }
                 } else if (bundled) {
-                    val asset = bundledTrack().asset
-                    (if (asset == null) context.resources.openRawResourceFd(R.raw.menu_night_arcade) else context.assets.openFd(asset)).use { afd ->
+                    context.assets.openFd(bundledTrack().asset).use { afd ->
                         setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
                     }
                 } else {

@@ -102,7 +102,7 @@ private fun LicenseEntry(license: License, id: String, nested: Boolean) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (!nested) {
             com.armsx3.cabinet.CabRow(
-                license.name, id = id, description = license.license, onClick = toggle,
+                license.name, id = id, modifier = Modifier.controllerFocusable(id, onConfirm = toggle), description = license.license, onClick = toggle,
                 trailing = { Text(if (expanded) "\u2212" else "+", fontSize = 22.sp, color = androidx.compose.ui.graphics.Color.White) },
             )
         } else Row(

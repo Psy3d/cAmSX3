@@ -261,6 +261,7 @@ fun SettingsScreen(
         onDispose { SettingsCategoryNav.cycle = null }
     }
 
+    val toTop = androidx.compose.runtime.rememberCoroutineScope()
     ArmsBackdrop {
         CompositionLocalProvider(LocalSettingsScrollState provides screenScroll) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -274,9 +275,11 @@ fun SettingsScreen(
                     text = categoryTitle(displayedCategory),
                     dir = dir,
                     start = if (stacked) 16.dp else rackWidth + 16.dp,
-                    end = 20.dp + 50.dp * buttons,
+                    end = 36.dp + 50.dp * buttons,
                     game = scopeGame,
-                    modifier = Modifier.fillMaxWidth().height(MarqueeHeight),
+                    // A tap on the title goes back to the top of the page.
+                    modifier = Modifier.fillMaxWidth().height(MarqueeHeight)
+                        .clickable(interactionSource = null, indication = null) { toTop.launch { screenScroll.animateScrollTo(0) } },
                 )
                 Row(
                     Modifier.align(Alignment.TopEnd).height(MarqueeHeight).padding(end = 14.dp),
@@ -344,7 +347,6 @@ fun SettingsScreen(
         }
         // Jump-to-top for long pages, a game's giant cheat list especially. Touch only: the pad has
         // the rack one press away.
-        SettingsScrollTopButton(screenScroll)
         // Controller-native search overlay (own keyboard + result nav); inside ArmsBackdrop's
         // BoxScope so its keyboard can dock to the bottom edge over everything.
         SettingsSearchOverlay(this, scopeGame != null)
@@ -379,27 +381,6 @@ fun SettingsScreen(
             },
             onDismiss = { showReset = false },
         )
-    }
-}
-
-/** Floating "back to top" affordance for long settings pages — a game's giant cheat list is the
- *  worst case. Reads the scroll position through a derivedStateOf so only THIS button recomposes
- *  as you scroll (never the already-heavy page below it), and only appears once you're a good way
- *  down. Touch-only by design: controller users reach the top via the chip-row snap + D-pad. */
-@Composable
-private fun BoxScope.SettingsScrollTopButton(scroll: ScrollState) {
-    val scope = rememberCoroutineScope()
-    // ~1.5 screenfuls down before it shows, so short pages never get a floating button.
-    val show by remember { derivedStateOf { scroll.value > 1500 } }
-    if (show) {
-        Box(Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 22.dp)) {
-            RoundAction(
-                glyph = "↑",
-                description = str("action.scrollTop"),
-                onClick = { scope.launch { scroll.animateScrollTo(0) } },
-                buttonSize = 52.dp,
-            )
-        }
     }
 }
 

@@ -283,7 +283,16 @@ internal fun StageTitle(game: GameInfo, position: Int, count: Int, dir: Int, com
                 name.length <= 28 -> 54
                 else -> 44
             }
-            val fs = if (compact) base * 0.72f else base.toFloat()
+            BoxWithConstraints {
+            // A name that needs a third line at that size is set smaller until it fits, never cut.
+            val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+            val room = with(LocalDensity.current) { (maxWidth - 12.dp).roundToPx() }
+            val fs = remember(name, room, compact) {
+                var size = if (compact) base * 0.72f else base.toFloat()
+                while (size > 20f && measurer.measure(name, Leaning.copy(fontSize = size.sp), constraints = Constraints(maxWidth = room.coerceAtLeast(1))).lineCount > 2) size *= 0.94f
+                size
+            }
+            Column {
             Text(
                 name,
                 color = Color.White,
@@ -294,6 +303,20 @@ internal fun StageTitle(game: GameInfo, position: Int, count: Int, dir: Int, com
                 style = Leaning.copy(shadow = Shadow(Color.Black.copy(alpha = 0.85f), Offset(0f, 6f), 28f)),
                 modifier = Modifier.fillMaxWidth().padding(end = 12.dp),
             )
+            com.armsx3.Romset.labels[g.uri.toString()]?.let {
+                Text(
+                    "cAm romset $it",
+                    color = Color.White.copy(alpha = 0.62f),
+                    fontSize = if (compact) 11.sp else 13.sp,
+                    lineHeight = if (compact) 14.sp else 16.sp,
+                    fontFamily = CamDisplay,
+                    letterSpacing = 0.5.sp,
+                    maxLines = 1,
+                    modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                )
+            }
+            }
+            }
         }
     }
 }

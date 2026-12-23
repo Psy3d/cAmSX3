@@ -271,7 +271,7 @@ internal fun RackScreen(
                 text = items[selected].label,
                 dir = dir,
                 start = if (stacked) 16.dp else rackWidth + 16.dp,
-                end = 20.dp + 50.dp * actions.size,
+                end = 36.dp + 50.dp * actions.size,
                 modifier = Modifier.fillMaxWidth().height(MarqueeHeight),
             )
             Row(

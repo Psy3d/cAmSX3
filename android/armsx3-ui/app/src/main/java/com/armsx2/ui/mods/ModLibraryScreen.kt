@@ -120,15 +120,12 @@ private fun GameRow(row: Row) {
             AppRoute.Settings(SettingsCategory.Mods, row.game, returnTo = AppRoute.ModLibrary),
         )
     }
-    Surface(
+    val id = "mods.library.${row.serial}"
+    com.armsx3.cabinet.CabRow(
+        row.game.title, id = id, modifier = Modifier.controllerFocusable(id, onConfirm = open),
+        description = if (row.modCount == 0) str("mods.library.none") else str("mods.library.count").format(row.modCount, row.enabledCount),
         onClick = open,
-        modifier = Modifier
-            .fillMaxWidth()
-            .controllerFocusable("mods.library.${row.serial}", onConfirm = open),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.34f)),
-    ) {
+    ){
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
             Text(
                 text = row.game.title,

@@ -203,7 +203,7 @@ object ArcadePack {
     }
 
     /** The folder named [id] that [game]'s library entry is in or is. */
-    private fun gameFolder(game: com.armsx2.GameInfo, id: String): File? {
+    internal fun gameFolder(game: com.armsx2.GameInfo, id: String): File? {
         val path = when (game.uri.scheme) {
             "file", null -> game.uri.path
             "content" -> com.armsx2.storage.ContentUri.sharedStoragePath(game.uri)
@@ -276,7 +276,8 @@ object ArcadePack {
 
         KEY_GAMES.forEach { id ->
             val game = File(gameRoot, id)
-            if (game.isDirectory) {
+            // A cAm romset 3.0 game has its key inside and no DONGLE folder: none is made for it.
+            if (game.isDirectory && Romset.of(id, game) != Romset.V3) {
                 val dongle = File(game, "DONGLE")
                 val existed = dongle.isDirectory
                 dongle.mkdirs()

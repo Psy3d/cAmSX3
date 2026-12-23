@@ -211,9 +211,9 @@ fun Ps3PatchesTab(serial: String = "") {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             str("patches.ps3.header"),
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 8.dp),
+            modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
         )
 
         @Composable

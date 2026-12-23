@@ -1092,7 +1092,8 @@ private fun ClearCacheRow() {
     val context = LocalContext.current
     var status by remember { mutableStateOf("") }
     com.armsx3.cabinet.CabRow(
-        str("app.clearCache"), id = "app.clearCache", description = status.ifEmpty { str("app.clearCache.desc") }, descriptionLines = 3,
+        str("app.clearCache"), id = "app.clearCache", modifier = Modifier.controllerFocusable("app.clearCache", onConfirm = { status = clearAppCaches(context) }), 
+        description = status.ifEmpty { str("app.clearCache.desc") }, descriptionLines = 3,
         onClick = { status = clearAppCaches(context) },
     )
 }
@@ -1414,7 +1415,8 @@ private fun ResetAllSettingsRow() {
     var confirming by remember { mutableStateOf(false) }
 
     com.armsx3.cabinet.CabRow(
-        str("app.resetAll"), id = "app.resetAll", description = str("app.resetAll.desc"), descriptionLines = 3,
+        str("app.resetAll"), id = "app.resetAll", modifier = Modifier.controllerFocusable("app.resetAll", onConfirm = { confirming = true }), 
+        description = str("app.resetAll.desc"), descriptionLines = 3,
         onClick = { confirming = true },
     )
 
@@ -1826,7 +1828,8 @@ private fun BackupActionRow(
     onClick: () -> Unit,
 ) {
     com.armsx3.cabinet.CabRow(
-        str(labelKey), id = labelKey, description = status.ifEmpty { str(descKey) }, descriptionLines = 4,
+        str(labelKey), id = labelKey, modifier = Modifier.controllerFocusable(labelKey, onConfirm = { if (!busy) onClick() }), 
+        description = status.ifEmpty { str(descKey) }, descriptionLines = 4,
         enabled = !busy, onClick = onClick,
     )
 }

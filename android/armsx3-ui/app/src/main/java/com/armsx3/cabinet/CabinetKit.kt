@@ -393,7 +393,7 @@ fun CabSwitch(
 
 /** One of a run of choices. */
 @Composable
-internal fun CabChoice(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun CabChoice(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, pad: Dp = 15.dp) {
     val lit = LocalLit.current
     val on by animateFloatAsState(if (selected) 1f else 0f, spring(dampingRatio = 0.8f, stiffness = 700f), label = "choice")
     Box(
@@ -405,7 +405,7 @@ internal fun CabChoice(label: String, selected: Boolean, onClick: () -> Unit, mo
                 drawPath(slab(0f, 0f, size.width, size.height, size.height * 0.22f), lerp(off, if (lit) Color.White else CamRed, o))
             }
             .clickable(interactionSource = null, indication = null, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 15.dp, vertical = 6.dp),
+            .padding(horizontal = pad, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(

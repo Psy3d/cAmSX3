@@ -97,16 +97,11 @@ fun UnderclockingScreen(onBack: () -> Unit) {
 @Composable
 private fun CycleRow(key: String, title: String, description: String, value: String, enabled: Boolean = true, next: () -> Unit) {
     val step = { if (enabled) next() }
-    Surface(
-        onClick = step,
-        enabled = enabled,
-        modifier = Modifier.fillMaxWidth()
-            .controllerFocusable(key, onConfirm = step)
-            .then(if (enabled) Modifier else Modifier.alpha(0.45f)),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
-    ) {
+    com.armsx3.cabinet.CabRow(
+        title, id = key, modifier = Modifier.controllerFocusable(key, onConfirm = step),
+        description = description, descriptionLines = 3, enabled = enabled, onClick = step,
+        trailing = { com.armsx3.cabinet.RowValue(value) },
+    ){
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
             androidx.compose.foundation.layout.Row(
                 Modifier.fillMaxWidth(),

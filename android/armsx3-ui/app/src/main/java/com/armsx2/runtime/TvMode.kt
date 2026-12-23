@@ -43,16 +43,16 @@ object TvMode {
         handler.post { apply(activity) }
     }
 
-    /** The TV mode setting: on (default), ARMSX3 moves to a TV or monitor as soon as one is
-     *  connected; off, a connected screen just mirrors the handheld as Android does by itself. */
-    val enabled = mutableStateOf(true)
+    /** The TV mode setting: on, the app moves to a TV or monitor as soon as one is connected; off
+     *  (cAmSX3's default), a connected screen just mirrors the handheld as Android does by itself. */
+    val enabled = mutableStateOf(false)
     private const val PREF_ENABLED = "tv.mode"
     private var enabledLoaded = false
 
     fun load() {
         if (enabledLoaded) return
         enabledLoaded = true
-        enabled.value = runCatching { MainActivityRuntime.prefs.getBoolean(PREF_ENABLED, true) }.getOrDefault(true)
+        enabled.value = runCatching { MainActivityRuntime.prefs.getBoolean(PREF_ENABLED, false) }.getOrDefault(false)
     }
 
     fun setEnabled(on: Boolean) {

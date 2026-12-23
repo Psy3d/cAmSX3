@@ -478,7 +478,7 @@ val EN: Map<String, String> = mapOf(
     "tab.hotkeys" to "Hotkeys",
     "tab.network" to "RPCN",
     "tab.overlay" to "On-Screen",
-    "tab.patches" to "Patches & Cheats",
+    "tab.patches" to "Patches",
     "tab.recompiler" to "Recompiler",
     "tab.skins" to "Skins",
     // --- App tab / language ---
@@ -1383,7 +1383,7 @@ val EN: Map<String, String> = mapOf(
     "network.hddImage.title" to "HDD Image",
     "network.selected" to "Selected",
     "overlay.interfaceScaling.description" to "Interface scaling: resize the library and menu UI to fit your screen. ",
-    "overlay.intro.description" to "Show or hide parts of the performance overlay. Turning GPU off also ",
+    "overlay.intro.description" to "Show or hide parts of the performance overlay.",
     "overlay.toggle.fastForwardPopups" to "Fast-Forward pop-ups",
     "overlay.master.label" to "On-screen display",
     "overlay.toggle.onScreenNotifications" to "On-screen notifications (shader compile, saves, etc.)",
@@ -2111,7 +2111,7 @@ val EN: Map<String, String> = mapOf(
     "savestate.empty.title" to "No save states yet",
     "savestate.noSavesToBackUp" to "No saves to back up",
     "savestate.slot.emptyTapToSave" to "(empty, tap to save here)",
-    "savestate.title.loadManage" to "Load / Manage Saves",
+    "savestate.title.loadManage" to "Manage saves",
     "pad.pressureAmount.label" to "Pressure modifier amount",
     "pad.pressureAmount.description" to
         "How hard the pressure modifier presses, for PS3 games that read how hard a button is " +
@@ -2137,7 +2137,7 @@ val EN: Map<String, String> = mapOf(
     "savestate.error.save" to "Couldn't save to that slot. Check the log for @@ANDROID_SAVESTATE@@.",
     "savestate.error.load" to "Couldn't load that slot.",
     "savestate.error.incompatible" to "This state was saved by a different version of cAmSX3 and can't be loaded in this one.",
-    "savestate.title.save" to "Save State",
+    "savestate.title.save" to "Save State", "savestate.title.load" to "Load State",
     "browse.empty" to "Nothing here.",
     "browse.emptyFiltered" to "No matching files in this folder.",
     "browse.allFilesNeeded" to "Allow All files access so cAmSX3 can show its own folder browser.",

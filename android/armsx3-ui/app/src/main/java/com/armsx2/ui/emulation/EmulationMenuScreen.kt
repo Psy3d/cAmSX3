@@ -343,7 +343,7 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
             val panel = when {
                 compact -> screen
                 screen < 720.dp -> screen * 0.96f
-                else -> (screen * 0.79f).coerceAtMost(900.dp)
+                else -> (screen * 0.90f).coerceAtMost(1000.dp)
             }
             val slant = tall * com.armsx3.cabinet.LEAN
             Column(
@@ -981,22 +981,17 @@ private fun SaveSlotsCard(state: EmulationMenuUiState, viewModel: EmulationMenuV
             "${str("memcard.slot1").substringBefore(' ')} ${state.saveSlot + 1}",
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(start = 18.dp),
         )
         Spacer(Modifier.height(8.dp))
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .bleedHorizontal(13.dp)
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 13.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
+        // All ten share the width: none is ever off the edge.
+        Row(Modifier.fillMaxWidth()) {
             repeat(10) { slot ->
-                OptionChip(
-                    label = "${slot + 1}",
-                    selected = slot == state.saveSlot,
-                    controllerId = "pause.saveslot.$slot",
-                    onClick = { viewModel.setSaveSlot(slot) },
+                val pick = { viewModel.setSaveSlot(slot) }
+                com.armsx3.cabinet.CabChoice(
+                    "${slot + 1}", slot == state.saveSlot, pick,
+                    Modifier.weight(1f).controllerFocusable("pause.saveslot.$slot", onConfirm = pick),
+                    pad = 2.dp,
                 )
             }
         }
@@ -1008,7 +1003,7 @@ private fun SaveSlotsCard(state: EmulationMenuUiState, viewModel: EmulationMenuV
             CompactAction(str("savestate.title.save"), "↥", Modifier.weight(1f)) {
                 com.armsx2.ui.WindowImpl.openInGameScreen(com.armsx2.ui.InGameScreen.SaveState)
             }
-            CompactAction(str("touch.stateAction.load"), "↧", Modifier.weight(1f)) {
+            CompactAction(str("savestate.title.load"), "↧", Modifier.weight(1f)) {
                 com.armsx2.ui.WindowImpl.openInGameScreen(com.armsx2.ui.InGameScreen.LoadState)
             }
         }
@@ -1317,26 +1312,8 @@ private fun GraphicsPaneRest(settings: com.armsx2.config.Settings, viewModel: Em
 @Composable
 private fun PerformancePane(state: EmulationMenuUiState, viewModel: EmulationMenuViewModel) {
     val settings = state.settings
-    SectionCard(str("perf.speedLimit.label")) {
-        if (com.armsx2.ui.xmb.LocalXmbCollector.current != null) {
-            MenuSwitchRow(str("perf.speedLimit.label"), settings.frameLimitEnable) { enabled ->
-                viewModel.updateSettings { it.copy(frameLimitEnable = enabled) }
-            }
-        } else Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (settings.frameLimitEnable) str("common.on") else str("setup.toggle.off"),
-                modifier = Modifier.weight(1f),
-                color = androidx.compose.ui.graphics.Color.White,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            Switch(
-                checked = settings.frameLimitEnable,
-                onCheckedChange = { enabled ->
-                    viewModel.updateSettings { it.copy(frameLimitEnable = enabled) }
-                },
-            )
-        }
+    MenuSwitchRow(str("perf.speedLimit.label"), settings.frameLimitEnable) { enabled ->
+        viewModel.updateSettings { it.copy(frameLimitEnable = enabled) }
     }
     HorizontalOptions(
         title = str("perf.displayFpsCap.label"),
@@ -1768,6 +1745,7 @@ private fun TrophiesPane(viewModel: EmulationMenuViewModel) {
         when {
             state.loading && game == null -> Text(
                 str("trophies.loading"),
+                modifier = Modifier.padding(start = 18.dp, end = 14.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1775,12 +1753,14 @@ private fun TrophiesPane(viewModel: EmulationMenuViewModel) {
             // register it once you reach a menu — so this is an ordinary state, not an error.
             game == null -> Text(
                 str("trophies.none.body"),
+                modifier = Modifier.padding(start = 18.dp, end = 14.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             else -> {
                 Text(
                     game.title,
+                    modifier = Modifier.padding(start = 18.dp, end = 14.dp),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -1790,6 +1770,7 @@ private fun TrophiesPane(viewModel: EmulationMenuViewModel) {
                         .replace("%1", game.unlocked.toString())
                         .replace("%2", game.total.toString())
                         .replace("%3", game.percent.toString()),
+                    modifier = Modifier.padding(start = 18.dp, end = 14.dp),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1874,6 +1855,16 @@ private data class MenuAction(
 // [indexOffset]: where this run starts among all the tab's actions, the index selectedAction counts in.
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun ActionGrid(actions: List<MenuAction>, onSelect: (Int) -> Unit, indexOffset: Int = 0) {
+    BoxWithConstraints {
+    // One size for every blade, small enough that the longest name fits the narrowest: a blade's share
+    // of the row while its neighbour is open.
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val narrow = with(androidx.compose.ui.platform.LocalDensity.current) { ((maxWidth - 12.dp) / 3.32f - 29.dp).toPx() }
+    val titleSize = remember(actions.map { it.title }, narrow) {
+        val style = com.armsx3.cabinet.Leaning.copy(fontSize = 17.sp)
+        val longest = actions.maxOfOrNull { measurer.measure(it.title.uppercase(), style, softWrap = false, maxLines = 1).size.width } ?: 1
+        17f * (narrow / longest).coerceIn(0.6f, 1f)
+    }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         actions.withIndex().chunked(3).forEach { row ->
             Row(Modifier.fillMaxWidth()) {
@@ -1914,11 +1905,10 @@ private fun ActionGrid(actions: List<MenuAction>, onSelect: (Int) -> Unit, index
                         Text(
                             item.title.uppercase(),
                             color = Color.White,
-                            fontSize = 17.sp,
-                            lineHeight = 20.sp,
+                            fontSize = titleSize.sp,
+                            lineHeight = (titleSize * 1.15f).sp,
                             style = com.armsx3.cabinet.Leaning,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            maxLines = 2,
                         )
                     }
                 } }
@@ -1927,6 +1917,7 @@ private fun ActionGrid(actions: List<MenuAction>, onSelect: (Int) -> Unit, index
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
+    }
     }
 }
 
@@ -1959,6 +1950,7 @@ private fun DatabaseSection() {
     SectionCard(str("perf.configDb.title")) {
         Text(
             str("perf.configDb.help"),
+            modifier = Modifier.padding(start = 18.dp, end = 14.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

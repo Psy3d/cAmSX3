@@ -44,8 +44,24 @@ class CabinetShots {
         val art = File(System.getProperty("camsx3.art").orEmpty())
         games = com.armsx3.ArcadeGames.names.map { (id, name) ->
             File(art, "$id/ICON0.PNG").takeIf { it.isFile }?.copyTo(DiscIcons.fileFor(id), overwrite = true)
-            GameInfo(Uri.parse("file:///games/$id"), name, id, platform = GamePlatform.PS3)
+            GameInfo(Uri.fromFile(File(art, id)), name, id, platform = GamePlatform.PS3)
         }.sortedBy { it.title }
+        kotlinx.coroutines.runBlocking { com.armsx3.Romset.read(games) }
+    }
+
+    /** Every game of both sets is told apart (CAMSX3_ART3 = the 3.0 set's game folder). */
+    @Test
+    fun romsets() {
+        val art3 = System.getenv("CAMSX3_ART3")?.let(::File)
+        org.junit.Assume.assumeTrue(art3?.isDirectory == true)
+        val two = File(System.getProperty("camsx3.art").orEmpty())
+        for (id in com.armsx3.ArcadeGames.names.keys) {
+            org.junit.Assert.assertEquals(id, com.armsx3.Romset.V2, com.armsx3.Romset.of(id, File(two, id)))
+            org.junit.Assert.assertEquals(id, com.armsx3.Romset.V3, com.armsx3.Romset.of(id, File(art3, id)))
+        }
+        games = games.map { it.copy(uri = Uri.fromFile(File(art3, it.serial!!))) }
+        kotlinx.coroutines.runBlocking { com.armsx3.Romset.read(games) }
+        shot("home-romset3") { Home("T6BR00000") }
     }
 
     private fun shot(name: String, content: @Composable () -> Unit) =
@@ -67,6 +83,13 @@ class CabinetShots {
     @Test fun tekken() = shot("home-tekken") { Home("TTT2U0000") }
 
     @Test fun gundam() = shot("home-gundam") { Home("EXVSFB000") }
+
+    /** The name the game's own files give it. */
+    @Test
+    fun gundamJapanese() {
+        games = games.map { if (it.serial == "EXVSFB000") it.copy(title = "\u6A5F\u52D5\u6226\u58EB\u30AC\u30F3\u30C0\u30E0 EXTREME VS. FULL BOOST") else it }
+        shot("home-gundam-jp") { Home("EXVSFB000") }
+    }
 
     @Test
     fun remapped() {
