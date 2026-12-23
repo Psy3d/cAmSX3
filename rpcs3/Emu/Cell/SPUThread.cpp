@@ -32,6 +32,9 @@
 
 #include "Emu/RSX/Core/RSXReservationLock.hpp"
 
+#ifdef __linux__
+#include <sys/prctl.h>
+#endif
 #include <cmath>
 #include <cfenv>
 #include <thread>
@@ -6794,9 +6797,243 @@ void spu_poll_park_inline_dma(spu_thread& spu, u32 cmd, u32 eal, u32 lsa, u32 si
 	}
 }
 
+// System 3xx Idle Fix (cAmSX3): an idle SPURS job chain ends in a "jump to self" (JTS): a command holding its own address with the
+// opcode NEXT (3) in the low bits. The PPU adds work by overwriting it. Until then the job chain policy module
+// goes round and round: lock the chain's line, read the command, unlock the line. On a PS3 that costs nothing.
+// Here T6BR's four SPURS kernels did it about 2 million times a second (12-23, two chains, both on a JTS), and
+// most of those stores took vm::writer_lock, which stops every PPU thread.
+//
+// So the module's GETLLAR of a chain that stands on a JTS waits here first. It ends when the command, the chain or
+// the first line of the SPURS object change, when the thread is asked to stop, or after s.max_us, whatever happens. To the
+// guest it is one slow GETLLAR: nothing is skipped or written, so at worst the loop runs once per s.max_us.
+//
+//   CAMSX3_IDLE_FIX      0 off, 1 WFE without a monitor, 2 short OS sleeps (default), 3 WFE armed on the command
+//                        4 asleep until the SPURS line changes, or one slice
+//                        (mode 3 is a plain spin on Oryon cores, see utils::spin_on_cacheline_once)
+//   CAMSX3_IDLE_SPIN_US   only watch, without sleeping, for this long first
+//   CAMSX3_IDLE_SLICE_US  length of one sleep in modes 2 and 4
+//   CAMSX3_IDLE_MAX_US    longest wait for one GETLLAR
+struct spu_jts_settings
+{
+	u32 mode = 0, spin_us = 0, slice_us = 0, max_us = 0;
+};
+
+static const spu_jts_settings& spu_jts_config()
+{
+	static const spu_jts_settings s = []
+	{
+		const auto num = [](const char* name, u32 def, u32 max) -> u32
+		{
+			const char* v = std::getenv(name);
+			return v && *v ? static_cast<u32>(std::min<unsigned long>(std::strtoul(v, nullptr, 10), max)) : def;
+		};
+
+		spu_jts_settings r;
+		r.mode = num("CAMSX3_IDLE_FIX", 2, 4);
+		r.spin_us = num("CAMSX3_IDLE_SPIN_US", 5, 1000);
+		r.slice_us = std::max<u32>(num("CAMSX3_IDLE_SLICE_US", 30, 1000), 1);
+		r.max_us = num("CAMSX3_IDLE_MAX_US", 500, 5000);
+		spu_log.notice("System 3xx Idle Fix: mode %u, watch %u us, sleep %u us, at most %u us", r.mode, r.spin_us, r.slice_us, r.max_us);
+		return r;
+	}();
+
+	return s;
+}
+
+static atomic_t<u64> s_jts_parks{0};
+static atomic_t<u64> s_jts_us{0};
+static atomic_t<u64> s_jts_ends[5]{}; // command, chain, SPURS line, thread state, time
+static atomic_t<u64> s_jts_report_us{0};
+
+static void spu_jobchain_park(spu_thread& spu, u32 addr)
+{
+	const auto& cfg = spu_jts_config();
+
+	if (!cfg.mode)
+	{
+		return;
+	}
+
+	// The kernel context in local store names the SPURS object, and the chain must belong to it
+	const u32 spurs = spu._ref<be_t<u32>>(0x1c4);
+
+	if (!spurs || spurs % 128 || !vm::check_addr(spurs, vm::page_readable, 128) || !vm::check_addr(addr, vm::page_readable, 128))
+	{
+		return;
+	}
+
+	const auto u64_at = [](u32 ea) -> u64
+	{
+		return reinterpret_cast<const atomic_t<be_t<u64>>*>(vm::base(ea))->observe();
+	};
+
+	const u64 chain_pc = u64_at(addr);
+
+	if (u64_at(addr + 0x78) != spurs || !chain_pc || chain_pc > 0xffff'fff8 || chain_pc % 8 || u64_at(addr + 0x30))
+	{
+		return;
+	}
+
+	// The module reads the line twice per pass. The second time it holds the line's lock (byte 0x29) itself: never wait there.
+	if (u64_at(addr + 0x28) & 0xff'0000'0000'0000)
+	{
+		return;
+	}
+
+	const u32 pc_ea = static_cast<u32>(chain_pc);
+	const u64 jts = chain_pc | 3;
+
+	if (!vm::check_addr(pc_ea, vm::page_readable, 8) || u64_at(pc_ea) != jts)
+	{
+		return;
+	}
+
+	// 0x20-0x27 holds the halted flag; the lock byte at 0x29 is left out, the other SPUs flip it all the time
+	const u64 chain_flags = u64_at(addr + 0x20) & 0xff'ff00'0000;
+
+	// The module also leaves its loop when the SPURS kernel would pick another workload, which depends on the whole
+	// first line of the SPURS object: ready counts, contention, signals. Byte 0x73 (idle SPUs) does not matter.
+	const auto read_spurs = [&]()
+	{
+		std::array<u64, 16> line;
+
+		for (u32 i = 0; i < 16; i++)
+		{
+			line[i] = u64_at(spurs + i * 8);
+		}
+
+		line[14] &= ~0xff'0000'0000ull;
+		return line;
+	};
+
+	// What this SPU's last pass through the loop could already see. If the line has changed since, that pass may have
+	// missed it: go round once more before waiting.
+	static thread_local std::array<u64, 16> s_seen{};
+	static thread_local u32 s_seen_spurs = 0;
+
+	if (const auto line = read_spurs(); s_seen_spurs != spurs || line != s_seen)
+	{
+		s_seen_spurs = spurs;
+		s_seen = line;
+		return;
+	}
+
+	const u64 freq = utils::get_tsc_freq();
+	const u64 start = utils::get_tsc();
+	const u64 spin_end = start + freq * cfg.spin_us / 1'000'000;
+	const u64 time_end = start + freq * cfg.max_us / 1'000'000;
+
+	u32 reason = 4;
+	bool waiting = false;
+
+	while (true)
+	{
+		// Taken before the checks, so a change after them cancels the wait below
+		const u64 spurs_time = vm::reservation_acquire(spurs) & -128;
+		atomic_fence_acquire();
+
+		if (u64_at(pc_ea) != jts)
+		{
+			reason = 0;
+			break;
+		}
+
+		if (u64_at(addr) != chain_pc || u64_at(addr + 0x30) || (u64_at(addr + 0x20) & 0xff'ff00'0000) != chain_flags)
+		{
+			reason = 1;
+			break;
+		}
+
+		if (const auto line = read_spurs(); line != s_seen)
+		{
+			s_seen = line;
+			reason = 2;
+			break;
+		}
+
+		if (+spu.state - cpu_flag::wait)
+		{
+			reason = 3;
+			break;
+		}
+
+		const u64 now = utils::get_tsc();
+
+		if (now >= time_end)
+		{
+			break;
+		}
+
+		if (now < spin_end)
+		{
+			utils::pause();
+			continue;
+		}
+
+		if (!waiting)
+		{
+			// From here on other threads need not wait for this one
+			waiting = true;
+			spu.state += cpu_flag::wait;
+		}
+
+#ifdef __linux__
+		// The default slack adds 50 us to every sleep
+		static thread_local const int s_slack = ::prctl(PR_SET_TIMERSLACK, 1'000);
+		static_cast<void>(s_slack);
+#endif
+
+		if (cfg.mode == 1)
+		{
+			utils::wait_for_event();
+		}
+		else if (cfg.mode == 3)
+		{
+			const auto& cmd = *reinterpret_cast<const atomic_t<u64>*>(vm::base(pc_ea));
+			utils::spin_on_cacheline_once(cmd, std::bit_cast<u64>(be_t<u64>{jts}), 50);
+		}
+		else if (cfg.mode == 4)
+		{
+			// Every atomic store to the SPURS line (ready counts, signals) wakes this at once. Nothing announces the
+			// plain store of a command, so that one is seen when the sleep ends.
+			if (auto [wait_var, flag_val] = vm::reservation_notifier_begin_wait(spurs, spurs_time); wait_var)
+			{
+				utils::bless<atomic_t<u32>>(&wait_var->raw().wait_flag)->wait(flag_val, atomic_wait_timeout{cfg.slice_us * 1'000ull});
+				vm::reservation_notifier_end_wait(*wait_var);
+			}
+		}
+		else
+		{
+			std::this_thread::sleep_for(std::chrono::microseconds(cfg.slice_us));
+		}
+	}
+
+	if (waiting)
+	{
+		static_cast<void>(spu.test_stopped());
+	}
+
+	// The command must be read after whatever woke us
+	atomic_fence_acquire();
+
+	s_jts_parks++;
+	s_jts_us += (utils::get_tsc() - start) * 1'000'000 / freq;
+	s_jts_ends[reason]++;
+
+	const u64 now_us = get_system_time();
+	const u64 last = s_jts_report_us.load();
+
+	if (now_us - last >= 5'000'000 && s_jts_report_us.compare_and_swap_test(last, now_us) && last)
+	{
+		const f64 sec = (now_us - last) / 1'000'000.;
+		spu_log.notice("System 3xx Idle Fix: %.0f waits/s, %.2f SPUs asleep on average; ended by command %.0f/s, chain %.0f/s, SPURS %.0f/s, state %.0f/s, time %.0f/s",
+			s_jts_parks.exchange(0) / sec, s_jts_us.exchange(0) / 1'000'000. / sec, s_jts_ends[0].exchange(0) / sec, s_jts_ends[1].exchange(0) / sec,
+			s_jts_ends[2].exchange(0) / sec, s_jts_ends[3].exchange(0) / sec, s_jts_ends[4].exchange(0) / sec);
+	}
+}
+
 bool spu_thread::process_mfc_cmd()
 {
-
 	// Stall infinitely if MFC queue is full
 	while (mfc_size >= 16) [[unlikely]]
 	{
@@ -6848,6 +7085,12 @@ bool spu_thread::process_mfc_cmd()
 		return true;
 	case MFC_GETLLAR_CMD:
 	{
+		// The job chain policy module (loaded at 0xa00) keeps its copy of the chain at 0x4a00
+		if ((ch_mfc_cmd.lsa & 0x3ff80) == 0x4a00 && pc >= 0xa00 && pc < 0x4a00) [[unlikely]]
+		{
+			spu_jobchain_park(*this, ch_mfc_cmd.eal & -128);
+		}
+
 		perf_meter<"GETLLAR"_u64> perf0;
 
 		const u32 addr = ch_mfc_cmd.eal & -128;

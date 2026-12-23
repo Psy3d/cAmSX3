@@ -95,12 +95,15 @@ What the home screen calls each game ("Arcade Gun") lives in `CamGames` (Cabinet
 - `rpcs3/Emu/Io/usio_config.h`: extra "<name> 2/3" bindings.
 - `android/src/armsx3-core.cpp`: pads 3 and 4 count as connected in Shooter mode, plus `getPadRumble`.
 
+- `rpcs3/Emu/Cell/SPUThread.cpp`, `spu_jobchain_park`: the **System 3xx Idle Fix**. SPUs whose SPURS job chain is empty stand on a
+  "jump to self" command and circled it about 2 million times a second, stopping every PPU thread as they went. They now sleep in
+  short steps until the command, the chain or the SPURS line changes, for at most 0.5 ms. Longer waits (2 ms) cost frames.
 - `rpcs3/Emu/RSX/VK/VKGSRender.cpp`: `ARMSX3_SPARE_QUEUE=0` turns off uploads on Turnip's second queue.
 - `android/configure-windows.cmd`: ThinLTO is on; `USE_LTO=OFF` turns it off. An existing build dir must be reconfigured.
 
 ## Testing on the device
 - Frame rates: `projects\cAmSX3\bench\bench.sh` plays the same Tekken 6 BR fight with any core switch (`files/driver_env.txt`) and stops at 95 C. Attract mode is a video: never measure it.
-- Core switches we added or changed (driver_env.txt): `ARMSX3_SPU_INSERT_SELECT=1` turns insert-select on (off here, which suits the cAm games best on Snapdragon). `ARMSX3_SPU_TRUST=1` turns SPU code trust on. `CAMSX3_FIFO_SLEEP=0`, `CAMSX3_SPU_DIRECT=0`, `CAMSX3_JIT_TAIL=0` and `CAMSX3_JIT_ALIGN=0` go back to the older behaviour. `CAMSX3_SPU_LIGHT=<1|2|4|8 added up>` tries lighter SPU locks. When ARMSX3 is merged again, check the first one is still off.
+- Core switches we added or changed (driver_env.txt): `ARMSX3_SPU_INSERT_SELECT=1` turns insert-select on (off here, which suits the cAm games best on Snapdragon). `ARMSX3_SPU_TRUST=1` turns SPU code trust on. `CAMSX3_FIFO_SLEEP=0`, `CAMSX3_SPU_DIRECT=0`, `CAMSX3_JIT_TAIL=0` and `CAMSX3_JIT_ALIGN=0` go back to the older behaviour. `CAMSX3_SPU_LIGHT=<1|2|4|8 added up>` tries lighter SPU locks (off; hotter, replaced by the Idle Fix). `CAMSX3_IDLE_FIX=0` turns the System 3xx Idle Fix off (default 2, plain sleeps; 1, 3 and 4 are other ways to wait), with `CAMSX3_IDLE_SPIN_US`, `CAMSX3_IDLE_SLICE_US` and `CAMSX3_IDLE_MAX_US` (5, 30, 500). When ARMSX3 is merged again, check the first one is still off.
 - Start a game without input: `am start -n io.github.psy3d.camsx3/com.armsx2.BootSplashActivity --es title_id T6BR00000`.
 1. Run `build-camsx3.cmd apk`, then `adb install -r projects\cAmSX3\cAmSX3-latest.apk`.
 2. Launch with `adb shell monkey -p io.github.psy3d.camsx3 -c android.intent.category.LAUNCHER 1`.
