@@ -18,13 +18,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
+import com.armsx3.cabinet.CabOutlinedButton as OutlinedButton
+import com.armsx3.cabinet.CabField as OutlinedTextField
+import com.armsx3.cabinet.CabSurface as Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.armsx3.cabinet.CabTextButton as TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -53,44 +53,39 @@ fun ControllerManagerScreen(onBack: () -> Unit, viewModel: ControllerManagerView
     LaunchedEffect(Unit) { viewModel.refresh() }
     DisposableEffect(viewModel) { onDispose(viewModel::cancelCapture) }
 
-    ArmsBackdrop {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .onPreviewKeyEvent { event ->
-                    if (state.capturingAction != null && event.type == KeyEventType.KeyDown) {
-                        viewModel.captureKey(event.nativeKeyEvent.keyCode)
-                    } else false
-                },
-        ) {
-            ArmsTopBar(
-                title = str("tab.controls"),
-                subtitle = str("pad.editing.description"),
-                leading = { RoundAction("←", str("action.back"), onBack) },
-                actions = { RoundAction("↺", str("action.reset"), viewModel::resetPlayer) },
+    val sections = listOf(
+        ControllerSection.Buttons to str("pad.section.buttonMapping"),
+        ControllerSection.Motion to str("pad.section.motion"),
+        ControllerSection.Profiles to str("pad.section.padProfiles"),
+        ControllerSection.Hotkeys to str("tab.hotkeys"),
+    )
+    com.armsx3.cabinet.RackScreen(
+        title = str("tab.controls"),
+        items = sections.map { com.armsx3.cabinet.RackItem("controls.section.${it.first.name.lowercase()}", it.second) },
+        selected = sections.indexOfFirst { it.first == state.section }.coerceAtLeast(0),
+        onSelect = { viewModel.setSection(sections[it].first) },
+        onBack = onBack,
+        actions = listOf(com.armsx3.cabinet.StripButton("\u21BA", str("action.reset"), "settings.action.reset", viewModel::resetPlayer)),
+        modifier = Modifier.onPreviewKeyEvent { event ->
+            if (state.capturingAction != null && event.type == KeyEventType.KeyDown) {
+                viewModel.captureKey(event.nativeKeyEvent.keyCode)
+            } else false
+        },
+    ) {
+        // Which player: every section but the hotkeys is one player's.
+        if (state.section != ControllerSection.Hotkeys) {
+            com.armsx2.ui.settings.SegmentedRow(
+                label = "Player",
+                options = (1..com.armsx2.input.PadRouter.MAX_PADS).map { "P$it" },
+                selectedIndex = state.player,
+                description = str("pad.editing.description"),
+                controllerKey = "controls.player",
+                onChange = { viewModel.setPlayer(it) },
             )
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val compact = maxWidth < 840.dp
-                if (compact) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-                        ControllerOptions(state, viewModel, Modifier.fillMaxWidth(), compact = true)
-                        Spacer(Modifier.padding(top = 10.dp))
-                        ControllerBindings(state, viewModel, Modifier.fillMaxWidth())
-                    }
-                } else {
-                    Row(
-                        Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        ControllerOptions(state, viewModel, Modifier.width(286.dp), compact = false)
-                        ControllerBindings(state, viewModel, Modifier.weight(1f))
-                    }
-                }
-            }
         }
+        ControllerBindings(state, viewModel, Modifier.fillMaxWidth())
+        if (state.section == ControllerSection.Buttons) ControllerOptions(state, viewModel)
     }
-
     // No capture dialog. A Compose AlertDialog is a separate focused WINDOW that swallowed all
     // controller key events before either this Activity's dispatchKeyEvent or the main Compose
     // tree could see them — so no button ever bound (the 2.6.0 "can't remap buttons" bug). The
@@ -99,74 +94,20 @@ fun ControllerManagerScreen(onBack: () -> Unit, viewModel: ControllerManagerView
 }
 
 @Composable
-private fun ControllerOptions(
-    state: ControllerManagerUiState,
-    viewModel: ControllerManagerViewModel,
-    modifier: Modifier,
-    compact: Boolean,
-) {
-    GlassPanel(modifier) {
-        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            if (!compact) SectionTitle(str("pad.section.playerRumble"), str("pad.editing.description"))
-            // Seven ports, matching the Pad tab and PadRouter. Two weighted chips
-            // fitted the row; seven would each be ~14% wide and clip their label, so
-            // this scrolls instead and the labels shorten to P1..P7.
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-            ) {
-                for (p in 0 until com.armsx2.input.PadRouter.MAX_PADS) {
-                    ChoiceRow(
-                        if (compact) "P${p + 1}" else str("pad.player${p + 1}"),
-                        state.player == p,
-                        { viewModel.setPlayer(p) },
-                        Modifier.controllerFocusable(
-                            "controls.player${p + 1}",
-                            RoundedCornerShape(14.dp),
-                            onConfirm = { viewModel.setPlayer(p) },
-                        ),
-                    )
-                }
-            }
-            // Scrolls like the player row: four sections no longer fit side by side.
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-            ) {
-                ChoiceRow(str("pad.section.buttonMapping"), state.section == ControllerSection.Buttons, { viewModel.setSection(ControllerSection.Buttons) }, Modifier.controllerFocusable("controls.section.buttons", RoundedCornerShape(14.dp), onConfirm = { viewModel.setSection(ControllerSection.Buttons) }))
-                ChoiceRow(str("pad.section.motion"), state.section == ControllerSection.Motion, { viewModel.setSection(ControllerSection.Motion) }, Modifier.controllerFocusable("controls.section.motion", RoundedCornerShape(14.dp), onConfirm = { viewModel.setSection(ControllerSection.Motion) }))
-                ChoiceRow(str("pad.section.padProfiles"), state.section == ControllerSection.Profiles, { viewModel.setSection(ControllerSection.Profiles) }, Modifier.controllerFocusable("controls.section.profiles", RoundedCornerShape(14.dp), onConfirm = { viewModel.setSection(ControllerSection.Profiles) }))
-                ChoiceRow(str("tab.hotkeys"), state.section == ControllerSection.Hotkeys, { viewModel.setSection(ControllerSection.Hotkeys) }, Modifier.controllerFocusable("controls.section.hotkeys", RoundedCornerShape(14.dp), onConfirm = { viewModel.setSection(ControllerSection.Hotkeys) }))
-            }
-            if (!compact) Spacer(Modifier.weight(1f))
+private fun ControllerOptions(state: ControllerManagerUiState, viewModel: ControllerManagerViewModel) {
+    Column {
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            SectionTitle(str("tab.controls"))
             SettingSwitchRow(
                 str("pad.rumble.label"), str("pad.rumble.description"), state.rumble, viewModel::setRumble,
-                modifier = Modifier.controllerFocusable(
-                    "controls.rumble",
-                    onConfirm = { viewModel.setRumble(!state.rumble) },
-                    onLeft = { if (state.rumble) viewModel.setRumble(false) },
-                    onRight = { if (!state.rumble) viewModel.setRumble(true) },
-                ),
             )
             // No multitap row: the PS3 has seven ports and no accessory to enable.
             SettingSwitchRow(
                 str("pad.dpadAsLeftStick.label"), str("pad.dpadAsLeftStick.description"), state.dpadAsStick, viewModel::setDpadAsStick,
-                modifier = Modifier.controllerFocusable(
-                    "controls.dpadAsStick",
-                    onConfirm = { viewModel.setDpadAsStick(!state.dpadAsStick) },
-                    onLeft = { if (state.dpadAsStick) viewModel.setDpadAsStick(false) },
-                    onRight = { if (!state.dpadAsStick) viewModel.setDpadAsStick(true) },
-                ),
             )
             // Here as well as in the Pad tab: docking happens mid-game, and this is the screen open then.
             SettingSwitchRow(
                 str("pad.allToPlayer1.label"), str("pad.allToPlayer1.description"), state.allToPlayer1, viewModel::setAllToPlayer1,
-                modifier = Modifier.controllerFocusable(
-                    "controls.allToPlayer1",
-                    onConfirm = { viewModel.setAllToPlayer1(!state.allToPlayer1) },
-                    onLeft = { if (state.allToPlayer1) viewModel.setAllToPlayer1(false) },
-                    onRight = { if (!state.allToPlayer1) viewModel.setAllToPlayer1(true) },
-                ),
             )
             // Which player each connected controller is. Several can share one.
             if (!state.allToPlayer1 && state.pads.isNotEmpty()) {
@@ -211,10 +152,10 @@ private fun ControllerBindings(state: ControllerManagerUiState, viewModel: Contr
         if (state.section == ControllerSection.Profiles) {
             ProfilePanel(state, viewModel)
         } else if (state.section != ControllerSection.Hotkeys) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            run {
                 val shown = if (state.section == ControllerSection.Motion) ControllerMappings.motionActions
                 else ControllerMappings.buttonActions
-                shown.forEach { action ->
+                BindingGrid(shown) { action ->
                     BindingRow(
                         controllerId = "controls.button.${action.id}",
                         label = action.label,
@@ -226,8 +167,8 @@ private fun ControllerBindings(state: ControllerManagerUiState, viewModel: Contr
                 }
             }
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ControllerMappings.hotkeysInDisplayOrder.filter { it.supported }.forEach { hotkey ->
+            run {
+                BindingGrid(ControllerMappings.hotkeysInDisplayOrder.filter { it.supported }) { hotkey ->
                     BindingRow(
                         controllerId = "controls.hotkey.${hotkey.name}",
                         label = hotkey.label,
@@ -295,39 +236,41 @@ private fun ProfilePanel(state: ControllerManagerUiState, viewModel: ControllerM
 }
 
 @Composable
-private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier.defaultMinSize(minHeight = 54.dp),
-        shape = RoundedCornerShape(14.dp),
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-    ) {
-        Text(label, Modifier.padding(horizontal = 13.dp, vertical = 11.dp), style = MaterialTheme.typography.labelLarge)
+private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) =
+    com.armsx3.cabinet.CabChoice(label, selected, onClick, modifier)
+/** Bindings two by two: a pad has a lot of buttons, and each needs only a name and a key. */
+@Composable
+private fun <T> BindingGrid(items: List<T>, row: @Composable (T) -> Unit) = BoxWithConstraints {
+    val columns = if (maxWidth > 600.dp) 2 else 1
+    Column {
+        items.chunked(columns).forEach { line ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                line.forEach { item -> Column(Modifier.weight(1f)) { row(item) } }
+                if (line.size < columns) Spacer(Modifier.weight(1f))
+            }
+        }
     }
 }
 
 @Composable
 private fun BindingRow(controllerId: String, label: String, binding: String, capturing: Boolean, onBind: () -> Unit, onClear: () -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(17.dp),
-        color = if (capturing) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, if (capturing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.46f)),
-    ) {
-        Column(Modifier.padding(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                Text(
-                    binding.ifBlank { str("hotkeys.notSet") },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onClear, modifier = Modifier.controllerFocusable("$controllerId.clear", onConfirm = onClear)) { Text(str("pad.action.clear")) }
-                OutlinedButton(onClick = onBind, modifier = Modifier.controllerFocusable("$controllerId.bind", onConfirm = onBind)) { Text(if (capturing) str("hotkeys.capturePrompt") else str("pad.action.bind")) }
-            }
+    val id = "$controllerId.bind"
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            com.armsx3.cabinet.CabRow(
+                label = label,
+                id = id,
+                onClick = onBind,
+                modifier = Modifier.controllerFocusable(id, onConfirm = onBind, onSecondary = onClear),
+                trailing = {
+                    if (capturing) com.armsx3.cabinet.CabChoice(str("hotkeys.capturePrompt"), true, onBind)
+                    else com.armsx3.cabinet.RowValue(binding.ifBlank { str("hotkeys.notSet") })
+                },
+            )
+        }
+        if (binding.isNotBlank()) {
+            Spacer(Modifier.width(4.dp))
+            TextButton(onClick = onClear, modifier = Modifier.controllerFocusable("$controllerId.clear", onConfirm = onClear)) { Text(str("pad.action.clear")) }
         }
     }
 }

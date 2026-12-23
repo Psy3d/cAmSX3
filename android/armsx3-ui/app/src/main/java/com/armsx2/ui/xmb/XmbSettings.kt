@@ -239,7 +239,7 @@ private fun xmbSystemIcons(): (XmbNode) -> XmbIcon? {
         fun put(icon: XmbIcon, vararg keys: String) = keys.forEach { byTitle[I18n.get(it)] = icon }
         put(theme, "app.theme", "app.bg.simple", "app.bg.solid", "app.bg.flurry", "app.bg.saver", "app.bg.flurry.preset", "app.bg.flux.preset",
             "app.barOpacity", "app.barColor", "app.bgDimming", "app.bgColor", "app.bgColor.rgb", "app.bgColor.monthly")
-        put(music, "app.libraryMusic", "app.libraryMusic.volume", "app.libraryMusic.choose", "app.libraryMusic.reset",
+        put(music, "app.libraryMusic", "app.libraryMusic.volume", "app.libraryMusic.track", "app.libraryMusic.choose", "app.libraryMusic.reset",
             "app.pauseMusic", "app.pauseMusic.volume", "app.pauseMusic.choose", "app.pauseMusic.reset", "xmb.music.import")
         put(sound, "app.menuSfx", "app.menuSfx.volume", "app.menuSfx.choose", "app.menuSfx.reset")
         put(trophy, "app.trophySound", "app.trophySound.volume", "app.trophySound.choose", "app.trophySound.clear", "app.trophySound.test")

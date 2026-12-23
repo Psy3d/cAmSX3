@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.armsx3.cabinet.CabOutlinedButton as OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -290,7 +290,7 @@ private fun InfoRow(label: String, value: String, clipboard: ClipboardManager) {
                 modifier = Modifier
                     .padding(start = 8.dp)
                     .clickable { clipboard.setText(AnnotatedString(value)) },
-                color = MaterialTheme.colorScheme.primary,
+                color = androidx.compose.ui.graphics.Color.White,
             )
         }
     }

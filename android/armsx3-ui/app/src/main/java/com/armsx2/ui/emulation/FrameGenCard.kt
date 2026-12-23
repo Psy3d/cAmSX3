@@ -91,7 +91,7 @@ internal fun FrameGenCard(settings: Settings, viewModel: EmulationMenuViewModel)
                 Text(
                     "${settings.ps3.frameGenFlowScale}%",
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = androidx.compose.ui.graphics.Color.White,
                 )
             }
             Slider(

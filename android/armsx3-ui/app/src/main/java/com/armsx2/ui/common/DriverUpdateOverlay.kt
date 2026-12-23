@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -105,16 +105,10 @@ fun DriverUpdateOverlay() {
                     onClick = {},
                 ),
             shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
-            tonalElevation = 6.dp,
+            color = androidx.compose.ui.graphics.Color(0xFF141417),
         ) {
             Column(Modifier.padding(20.dp)) {
-                Text(
-                    str(if (offer.upgrade) "driverOffer.title.update" else "driverOffer.title.switch"),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                com.armsx3.cabinet.CabHeading(str(if (offer.upgrade) "driverOffer.title.update" else "driverOffer.title.switch"))
                 Spacer(Modifier.height(8.dp))
                 Column(
                     Modifier
@@ -135,7 +129,7 @@ fun DriverUpdateOverlay() {
                     PackCard(offer)
                     when (offer.stage) {
                         Stage.Failed -> Text(str("driverOffer.failed"), color = MaterialTheme.colorScheme.error)
-                        Stage.Installed -> Text(str("driverOffer.installed"), color = MaterialTheme.colorScheme.primary)
+                        Stage.Installed -> Text(str("driverOffer.installed"), color = androidx.compose.ui.graphics.Color.White)
                         else -> {}
                     }
                     if (offer.stage == Stage.Offer || offer.stage == Stage.Failed) {
@@ -154,8 +148,6 @@ fun DriverUpdateOverlay() {
                             id = "$layer.decline",
                             layer = layer,
                             onClick = { DriverUpdateOffer.decline() },
-                            container = MaterialTheme.colorScheme.surfaceVariant,
-                            content = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.width(10.dp))
                     }
@@ -169,8 +161,6 @@ fun DriverUpdateOverlay() {
                         id = "$layer.primary",
                         layer = layer,
                         onClick = primary,
-                        container = MaterialTheme.colorScheme.primaryContainer,
-                        content = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                 }
             }

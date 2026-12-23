@@ -14,11 +14,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
+import com.armsx3.cabinet.CabSurface as Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -282,7 +282,7 @@ private fun ShaderParamPicker(
                 Text(
                     if (overrides.isEmpty()) str("renderer.shaderChain.params.description")
                     else str("renderer.shaderChain.params.countModified").format(overrides.size),
-                    color = MaterialTheme.colorScheme.primary,
+                    color = androidx.compose.ui.graphics.Color.White,
                     fontSize = 14.sp,
                     lineHeight = 19.sp,
                     maxLines = 1,
@@ -293,7 +293,7 @@ private fun ShaderParamPicker(
             // Opens a screen rather than expanding, so it points forward, not down.
             Text(
                 "›",
-                color = MaterialTheme.colorScheme.primary,
+                color = androidx.compose.ui.graphics.Color.White,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
             )
@@ -477,7 +477,7 @@ private fun ShaderPresetPicker(preset: String, onPresetChange: (String) -> Unit)
                     // needed inside the list, where two packs can share a basename.
                     if (preset.isBlank()) str("renderer.shaderChain.preset.none")
                     else File(preset).nameWithoutExtension,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = androidx.compose.ui.graphics.Color.White,
                     fontSize = 14.sp,
                     lineHeight = 19.sp,
                     maxLines = 1,
@@ -487,7 +487,7 @@ private fun ShaderPresetPicker(preset: String, onPresetChange: (String) -> Unit)
             Spacer(Modifier.width(12.dp))
             Text(
                 if (expanded.value) "▾" else "▸",
-                color = MaterialTheme.colorScheme.primary,
+                color = androidx.compose.ui.graphics.Color.White,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
             )
@@ -587,7 +587,7 @@ private fun ShaderFolderRow(
                     modifier = Modifier.size(20.dp),
                 )
             } else {
-                Text("←", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                Text("←", color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.width(10.dp))
             Text(
@@ -610,7 +610,7 @@ private fun ShaderFolderRow(
             }
             if (isFolder) {
                 Spacer(Modifier.width(8.dp))
-                Text("›", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                Text("›", color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.Bold)
             }
         }
     }

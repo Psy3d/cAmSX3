@@ -714,10 +714,14 @@ private fun ButtonWidget(
     //   each pixel by the mid-gray tint).
     // Both groups share the same scale-down so the shrink-on-press
     // feel is consistent.
-    val darkenOnPress = pressed && !hasPressedSprite(cfg.id)
+    val skinRest = skinPainter(skinKeyFor(cfg.id))
+    val skinHeld = skinPressedPainter(skinKeyFor(cfg.id))
+    // A skin with held-down art shows the press by itself: no darkening, and hardly any shrink.
+    val ownPressedArt = skinRest != null && skinHeld != null
+    val darkenOnPress = pressed && !ownPressedArt && !hasPressedSprite(cfg.id)
     Box(modifier = mod, contentAlignment = Alignment.Center) {
         Image(
-            painter = skinPainter(skinKeyFor(cfg.id)) ?: painterResource(drawableFor(cfg.id, pressed)),
+            painter = (if (pressed) skinHeld ?: skinRest else skinRest) ?: painterResource(drawableFor(cfg.id, pressed)),
             contentDescription = cfg.id.label,
             contentScale = ContentScale.Fit,
             alpha = opacity,
@@ -733,6 +737,7 @@ private fun ButtonWidget(
                 .scale(
                     when {
                         !pressed -> 1f
+                        ownPressedArt -> 0.97f
                         hasPressedSprite(cfg.id) -> 0.92f
                         else -> 0.85f
                     }
@@ -754,8 +759,7 @@ private fun hasPressedSprite(id: TouchButtonId): Boolean = when (id) {
  *  for both states. */
 /** Active custom-skin painter for a logical [key] (e.g. "cross", "up",
  *  "analog_base"), or null to fall back to the built-in drawable. Decode is cached
- *  in [ControllerSkinStore]; skins have no pressed variant so [pressed] is ignored
- *  for the override (the built-in fallback keeps its pressed art). */
+ *  in [ControllerSkinStore]; a skin's held-down art is [skinPressedPainter]. */
 @Composable
 private fun skinPainter(key: String?): Painter? {
     if (key == null) return null
@@ -763,6 +767,18 @@ private fun skinPainter(key: String?): Painter? {
     val ctx = LocalContext.current
     val bmp = remember(active, key) { ControllerSkinStore.bitmapForKey(ctx, key) } ?: return null
     return remember(bmp) { BitmapPainter(bmp) }
+}
+
+/** The skin's held-down art for [key], or null when it has none. */
+@Composable
+private fun skinPressedPainter(key: String?): Painter? = skinPainter(key?.let { it + ControllerSkinStore.PRESSED })
+
+/** [key]'s art for its state. The held-down art is loaded with the resting one, never on the press itself. */
+@Composable
+private fun skinPainter(key: String, pressed: Boolean): Painter? {
+    val rest = skinPainter(key)
+    val held = skinPressedPainter(key)
+    return if (pressed) held ?: rest else rest
 }
 
 /** Height over width of a shoulder button's art on screen: the skin's image or the bundled sprite.
@@ -843,7 +859,7 @@ private fun drawableFor(id: TouchButtonId, pressed: Boolean): Int = when (id) {
 
 /** Pressure-sensitivity modifier button. Emits no PS2 keycode; while held it
  *  sets TouchControls.pressureModifierHeld so pressure-capable buttons report a
- *  soft (~50%) press. Tints blue while held. */
+ *  soft (~50%) press. Tints red while held. */
 @Composable
 private fun PressureButtonWidget(cfg: TouchButtonCfg, edit: Boolean, inputEnabled: Boolean = true) {
     val held = TouchControls.pressureModifierHeld.value
@@ -886,7 +902,7 @@ private fun PressureButtonWidget(cfg: TouchButtonCfg, edit: Boolean, inputEnable
             Modifier
                 .fillMaxSize()
                 .clip(CircleShape)
-                .background(Color(if (held) 0xFF3A6EA5 else 0xFF1A1A1A).copy(alpha = opacity))
+                .background(Color(if (held) 0xFFED1C24 else 0xFF1A1A1A).copy(alpha = opacity))
                 .border(1.dp, Color.White.copy(alpha = 0.35f * opacity), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
@@ -1418,7 +1434,8 @@ private fun MacroWidget(cfg: TouchButtonCfg, edit: Boolean, inputEnabled: Boolea
         // stored, and then silently never drawn. Reported by Duda, who had analog_base working and
         // reasonably assumed the macro name was wrong.
         val skin = skinPainter(skinKeyFor(cfg.id))
-        // Lit while the macro fires, the blue P½ uses, so a press shows (ARMSX2 #765): a macro
+        val skinHeld = skinPressedPainter(skinKeyFor(cfg.id))
+        // Lit while the macro fires, the red P½ uses, so a press shows (ARMSX2 #765): a macro
         // gave no sign at all, even though its buttons were going down.
         val pressed = TouchControls.macroPressed.containsValue(cfg.id)
         Box(
@@ -1428,7 +1445,7 @@ private fun MacroWidget(cfg: TouchButtonCfg, edit: Boolean, inputEnabled: Boolea
                 // would show as a disc behind a square button.
                 .then(
                     if (skin == null) Modifier.clip(CircleShape).background(
-                        if (pressed) Color(0xFF3A6EA5).copy(alpha = opacity) else Color.Black.copy(alpha = 0.30f * opacity)
+                        if (pressed) Color(0xFFED1C24).copy(alpha = opacity) else Color.Black.copy(alpha = 0.30f * opacity)
                     ) else Modifier
                 )
                 // Multi-touch on: UnifiedTouchLayer fires the macro, so a finger can glide on and off.
@@ -1437,15 +1454,15 @@ private fun MacroWidget(cfg: TouchButtonCfg, edit: Boolean, inputEnabled: Boolea
         ) {
             if (skin != null) {
                 Image(
-                    painter = skin,
+                    painter = if (pressed) skinHeld ?: skin else skin,
                     contentDescription = cfg.id.label,
                     contentScale = ContentScale.Fit,
                     alpha = opacity,
                     modifier = Modifier.fillMaxSize(),
                 )
-                // Custom art keeps its own look, with the same blue laid over it while pressed.
-                if (pressed) Box(
-                    Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFF3A6EA5).copy(alpha = 0.45f * opacity))
+                // Custom art keeps its own look, with the same red laid over it while pressed.
+                if (pressed && skinHeld == null) Box(
+                    Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFFED1C24).copy(alpha = 0.45f * opacity))
                 )
             } else {
                 Text(
@@ -1601,10 +1618,10 @@ private fun DpadWidget(
         // Custom-skin arm overrides (null = built-in). Computed once and reused for
         // the painter and to drop the built-in down-arm 180° rotation — a skin's
         // "down" image is already oriented correctly.
-        val skUp = skinPainter("up")
-        val skDown = skinPainter("down")
-        val skLeft = skinPainter("left")
-        val skRight = skinPainter("right")
+        val skUp = skinPainter("up", shown.up)
+        val skDown = skinPainter("down", shown.down)
+        val skLeft = skinPainter("left", shown.left)
+        val skRight = skinPainter("right", shown.right)
         // Only the UP arm needs a nudge — the tight crop trimmed some
         // AA off the outer flat edge so without this it reads "pushed
         // inwards" toward the center. The down arm uses the same

@@ -20,15 +20,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
+import com.armsx3.cabinet.CabButton as Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import com.armsx3.cabinet.CabOutlinedButton as OutlinedButton
+import com.armsx3.cabinet.CabField as OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.armsx3.cabinet.CabTextButton as TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -669,7 +669,6 @@ private fun Field(
         label = { Text(label) },
         singleLine = true,
         enabled = enabled,
-        shape = RoundedCornerShape(14.dp),
         visualTransformation = if (masked && !shown) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(keyboardType = if (masked) KeyboardType.Password else keyboard),
         trailingIcon = if (masked) {

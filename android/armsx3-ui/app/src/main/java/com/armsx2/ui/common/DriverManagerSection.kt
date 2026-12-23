@@ -11,14 +11,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
+import com.armsx3.cabinet.CabOutlinedButton as OutlinedButton
+import com.armsx3.cabinet.CabField as OutlinedTextField
+import com.armsx3.cabinet.CabSurface as Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.armsx3.cabinet.CabTextButton as TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -134,11 +134,11 @@ fun DriverManagerSection() {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(str("backend.driver.gpuModel"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(gpuModel ?: str("backend.driver.gpuUnknown"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    Text(gpuModel ?: str("backend.driver.gpuUnknown"), style = MaterialTheme.typography.titleSmall, color = androidx.compose.ui.graphics.Color.White)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(str("backend.driver.recommended"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(gpuRec?.sourceLabel ?: str("backend.driver.recommendSystem"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    Text(gpuRec?.sourceLabel ?: str("backend.driver.recommendSystem"), style = MaterialTheme.typography.titleSmall, color = androidx.compose.ui.graphics.Color.White)
                 }
                 gpuRec?.reason?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
@@ -164,7 +164,7 @@ fun DriverManagerSection() {
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        androidx.compose.material3.TextButton(onClick = {
+                        com.armsx3.cabinet.CabTextButton(onClick = {
                             com.armsx2.config.ConfigStore.forgetPerGameDrivers()
                             ownDriverGames = 0
                             message = resetDone
@@ -287,7 +287,7 @@ fun DriverManagerSection() {
         }
 
         if (busyId == "import") Text(str("backend.driver.installing"), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+        message?.let { Text(it, color = androidx.compose.ui.graphics.Color.White) }
 
         // Only an installed driver reads these, so they appear once there is one.
         if (installed.isNotEmpty()) TurnipOptions()
@@ -377,26 +377,18 @@ private fun DriverSourceGroup(
     onToggle: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Surface(
+    val id = "driver.group.$source"
+    Column {
+        com.armsx3.cabinet.CabRow(
+            label = source,
+            id = id,
             onClick = onToggle,
-            modifier = Modifier.fillMaxWidth()
-                .controllerFocusable("driver.group.$source", RoundedCornerShape(14.dp), onConfirm = onToggle),
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
-        ) {
-            Row(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (expanded) "▾" else "▸", color = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(10.dp))
-                Text(source, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("$count", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        if (expanded) content()
+            modifier = Modifier.controllerFocusable(id, onConfirm = onToggle),
+            trailing = { com.armsx3.cabinet.RowValue(if (expanded) "$count  \u2212" else "$count  +") },
+        )
+        if (expanded) Column(Modifier.padding(start = 18.dp)) { content() }
     }
 }
-
 @Composable
 private fun DriverRow(
     controllerId: String,
@@ -406,43 +398,42 @@ private fun DriverRow(
     onClick: () -> Unit,
     onDelete: (() -> Unit)? = null,
 ) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth().controllerFocusable(controllerId, RoundedCornerShape(16.dp), onConfirm = onClick),
-        shape = RoundedCornerShape(16.dp),
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
-    ) {
-        Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            if (selected) StatusChip(str("backend.driver.active"), Success)
-            if (onDelete != null) TextButton(onClick = onDelete, modifier = Modifier.controllerFocusable("$controllerId.delete", onConfirm = onDelete)) { Text(str("action.delete"), color = MaterialTheme.colorScheme.error) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            com.armsx3.cabinet.CabRow(
+                label = title,
+                id = controllerId,
+                description = subtitle,
+                descriptionLines = 1,
+                onClick = onClick,
+                modifier = Modifier.controllerFocusable(controllerId, onConfirm = onClick),
+                // A radio, as a blade: the one in use is filled.
+                trailing = {
+                    if (selected) com.armsx3.cabinet.CabChoice(str("backend.driver.active"), true, onClick)
+                },
+            )
+        }
+        if (onDelete != null) {
+            Spacer(Modifier.width(4.dp))
+            TextButton(onClick = onDelete, modifier = Modifier.controllerFocusable("$controllerId.delete", onConfirm = onDelete)) { Text(str("action.delete")) }
         }
     }
 }
-
 @Composable
 private fun RemoteDriverRow(controllerId: String, title: String, subtitle: String, busy: Boolean, onDownload: () -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.42f)),
-    ) {
-        Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-            else OutlinedButton(onClick = onDownload, shape = RoundedCornerShape(12.dp), modifier = Modifier.controllerFocusable(controllerId, RoundedCornerShape(12.dp), onConfirm = onDownload)) { Text(str("backend.driver.get")) }
-        }
-    }
+    com.armsx3.cabinet.CabRow(
+        label = title,
+        id = controllerId,
+        description = subtitle,
+        descriptionLines = 1,
+        onClick = { if (!busy) onDownload() },
+        modifier = Modifier.controllerFocusable(controllerId, onConfirm = { if (!busy) onDownload() }),
+        trailing = {
+            if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = androidx.compose.ui.graphics.Color.White)
+            else com.armsx3.cabinet.RowValue(str("backend.driver.get"))
+        },
+    )
 }
-
 @Composable
 private fun Spacer8() = androidx.compose.foundation.layout.Spacer(Modifier.width(10.dp))
 

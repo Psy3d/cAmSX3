@@ -91,9 +91,7 @@ fun LicensesScreen(onBack: () -> Unit) {
 
 @Composable
 private fun LicenseCard(license: License, id: String) {
-    GlassPanel(Modifier.fillMaxWidth()) {
-        LicenseEntry(license, id, nested = false)
-    }
+    LicenseEntry(license, id, nested = false)
 }
 
 @Composable
@@ -102,7 +100,12 @@ private fun LicenseEntry(license: License, id: String, nested: Boolean) {
     val toggle = { expanded = !expanded }
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(
+        if (!nested) {
+            com.armsx3.cabinet.CabRow(
+                license.name, id = id, description = license.license, onClick = toggle,
+                trailing = { Text(if (expanded) "\u2212" else "+", fontSize = 22.sp, color = androidx.compose.ui.graphics.Color.White) },
+            )
+        } else Row(
             Modifier
                 .fillMaxWidth()
                 // clickable for touch, controllerFocusable for the pad's confirm button: the
@@ -114,7 +117,7 @@ private fun LicenseEntry(license: License, id: String, nested: Boolean) {
             Column(Modifier.weight(1f).padding(vertical = 2.dp)) {
                 Text(
                     license.name,
-                    style = if (nested) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
@@ -126,11 +129,14 @@ private fun LicenseEntry(license: License, id: String, nested: Boolean) {
             Text(
                 if (expanded) "−" else "+",
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
+                color = androidx.compose.ui.graphics.Color.White,
                 modifier = Modifier.padding(horizontal = 8.dp),
             )
         }
-        if (expanded) {
+        if (expanded) Column(
+            Modifier.fillMaxWidth().padding(horizontal = if (nested) 0.dp else 18.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             license.notice?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

@@ -10,10 +10,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import com.armsx3.cabinet.CabSurface as Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -94,7 +94,7 @@ fun LanguageScreen(
                             Spacer(Modifier.width(12.dp))
                             Text(
                                 if (selected) "✓" else "",
-                                color = MaterialTheme.colorScheme.primary,
+                                color = androidx.compose.ui.graphics.Color.White,
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
                             )

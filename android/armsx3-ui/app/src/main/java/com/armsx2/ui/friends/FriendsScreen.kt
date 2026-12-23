@@ -17,12 +17,12 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import com.armsx3.cabinet.CabButton as Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import com.armsx3.cabinet.CabSurface as Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.armsx3.cabinet.CabTextButton as TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,7 +40,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -370,11 +370,20 @@ fun FriendsCountBadge(modifier: Modifier = Modifier) {
     }
 }
 
-/** The 👥 glyph with [FriendsCountBadge] pinned to its corner. */
+/** Two people, with [FriendsCountBadge] pinned to its corner. */
 @Composable
 fun FriendsGlyphWithBadge(color: Color, glyphSize: androidx.compose.ui.unit.TextUnit = 22.sp) {
     Box {
-        Text("\uD83D\uDC65", color = color, fontSize = glyphSize, fontWeight = FontWeight.Bold)
+        val side = with(androidx.compose.ui.platform.LocalDensity.current) { glyphSize.toDp() } * 1.25f
+        androidx.compose.foundation.Canvas(Modifier.size(side)) {
+            fun person(x: Float, head: Float, top: Float, alpha: Float) {
+                val c = color.copy(alpha = color.alpha * alpha)
+                drawCircle(c, head, androidx.compose.ui.geometry.Offset(x, top + head))
+                drawArc(c, 180f, 180f, true, androidx.compose.ui.geometry.Offset(x - head * 1.75f, top + head * 2.4f), androidx.compose.ui.geometry.Size(head * 3.5f, head * 4f))
+            }
+            person(size.width * 0.70f, size.width * 0.14f, size.height * 0.16f, 0.6f)
+            person(size.width * 0.38f, size.width * 0.18f, size.height * 0.12f, 1f)
+        }
         FriendsCountBadge(Modifier.align(Alignment.TopEnd).offset(x = 7.dp, y = (-6).dp))
     }
 }

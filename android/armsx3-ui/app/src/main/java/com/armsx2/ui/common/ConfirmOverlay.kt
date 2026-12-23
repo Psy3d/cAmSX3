@@ -1,6 +1,5 @@
 package com.armsx2.ui.common
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -15,7 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -28,7 +27,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.armsx2.i18n.str
 import com.armsx2.ui.settings.SettingsControllerNav
@@ -126,16 +124,10 @@ fun ConfirmOverlay(
                     onClick = {},
                 ),
             shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
-            tonalElevation = 6.dp,
+            color = Color(0xFF141417),
         ) {
-            Column(Modifier.padding(20.dp)) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
+            Column(Modifier.padding(start = 26.dp, end = 26.dp, top = 20.dp, bottom = 20.dp)) {
+                com.armsx3.cabinet.CabHeading(title)
                 Spacer(Modifier.height(8.dp))
                 Text(
                     message,
@@ -158,8 +150,6 @@ fun ConfirmOverlay(
                         id = "$layer.cancel",
                         layer = layer,
                         onClick = onDismiss,
-                        container = MaterialTheme.colorScheme.surfaceVariant,
-                        content = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.width(10.dp))
                     ConfirmButton(
@@ -167,10 +157,6 @@ fun ConfirmOverlay(
                         id = "$layer.confirm",
                         layer = layer,
                         onClick = { if (confirmEnabled) onConfirm() },
-                        container = if (destructive) MaterialTheme.colorScheme.errorContainer
-                        else MaterialTheme.colorScheme.primaryContainer,
-                        content = if (destructive) MaterialTheme.colorScheme.onErrorContainer
-                        else MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                 }
             }
@@ -258,25 +244,9 @@ internal fun ConfirmButton(
     id: String,
     layer: String,
     onClick: () -> Unit,
-    container: Color,
-    content: Color,
 ) {
-    Surface(
+    com.armsx3.cabinet.CabOutlinedButton(
         onClick = onClick,
-        modifier = Modifier.controllerFocusable(
-            controllerId = id,
-            shape = RoundedCornerShape(14.dp),
-            onConfirm = onClick,
-            layer = layer,
-        ),
-        shape = RoundedCornerShape(14.dp),
-        color = container,
-    ) {
-        Text(
-            label,
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
-            style = MaterialTheme.typography.labelLarge,
-            color = content,
-        )
-    }
+        modifier = Modifier.controllerFocusable(controllerId = id, onConfirm = onClick, layer = layer),
+    ) { Text(label) }
 }

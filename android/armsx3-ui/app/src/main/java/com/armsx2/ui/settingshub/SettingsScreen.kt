@@ -1,7 +1,36 @@
 package com.armsx2.ui.settingshub
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import com.armsx2.ui.settings.LocalNavLayer
+import com.armsx3.cabinet.CamDisplay
+import com.armsx3.cabinet.CamRed
+import com.armsx3.cabinet.LEAN
+import com.armsx3.cabinet.Leaning
+import com.armsx3.cabinet.LedMarquee
+import com.armsx3.cabinet.MarqueeHeight
+import com.armsx3.cabinet.PageWipe
+import com.armsx3.cabinet.PanelInk
+import com.armsx3.cabinet.RACK_LAYER
+import com.armsx3.cabinet.Rack
+import com.armsx3.cabinet.RackItem
+import com.armsx3.cabinet.RackStrip
+import com.armsx3.cabinet.StripAction
+import com.armsx3.cabinet.StripButton
+import com.armsx3.cabinet.rememberPageDir
+import com.armsx3.cabinet.slab
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,24 +42,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import com.armsx2.ui.common.AlertDialog
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -54,10 +71,7 @@ import com.armsx2.GameInfo
 import com.armsx2.i18n.str
 import com.armsx2.navigation.SettingsCategory
 import com.armsx2.ui.common.ArmsBackdrop
-import com.armsx2.ui.common.ArmsTopBar
-import com.armsx2.ui.common.GlassPanel
 import com.armsx2.ui.common.RoundAction
-import com.armsx2.ui.common.SectionTitle
 import com.armsx2.ui.settings.swipeBetweenTabs
 import com.armsx2.ui.settings.controllerFocusable
 import com.armsx2.ui.settings.AppTab
@@ -73,7 +87,7 @@ import com.armsx2.ui.settings.SegmentedRow
 import com.armsx2.ui.settings.SkinsTab
 import com.armsx2.ui.settings.LocalSettingsScrollState
 
-private data class SettingsSection(val category: SettingsCategory, val titleKey: String, val glyph: String)
+private data class SettingsSection(val category: SettingsCategory, val titleKey: String)
 
 /**
  * Lets L1/R1 flick between settings tabs, the way the old Refresh UI did.
@@ -93,6 +107,11 @@ object SettingsCategoryNav {
      *  Favorites), so L1/R1 move those instead of the settings tabs behind it. Taken first. */
     @Volatile
     var overlayCycle: ((Int) -> Unit)? = null
+
+    /** B, before it leaves the screen: from the page back to the rack. False when there is nothing to
+     *  step back from. */
+    @Volatile
+    var back: (() -> Boolean)? = null
 }
 
 /** Retains the settings page's scroll offset across close/reopen. The selected category is
@@ -141,30 +160,13 @@ fun SettingsScreen(
         onDispose { SettingsScrollMemory.lastOffset = screenScroll.value }
     }
     LaunchedEffect(initialCategory, game?.uri) { viewModel.load(initialCategory, game) }
-    // When the controller focus returns to the category-chip row (the top-most
-    // navigable element), snap the whole page back to the top so the title bar +
-    // chips are fully visible — per-row bringIntoView otherwise leaves the header
-    // scrolled off after diving deep into a tab and coming back up.
-    // ★ Skip the FIRST run. A LaunchedEffect also fires on initial composition, and on open the
-    // selected item IS the chip row (index 0) — so this snapped straight back to the top and threw
-    // away the offset SettingsScrollMemory had just restored. That is the reported "menu reopens at
-    // the topmost setting instead of where you left it" (confirmed by bmdhacks). Only an actual
-    // selection CHANGE, once the screen is up, should pull the header back into view.
-    val chipSnapArmed = remember { mutableStateOf(false) }
-    LaunchedEffect(com.armsx2.ui.settings.SettingsControllerNav.selectedIndex.intValue) {
-        if (!chipSnapArmed.value) {
-            chipSnapArmed.value = true
-            return@LaunchedEffect
-        }
-        if (com.armsx2.ui.settings.SettingsControllerNav.currentSelectedId()?.startsWith("settings.chip.") == true) {
-            screenScroll.animateScrollTo(0)
-        }
-    }
     // Search-jump: after selectCategory swaps the tab, retry selecting the target row until its
     // tab has composed + registered (rows self-register via controllerFocusable); the row's own
     // bringIntoView then scrolls it on-screen and draws the focus ring.
     LaunchedEffect(pendingJump) {
         val anchor = pendingJump ?: return@LaunchedEffect
+        // The rows are on the page's layer, not the rack's.
+        com.armsx2.ui.settings.SettingsControllerNav.activeLayer.value = null
         var tries = 0
         while (tries < 40 && !com.armsx2.ui.settings.SettingsControllerNav.selectByLabel(anchor)) {
             kotlinx.coroutines.delay(25)
@@ -180,25 +182,80 @@ fun SettingsScreen(
         ui.category
     }
 
-    // L1/R1 tab cycling — registered only while this screen is composed. The visible-tab
-    // filter has to match SettingsCategoryBar's, or the shoulders would land on a tab the
-    // chip row doesn't show. About is always skipped: it navigates to another screen, which
-    // is not what flicking a shoulder button should do.
-    val gameSpecific = scopeGame != null
-    DisposableEffect(displayedCategory, gameSpecific) {
-        SettingsCategoryNav.cycle = { direction ->
-            val tabs = settingsSections().map { it.category }.filterNot {
-                it == SettingsCategory.About ||
-                    (gameSpecific && it == SettingsCategory.General) ||
-                    (!gameSpecific && it == SettingsCategory.Info) ||
-                    (!gameSpecific && it == SettingsCategory.Mods) ||
-                    (it == SettingsCategory.Arcade && !com.armsx3.ArcadeGames.isArcade(scopeGame)) ||
-                    // cAmSX3: per game, ARMSX3's Arcade tab has the controls (player 2 too).
-                    (gameSpecific && it == SettingsCategory.ArcadeControls)
+    val sections = visibleSections(scopeGame)
+    val index = sections.indexOfFirst { it.category == displayedCategory }.coerceAtLeast(0)
+    val dir = rememberPageDir(index, sections.size)
+    val rack = sections.map { RackItem(rackId(it.category), str(it.titleKey)) }
+
+    // The pad is either on the rack (its own layer, where moving changes the page as you go) or in the
+    // page. Right or A goes in; Left or B comes back; B on the rack leaves the screen.
+    val nav = com.armsx2.ui.settings.SettingsControllerNav
+    val onRack = nav.activeLayer.value == RACK_LAYER
+    val toRack = {
+        nav.activeLayer.value = RACK_LAYER
+        nav.selectById(rackId(displayedCategory))
+        Unit
+    }
+    val latestToRack by androidx.compose.runtime.rememberUpdatedState(toRack)
+    val enterPage = {
+        nav.activeLayer.value = null
+        // The page's first setting, not the marquee's buttons above it; those are one step up.
+        if (!nav.selectFirst { !it.startsWith("settings.action.") }) nav.clearSelection()
+    }
+    DisposableEffect(Unit) {
+        nav.activeLayer.value = RACK_LAYER
+        nav.edgeLeft = { latestToRack() }
+        SettingsCategoryNav.back = {
+            // An overlay has its own layer, and its own way out.
+            if (nav.activeLayer.value == null && com.armsx2.ui.common.PadInput.active.value) { latestToRack(); true } else false
+        }
+        onDispose {
+            nav.edgeLeft = null
+            SettingsCategoryNav.back = null
+            if (nav.activeLayer.value == RACK_LAYER) nav.activeLayer.value = null
+        }
+    }
+    // The drawer's rows are on the base layer: give it the pad while it is open over this screen.
+    val drawer = com.armsx2.navigation.UiNavigator.drawerOpen.value
+    LaunchedEffect(drawer) {
+        if (drawer && nav.activeLayer.value == RACK_LAYER) nav.activeLayer.value = null
+        else if (!drawer && nav.activeLayer.value == null && pendingJump == null) latestToRack()
+    }
+    // The selection follows the page (the shoulders, a tap, a search), and the page follows the selection.
+    LaunchedEffect(displayedCategory, contentReady) {
+        if (pendingJump != null) return@LaunchedEffect
+        if (nav.activeLayer.value == RACK_LAYER) {
+            repeat(10) {
+                if (nav.selectById(rackId(displayedCategory))) return@LaunchedEffect
+                androidx.compose.runtime.withFrameNanos {}
             }
-            val current = tabs.indexOf(displayedCategory)
-            if (current >= 0 && tabs.isNotEmpty()) {
-                viewModel.selectCategory(tabs[(current + direction + tabs.size) % tabs.size])
+        } else if (nav.activeLayer.value == null && com.armsx2.ui.common.PadInput.active.value) {
+            // The shoulders turn the page while the pad is in it: start at the new page's top.
+            repeat(2) { androidx.compose.runtime.withFrameNanos {} }
+            nav.selectFirst { !it.startsWith("settings.action.") }
+        }
+    }
+    val selectedId = nav.currentSelectedId()
+    LaunchedEffect(selectedId) {
+        if (!onRack || selectedId?.startsWith("settings.rack.") != true) return@LaunchedEffect
+        val target = sections.firstOrNull { rackId(it.category) == selectedId }?.category ?: return@LaunchedEffect
+        if (target == displayedCategory) return@LaunchedEffect
+        // A held direction runs past pages without building each one.
+        kotlinx.coroutines.delay(70)
+        viewModel.selectCategory(target)
+    }
+    // A new page starts at its top; only reopening Settings comes back to where it was left.
+    val shownBefore = remember { mutableStateOf<SettingsCategory?>(null) }
+    LaunchedEffect(displayedCategory) {
+        if (shownBefore.value != null && shownBefore.value != displayedCategory && pendingJump == null) screenScroll.scrollTo(0)
+        shownBefore.value = displayedCategory
+    }
+
+    // L1/R1 tab cycling, registered only while this screen is composed.
+    DisposableEffect(displayedCategory, scopeGame?.uri) {
+        SettingsCategoryNav.cycle = { direction ->
+            if (sections.isNotEmpty()) {
+                viewModel.selectCategory(sections[(index + direction + sections.size) % sections.size].category)
             }
         }
         onDispose { SettingsCategoryNav.cycle = null }
@@ -206,88 +263,87 @@ fun SettingsScreen(
 
     ArmsBackdrop {
         CompositionLocalProvider(LocalSettingsScrollState provides screenScroll) {
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    // Swipe sideways for the next or previous section, as the shoulder buttons do.
-                    .swipeBetweenTabs { SettingsCategoryNav.cycle?.invoke(it) }
-                    .verticalScroll(screenScroll)
-                    .padding(bottom = 8.dp),
-            ) {
-                ArmsTopBar(
-                    title = scopeGame?.title ?: str("action.appSettings"),
-                    subtitle = if (scopeGame == null) str("scope.global") else str("scope.game"),
-                    leading = {
-                        // Registered in the settings nav so a controller reaches it (up from the chips).
-                        Box(Modifier.controllerFocusable("settings.action.back", CircleShape, onConfirm = onBack)) {
-                            RoundAction("←", str("action.back"), onBack)
-                        }
-                    },
-                    actions = {
-                        // Top-bar actions registered in the settings nav so a controller can reach them
-                        // (D-pad up from the category chips, then left/right across the bar), not just touch.
-                        // Play: only in per-game scope — launches the game these settings belong to.
-                        scopeGame?.let { g ->
-                            Box(Modifier.controllerFocusable("settings.action.play", CircleShape, onConfirm = { playScoped(g) })) {
-                                RoundAction(
-                                    "▶", str("action.play"), { playScoped(g) },
-                                    glyphColor = androidx.compose.ui.graphics.Color(0xFF3DDC84),
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val stacked = maxWidth < 560.dp
+                val rackWidth = if (maxWidth < 720.dp) 206.dp else 256.dp
+                // The page starts where the panel's slant passes under the marquee.
+                val pageStart = if (stacked) 0.dp else rackWidth - MarqueeHeight * LEAN
+                val resettable = categoryHasResettableSettings(displayedCategory) || displayedCategory == SettingsCategory.Controls
+                val buttons = 1 + (if (resettable) 1 else 0) + (if (scopeGame != null) 1 else 0)
+                LedMarquee(
+                    text = categoryTitle(displayedCategory),
+                    dir = dir,
+                    start = if (stacked) 16.dp else rackWidth + 16.dp,
+                    end = 20.dp + 50.dp * buttons,
+                    game = scopeGame,
+                    modifier = Modifier.fillMaxWidth().height(MarqueeHeight),
+                )
+                Row(
+                    Modifier.align(Alignment.TopEnd).height(MarqueeHeight).padding(end = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    // Play: only in per-game scope, launches the game these settings belong to.
+                    scopeGame?.let { g -> StripAction(StripButton("\u25B6", str("action.play"), "settings.action.play") { playScoped(g) }) }
+                    StripAction(StripButton("\u2315", str("action.search"), "settings.action.search", openSearch))
+                    // Only where there is something to reset. Controls owns no Settings fields (its
+                    // state lives in ControllerMappings) but is resettable through resetAllControls.
+                    if (resettable) StripAction(StripButton("\u21BA", str("action.reset"), "settings.action.reset") { showReset = true })
+                }
+                Column(Modifier.fillMaxSize().padding(start = pageStart, top = MarqueeHeight)) {
+                    if (stacked && contentReady) {
+                        Spacer(Modifier.height(8.dp))
+                        RackStrip(rack, index) { viewModel.selectCategory(sections[it].category) }
+                    }
+                    PageWipe(displayedCategory to scopeGame?.uri, dir, Modifier.fillMaxSize().clipToBounds()) {
+                        Column(
+                            Modifier
+                                .fillMaxSize()
+                                // Swipe sideways for the next or previous section, as the shoulder buttons do.
+                                .swipeBetweenTabs { SettingsCategoryNav.cycle?.invoke(it) }
+                                .verticalScroll(screenScroll)
+                                .padding(start = 10.dp, end = 14.dp, top = 12.dp, bottom = 24.dp),
+                        ) {
+                            if (scopeContext != null) {
+                                // Global or this game. Re-load()s the ViewModel for the chosen scope, which
+                                // re-hydrates the shared settingsState/scope/serial together (every tab follows).
+                                SegmentedRow(
+                                    label = str("settings.scope.label"),
+                                    options = listOf(str("scope.global"), str("scope.game")),
+                                    selectedIndex = if (scopeGame == null) 0 else 1,
+                                    description = scopeContext.title,
+                                    onChange = { idx ->
+                                        val next = if (idx == 0) null else scopeContext
+                                        if ((next == null) != (scopeGame == null)) {
+                                            scopeGame = next
+                                            viewModel.load(ui.category, next)
+                                        }
+                                    },
                                 )
                             }
+                            if (contentReady) CategoryContent(displayedCategory, viewModel)
                         }
-                        Box(Modifier.controllerFocusable("settings.action.search", CircleShape, onConfirm = openSearch)) {
-                            RoundAction("⌕", str("action.search"), openSearch)
-                        }
-                        // Only offer Reset where there is something to reset. Controls owns no
-                        // Settings fields (its state lives in ControllerMappings) but IS
-                        // resettable via resetAllControls — it was previously excluded here AND
-                        // its own resetTunables had no call site, so controls had no working
-                        // reset at all. Hotkeys/Skins still have none of their own.
-                        if (categoryHasResettableSettings(displayedCategory) ||
-                            displayedCategory == SettingsCategory.Controls) {
-                            Box(Modifier.controllerFocusable("settings.action.reset", CircleShape, onConfirm = { showReset = true })) {
-                                RoundAction("↺", str("action.reset"), { showReset = true })
-                            }
-                        }
-                    },
-                )
-                if (scopeContext != null) {
-                    // Global ↔ Per-Game switch. Re-load()s the ViewModel for the chosen scope, which
-                    // re-hydrates the shared settingsState/scope/serial together (every tab follows).
-                    Box(Modifier.padding(horizontal = 8.dp)) {
-                        SegmentedRow(
-                            label = str("settings.scope.label"),
-                            options = listOf(str("scope.global"), str("scope.game")),
-                            selectedIndex = if (scopeGame == null) 0 else 1,
-                            description = scopeContext.title,
-                            onChange = { idx ->
-                                val next = if (idx == 0) null else scopeContext
-                                if ((next == null) != (scopeGame == null)) {
-                                    scopeGame = next
-                                    viewModel.load(ui.category, next)
-                                }
-                            },
-                        )
                     }
                 }
-                if (contentReady) {
-                    SettingsCategoryBar(
-                        selected = displayedCategory,
-                        gameSpecific = scopeGame != null,
-                        arcade = com.armsx3.ArcadeGames.isArcade(scopeGame),
-                        onSelect = { category ->
-                            if (category == SettingsCategory.About) onOpenAbout() else viewModel.selectCategory(category)
-                        },
+                if (!stacked) {
+                    Rack(
+                        title = scopeGame?.title ?: "Settings",
+                        items = rack,
+                        selected = index,
+                        // Under touch there is no pad to have it, and the slab says which page this is.
+                        hasPad = onRack || !com.armsx2.ui.common.PadInput.active.value,
+                        onSelect = { viewModel.selectCategory(sections[it].category) },
+                        onEnter = enterPage,
+                        onSecondary = openSearch,
+                        onBack = onBack,
+                        fontSize = if (rackWidth < 220.dp) 15.sp else 18.sp,
+                        modifier = Modifier.width(rackWidth).fillMaxHeight(),
                     )
-                    Spacer(Modifier.height(10.dp))
-                    SettingsPanel(displayedCategory, viewModel, Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(16.dp))
                 }
             }
         }
-        // Jump-to-top for long pages — a game's giant cheat list especially. Floats over the
-        // content once you're well down the page and taps smooth-scroll home. Touch affordance;
-        // controller users already get the chip-row snap-to-top + D-pad scrolling.
+        // Jump-to-top for long pages, a game's giant cheat list especially. Touch only: the pad has
+        // the rack one press away.
         SettingsScrollTopButton(screenScroll)
         // Controller-native search overlay (own keyboard + result nav); inside ArmsBackdrop's
         // BoxScope so its keyboard can dock to the bottom edge over everything.
@@ -347,36 +403,10 @@ private fun BoxScope.SettingsScrollTopButton(scroll: ScrollState) {
     }
 }
 
-@Composable
-private fun SettingsPanel(
-    category: SettingsCategory,
-    viewModel: SettingsViewModel,
-    modifier: Modifier,
-) {
-    GlassPanel(modifier = modifier.padding(horizontal = 8.dp), contentPadding = 16.dp) {
-        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
-            SectionTitle(categoryTitle(category))
-            Spacer(Modifier.height(12.dp))
-            Box(Modifier.fillMaxWidth()) {
-                CategoryContent(category, viewModel)
-            }
-        }
-    }
-}
-
-@Composable
-private fun SettingsCategoryBar(
-    selected: SettingsCategory,
-    gameSpecific: Boolean,
-    arcade: Boolean,
-    onSelect: (SettingsCategory) -> Unit,
-) {
-    // Row + horizontalScroll (NOT LazyRow): controllerFocusable registers each tab via a
-    // SideEffect that only runs for COMPOSED children. A LazyRow leaves every off-screen
-    // tab (Skins / Advanced, past On-Screen) unregistered and unreachable, so
-    // the controller got stuck at the last visible tab. A plain Row composes them all;
-    // each selected chip's bringIntoView then scrolls it into view as the selector moves.
-    val sections = settingsSections().filterNot {
+/** The categories this scope has, in rack order. The shoulders walk the same list the rack shows. */
+private fun visibleSections(game: GameInfo?): List<SettingsSection> {
+    val gameSpecific = game != null
+    return settingsSections().filterNot {
         // General is redundant per-game (redirects to Performance); Info only makes
         // sense for a specific game, so hide it in the global settings.
         (gameSpecific && it.category == SettingsCategory.General) ||
@@ -385,87 +415,33 @@ private fun SettingsCategoryBar(
             // act on without a game -- same reasoning as Info.
             (!gameSpecific && it.category == SettingsCategory.Mods) ||
             // A Namco arcade game's buttons, Always fire and card name: only for those games.
-            (it.category == SettingsCategory.Arcade && !arcade) ||
+            (it.category == SettingsCategory.Arcade && !com.armsx3.ArcadeGames.isArcade(game)) ||
             // cAmSX3: per game, ARMSX3's Arcade tab has the controls (player 2 too); the global
             // Arcade Controls tab (pick any game) stays in the main settings.
-            (gameSpecific && it.category == SettingsCategory.ArcadeControls) ||
-            (gameSpecific && it.category == SettingsCategory.About)
-    }
-    Box(Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // Edge spacing belongs to the scrollable CONTENT, not its viewport. This
-            // lets the final chip scroll fully into view before the trailing inset.
-            Spacer(Modifier.size(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                sections.forEach { section ->
-                    val active = section.category == selected
-                    // Keep the SELECTED chip on-screen. controllerFocusable's bringIntoView
-                    // fires on FOCUS, but L1/R1 changes the selection without moving focus —
-                    // so past roughly Network the active tab scrolled off the right edge and
-                    // you were flicking blind. Requesting it whenever selection lands here
-                    // covers both the shoulder path and a touch tap.
-                    val bringIntoView = remember { BringIntoViewRequester() }
-                    LaunchedEffect(active) {
-                        if (active) runCatching { bringIntoView.bringIntoView() }
-                    }
-                    FilterChip(
-                        modifier = Modifier.height(36.dp)
-                            .bringIntoViewRequester(bringIntoView)
-                            .controllerFocusable(
-                                "settings.chip.${section.category.name}",
-                                RoundedCornerShape(11.dp),
-                                onConfirm = { onSelect(section.category) },
-                            ),
-                        selected = active,
-                        onClick = { onSelect(section.category) },
-                        label = { Text(str(section.titleKey), maxLines = 1, style = MaterialTheme.typography.labelLarge) },
-                        leadingIcon = {
-                            Box(Modifier.size(17.dp), contentAlignment = Alignment.Center) {
-                                Text(
-                                    section.glyph,
-                                    fontSize = 13.sp,
-                                    color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        },
-                        shape = RoundedCornerShape(11.dp),
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = Color.Transparent,
-                            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            iconColor = MaterialTheme.colorScheme.primary,
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        ),
-                    )
-                }
-            }
-            Spacer(Modifier.size(8.dp))
-        }
+            (gameSpecific && it.category == SettingsCategory.ArcadeControls)
     }
 }
 
+private fun rackId(category: SettingsCategory) = "settings.rack.${category.name}"
+
 private fun settingsSections() = listOf(
-    SettingsSection(SettingsCategory.General, "tab.app", "⌂"),
-    SettingsSection(SettingsCategory.Info, "tab.info", "ⓘ"),
-    SettingsSection(SettingsCategory.Arcade, "tab.arcade", "\u25C9"),
-    SettingsSection(SettingsCategory.Performance, "tab.performance", "↯"),
-    SettingsSection(SettingsCategory.Graphics, "tab.renderer", "◫"),
-    SettingsSection(SettingsCategory.Audio, "tab.audio", "♫"),
-    SettingsSection(SettingsCategory.ArcadeControls, "tab.arcadeControls", "◉"),
-    SettingsSection(SettingsCategory.Controls, "tab.controls", "⌁"),
-    SettingsSection(SettingsCategory.Hotkeys, "tab.hotkeys", "⌘"),
+    SettingsSection(SettingsCategory.General, "tab.app"),
+    SettingsSection(SettingsCategory.Info, "tab.info"),
+    SettingsSection(SettingsCategory.Arcade, "tab.arcade"),
+    SettingsSection(SettingsCategory.Performance, "tab.performance"),
+    SettingsSection(SettingsCategory.Graphics, "tab.renderer"),
+    SettingsSection(SettingsCategory.Audio, "tab.audio"),
+    SettingsSection(SettingsCategory.ArcadeControls, "tab.arcadeControls"),
+    SettingsSection(SettingsCategory.Controls, "tab.controls"),
+    SettingsSection(SettingsCategory.Hotkeys, "tab.hotkeys"),
     // Skins sits with the control-related tabs rather than after On-Screen: it is controller
     // artwork, so people look for it next to Controls and Shortcuts. Requested by Isshin.
-    SettingsSection(SettingsCategory.Skins, "tab.skins", "◈"),
-    SettingsSection(SettingsCategory.Network, "tab.network", "◎"),
-    SettingsSection(SettingsCategory.OnScreen, "tab.overlay", "⊕"),
-    SettingsSection(SettingsCategory.Advanced, "tab.fixes", "⌘"),
-    SettingsSection(SettingsCategory.Patches, "tab.patches", "\u2726"),
-    SettingsSection(SettingsCategory.Mods, "tab.mods", "\u25A3"),
+    SettingsSection(SettingsCategory.Skins, "tab.skins"),
+    SettingsSection(SettingsCategory.Network, "tab.network"),
+    SettingsSection(SettingsCategory.OnScreen, "tab.overlay"),
+    SettingsSection(SettingsCategory.Advanced, "tab.fixes"),
+    SettingsSection(SettingsCategory.Patches, "tab.patches"),
+    SettingsSection(SettingsCategory.Mods, "tab.mods"),
 )
 
 @Composable

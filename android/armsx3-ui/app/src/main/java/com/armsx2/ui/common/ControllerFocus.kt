@@ -1,7 +1,7 @@
 package com.armsx2.ui.common
 
 import androidx.compose.foundation.border
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,7 +13,6 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.LaunchedEffect
@@ -30,7 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
  * a sensible control instead of being spent waking the focus system.
  */
 
-private val FocusRingColor = Color(0xFF3DA5FF)
+private val FocusRingColor = com.armsx3.cabinet.CamRed
 
 /**
  * Visible focus ring drawn when this element (or a focusable child of it) holds

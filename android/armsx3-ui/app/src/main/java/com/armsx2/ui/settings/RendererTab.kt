@@ -20,9 +20,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import com.armsx3.cabinet.CabSurface as Surface
 import androidx.compose.material3.Text
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
@@ -529,42 +529,23 @@ private fun OverlayArtSection(s: com.armsx2.config.Settings, apply: (com.armsx2.
 private fun ClearShaderCacheRow() {
     val context = LocalContext.current
     val status = remember { mutableStateOf("") }
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(rowAura())
-            .clickable {
-                val n = clearShaderCache(File(MainActivityRuntime.assetCopyRoot(context), "cache"))
-                status.value = if (n > 0)
-                    "Cleared $n shader-cache file${if (n == 1) "" else "s"}. Restart the game to rebuild."
-                else
-                    I18n.get("renderer.clearShaderCache.alreadyEmpty")
-                Toast.makeText(context, status.value, Toast.LENGTH_SHORT).show()
-            }
-            .padding(horizontal = 6.dp, vertical = 5.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Column {
-            Text(
-                str("renderer.clearShaderCache.label"),
-                color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                status.value.ifEmpty {
-                    I18n.get("renderer.clearShaderCache.description")
-                },
-                color = Colors.pasx2_blue,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-            )
-        }
+    val clear = {
+        val n = clearShaderCache(File(MainActivityRuntime.assetCopyRoot(context), "cache"))
+        status.value = if (n > 0)
+            "Cleared $n shader-cache file${if (n == 1) "" else "s"}. Restart the game to rebuild."
+        else
+            I18n.get("renderer.clearShaderCache.alreadyEmpty")
+        Toast.makeText(context, status.value, Toast.LENGTH_SHORT).show()
     }
+    com.armsx3.cabinet.CabRow(
+        label = str("renderer.clearShaderCache.label"),
+        id = "renderer.clearShaderCache",
+        description = status.value.ifEmpty { I18n.get("renderer.clearShaderCache.description") },
+        onClick = clear,
+        modifier = Modifier.controllerFocusable("renderer.clearShaderCache", onConfirm = clear),
+        trailing = { com.armsx3.cabinet.RowValue("\u203A") },
+    )
 }
-
 /** Delete the on-disk compiled shader/pipeline caches (Vulkan + GL). They rebuild
  *  on the next renderer init; a stale/mismatched cache (e.g. after a driver change)
  *  can otherwise leave a game rendering corrupt. Returns how many files were removed. */
@@ -667,14 +648,15 @@ fun OverlayGetRows(get: com.armsx2.ui.common.OverlayGet) {
     fun action(id: String, label: String, onClick: () -> Unit) = Box(
         Modifier
             .fillMaxWidth()
+            .padding(vertical = 3.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(rowAura())
             .controllerFocusable(id, RoundedCornerShape(16.dp), onConfirm = onClick)
             .clickable { onClick() }
-            .padding(horizontal = 6.dp, vertical = 5.dp),
+            .padding(horizontal = 20.dp, vertical = 10.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontFamily = com.armsx3.cabinet.CamDisplay)
     }
     action("renderer.overlayArt.browse", if (get.fetching.value) str("renderer.overlayArt.browsing") else str("renderer.overlayArt.browse")) { get.browse() }
     get.catalog.value.orEmpty().forEach { entry ->

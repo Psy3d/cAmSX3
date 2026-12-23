@@ -1,7 +1,7 @@
 package com.armsx2.ui.common
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import com.armsx2.input.SonyPadKeysHere
 
@@ -34,12 +35,12 @@ fun AlertDialog(
     icon: @Composable (() -> Unit)? = null,
     title: @Composable (() -> Unit)? = null,
     text: @Composable (() -> Unit)? = null,
-    shape: Shape = AlertDialogDefaults.shape,
-    containerColor: Color = AlertDialogDefaults.containerColor,
+    shape: Shape = RoundedCornerShape(0.dp),
+    containerColor: Color = Color(0xFF141417),
     iconContentColor: Color = AlertDialogDefaults.iconContentColor,
-    titleContentColor: Color = AlertDialogDefaults.titleContentColor,
+    titleContentColor: Color = Color.White,
     textContentColor: Color = AlertDialogDefaults.textContentColor,
-    tonalElevation: Dp = AlertDialogDefaults.TonalElevation,
+    tonalElevation: Dp = 0.dp,
     properties: DialogProperties = DialogProperties(),
 ) {
     // Again each time a pad press takes a dialog out of touch mode, where buttons cannot hold focus
@@ -55,7 +56,7 @@ fun AlertDialog(
         modifier = modifier,
         dismissButton = dismissButton?.let { dismiss -> { Box(ring.focusRequester(first)) { dismiss() } } },
         icon = icon,
-        title = title,
+        title = title?.let { t -> { androidx.compose.material3.ProvideTextStyle(com.armsx3.cabinet.Leaning.copy(fontSize = 22.sp, lineHeight = 27.sp, color = Color.White)) { t() } } },
         text = text,
         shape = shape,
         containerColor = containerColor,

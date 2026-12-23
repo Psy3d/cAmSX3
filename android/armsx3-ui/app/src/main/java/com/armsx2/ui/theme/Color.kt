@@ -15,7 +15,7 @@ val NightSurface = Color(0xFF13284A)
 val NightSurfaceRaised = Color(0xFF1A3357)
 val NightOutline = Color(0xFF2F4E76)
 val NightText = Color(0xFFF2F6FF)
-val NightTextMuted = Color(0xFF9BAAC0)
+val NightTextMuted = Color(0xFF9A9A9F)
 
 val DayBackground = Color(0xFFF4F7FC)
 val DaySurface = Color(0xFFFFFFFF)

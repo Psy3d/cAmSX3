@@ -11,14 +11,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
+import com.armsx3.cabinet.CabButton as Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import com.armsx3.cabinet.CabSurface as Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.armsx3.cabinet.CabTextButton as TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -137,7 +137,7 @@ fun TextureOnlineSection(
                 Text(
                     if (listOpen) "\u25be" else "\u25b8",
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = androidx.compose.ui.graphics.Color.White,
                 )
             }
             Spacer(Modifier.height(8.dp))

@@ -24,14 +24,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
 import androidx.compose.ui.graphics.Color
-import androidx.compose.material3.FilterChip
+import com.armsx3.cabinet.CabFilterChip as FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.OutlinedButton
+import com.armsx3.cabinet.CabSurface as Surface
+import com.armsx3.cabinet.CabOutlinedButton as OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.armsx3.cabinet.CabTextButton as TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -162,7 +162,7 @@ private fun ConfigDatabaseRow() {
             title = { Text(str("perf.configDb.remove")) },
             text = { Text(I18n.get("perf.configDb.removeConfirm").format(stored.value)) },
             confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
+                com.armsx3.cabinet.CabTextButton(onClick = {
                     confirmRemove.value = false
                     com.armsx2.config.ConfigDatabase.remove()
                     stored.value = 0
@@ -171,16 +171,15 @@ private fun ConfigDatabaseRow() {
                 }) { Text(str("perf.configDb.remove")) }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { confirmRemove.value = false }) {
+                com.armsx3.cabinet.CabTextButton(onClick = { confirmRemove.value = false }) {
                     Text(str("action.cancel"))
                 }
             },
         )
     }
 
-    Surface(
-        onClick = {
-            if (busy.value) return@Surface
+    val refresh = {
+        if (!busy.value) {
             busy.value = true
             status.value = I18n.get("perf.configDb.downloading")
             MainActivityRuntime.invoke {
@@ -199,27 +198,17 @@ private fun ConfigDatabaseRow() {
                     I18n.get("perf.configDb.failed")
                 }
             }
-        },
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-    ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Text(
-                str("perf.configDb.label"),
-                color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                summary,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 14.sp,
-            )
         }
+        Unit
     }
-
+    com.armsx3.cabinet.CabRow(
+        label = str("perf.configDb.label"),
+        id = "app.configDb",
+        description = summary,
+        onClick = refresh,
+        modifier = Modifier.controllerFocusable("app.configDb", onConfirm = refresh),
+        trailing = { com.armsx3.cabinet.RowValue("\u2193") },
+    )
     // Only meaningful once something has been downloaded, so they stay hidden until then
     // rather than offering to toggle and delete nothing.
     if (stored.value > 0) {
@@ -236,28 +225,14 @@ private fun ConfigDatabaseRow() {
             },
         )
 
-        Surface(
+        com.armsx3.cabinet.CabRow(
+            label = str("perf.configDb.remove"),
+            id = "app.configDb.remove",
+            description = str("perf.configDb.removeSummary"),
             onClick = { confirmRemove.value = true },
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-        ) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Text(
-                    str("perf.configDb.remove"),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    str("perf.configDb.removeSummary"),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 14.sp,
-                )
-            }
-        }
-    }
+            modifier = Modifier.controllerFocusable("app.configDb.remove", onConfirm = { confirmRemove.value = true }),
+            trailing = { com.armsx3.cabinet.RowValue("\u203A") },
+        )    }
 }
 
 @Composable
@@ -309,39 +284,15 @@ fun AppTab() {
                 ),
             )
         }
-        if (LocalXmbCollector.current == null) Surface(
+        if (LocalXmbCollector.current == null) com.armsx3.cabinet.CabRow(
+            label = str("app.language"),
+            id = "app.language",
             onClick = { UiNavigator.navigate(AppRoute.Language) },
-            modifier = Modifier.fillMaxWidth()
-                .controllerFocusable("app.language", RoundedCornerShape(20.dp), onConfirm = { UiNavigator.navigate(AppRoute.Language) }),
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.46f)),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Surface(
-                    modifier = Modifier.size(46.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                        Text("◎", color = MaterialTheme.colorScheme.primary, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(str("app.language"), style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        if (I18n.selected == I18n.SYSTEM_CODE) str("app.language.system") else currentLanguage?.nativeName ?: "English",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Text("›", color = MaterialTheme.colorScheme.primary, fontSize = 26.sp)
-            }
-        }
+            modifier = Modifier.controllerFocusable("app.language", onConfirm = { UiNavigator.navigate(AppRoute.Language) }),
+            trailing = {
+                com.armsx3.cabinet.RowValue((if (I18n.selected == I18n.SYSTEM_CODE) str("app.language.system") else currentLanguage?.nativeName.orEmpty()) + "  \u203A")
+            },
+        )
 
         // The library's look (theme colours, its background and bar) is not the XMB's: XMB mode has
         // Theme Settings for its own, so these stay off its lists.
@@ -359,7 +310,7 @@ private fun LibraryLookRows() {
         // adding a colour needs no index bookkeeping; the old version mapped index<->mode by hand
         // in two separate places, which is precisely how such pairs drift out of sync.
         Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-            Text(str("app.theme"), style = MaterialTheme.typography.titleMedium)
+            com.armsx2.ui.common.SectionTitle(str("app.theme"))
             Spacer(Modifier.height(8.dp))
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -451,11 +402,12 @@ private fun LibraryLookRows() {
         // over it. Unset = the built-in blue. Live: XmbGlView's GL thread reads the new color on
         // its next frame (~33ms), so the backdrop updates as the sliders move.
         Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-            Text(str("app.bgColor"), style = MaterialTheme.typography.titleMedium)
+            com.armsx2.ui.common.SectionTitle(str("app.bgColor"))
             Text(
                 str("app.bgColor.desc"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 14.dp, top = 3.dp, end = 14.dp),
             )
             // Opt into the lightweight 2D animated backdrop everywhere (the same one older Mali /
             // GL-fail devices already get) instead of the GLES3 XMB wave. The colour options below
@@ -549,11 +501,12 @@ private fun LibraryLookRows() {
             run {
                 val barArgb = com.armsx2.ui.theme.LibraryChromePreferences.barColor.value
                 Spacer(Modifier.height(10.dp))
-                Text(str("app.barColor"), style = MaterialTheme.typography.titleMedium)
+                com.armsx2.ui.common.SectionTitle(str("app.barColor"))
                 Text(
                     str("app.barColor.desc"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 14.dp, top = 3.dp, end = 14.dp),
                 )
                 Spacer(Modifier.height(8.dp))
                 FlowRow(
@@ -814,6 +767,18 @@ private fun AppTabRest() {
                 valueFormatter = { "$it%" },
                 onChange = { com.armsx2.LibraryMusic.setVolume(it) },
             )
+            // The app's own tracks, while no file of the player's is set.
+            if (com.armsx2.LibraryMusic.customName.value == null) {
+                val tracks = com.armsx2.LibraryMusic.BUNDLED
+                val chosenTrack = com.armsx2.LibraryMusic.bundledChoice.value
+                SegmentedRow(
+                    label = str("app.libraryMusic.track"),
+                    options = tracks.map { it.name } + str("app.libraryMusic.track.all"),
+                    selectedIndex = if (chosenTrack == com.armsx2.LibraryMusic.ALL_TRACKS) tracks.size
+                        else tracks.indexOfFirst { it.id == chosenTrack }.coerceAtLeast(0),
+                    onChange = { com.armsx2.LibraryMusic.setBundled(appContext, tracks.getOrNull(it)?.id ?: com.armsx2.LibraryMusic.ALL_TRACKS) },
+                )
+            }
             // Custom track: plays a file the user picked from their own device. The app never
             // ships or redistributes it — same model as importing a texture pack or skin.
             val musicPicker = rememberLauncherForActivityResult(
@@ -826,12 +791,11 @@ private fun AppTabRest() {
                 }
             }
             val custom = com.armsx2.LibraryMusic.customName.value
-            Text(
-                if (custom != null) str("app.libraryMusic.current").format(custom)
-                else str("app.libraryMusic.default"),
+            if (custom != null) Text(
+                str("app.libraryMusic.current").format(custom),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                modifier = Modifier.padding(start = 14.dp, top = 2.dp, end = 14.dp),
             )
             Row(
                 Modifier.fillMaxWidth().padding(top = 4.dp),
@@ -885,7 +849,7 @@ private fun AppTabRest() {
                 else str("app.pauseMusic.default"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                modifier = Modifier.padding(start = 14.dp, top = 2.dp, end = 14.dp),
             )
             Row(
                 Modifier.fillMaxWidth().padding(top = 4.dp),
@@ -942,13 +906,13 @@ private fun AppTabRest() {
                 if (pack != null) str("app.menuSfx.current").format(pack) else str("app.menuSfx.none"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                modifier = Modifier.padding(start = 14.dp, top = 2.dp, end = 14.dp),
             )
             Text(
                 str("app.menuSfx.hint"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                modifier = Modifier.padding(start = 14.dp, top = 2.dp, end = 14.dp),
             )
             Row(
                 Modifier.fillMaxWidth().padding(top = 4.dp),
@@ -973,11 +937,7 @@ private fun AppTabRest() {
         // blips and ships a built-in set; this belongs to the emulator, is a single file, and
         // has no default at all. Folding it in meant "import a folder of clips" silently
         // governed the trophy sound too, which nobody would guess from the control.
-        Text(
-            str("app.trophySound"),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(top = 10.dp),
-        )
+        com.armsx2.ui.common.SectionTitle(str("app.trophySound"), modifier = Modifier.padding(top = 10.dp))
         run {
             val trophyPicker = rememberLauncherForActivityResult(
                 ActivityResultContracts.OpenDocument()
@@ -996,7 +956,7 @@ private fun AppTabRest() {
                 str("app.trophySound.desc"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                modifier = Modifier.padding(start = 14.dp, top = 2.dp, end = 14.dp),
             )
             val chosen = com.armsx2.TrophySound.fileName.value
             Text(
@@ -1004,7 +964,7 @@ private fun AppTabRest() {
                 else str("app.trophySound.none"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                modifier = Modifier.padding(start = 14.dp, top = 2.dp, end = 14.dp),
             )
             // Only once there is a sound to set a level for. Its own slider rather than the menu
             // one above: this plays over a game, those play over a menu, so they do not want the
@@ -1131,38 +1091,10 @@ private fun AppTabRest() {
 private fun ClearCacheRow() {
     val context = LocalContext.current
     var status by remember { mutableStateOf("") }
-    Surface(
+    com.armsx3.cabinet.CabRow(
+        str("app.clearCache"), id = "app.clearCache", description = status.ifEmpty { str("app.clearCache.desc") }, descriptionLines = 3,
         onClick = { status = clearAppCaches(context) },
-        modifier = Modifier.fillMaxWidth()
-            .controllerFocusable("app.clearCache", RoundedCornerShape(20.dp), onConfirm = { status = clearAppCaches(context) }),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.46f)),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Surface(
-                modifier = Modifier.size(46.dp),
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.primaryContainer,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                    Text("🧹", fontSize = 21.sp)
-                }
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(str("app.clearCache"), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    status.ifEmpty { str("app.clearCache.desc") },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
+    )
 }
 
 /** Put every global setting back to its default in one go.
@@ -1231,7 +1163,7 @@ private fun GameFoldersRow() {
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.46f)),
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
-            Text(str("app.gameFolders"), style = MaterialTheme.typography.titleMedium)
+            com.armsx3.cabinet.CabHeading(str("app.gameFolders"))
             Text(
                 if (dirs.isEmpty()) str("app.gameFolders.none")
                 else I18n.get("app.gameFolders.count").format(dirs.size),
@@ -1372,7 +1304,7 @@ private fun FrontendExportRow() {
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.46f)),
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
-            Text(str("app.frontendExport"), style = MaterialTheme.typography.titleMedium)
+            com.armsx3.cabinet.CabHeading(str("app.frontendExport"))
             Text(
                 if (targets.isEmpty()) str("common.off")
                 else I18n.get("app.frontendExport.folders").format(targets.size),
@@ -1481,38 +1413,10 @@ private fun FrontendExportRow() {
 private fun ResetAllSettingsRow() {
     var confirming by remember { mutableStateOf(false) }
 
-    Surface(
+    com.armsx3.cabinet.CabRow(
+        str("app.resetAll"), id = "app.resetAll", description = str("app.resetAll.desc"), descriptionLines = 3,
         onClick = { confirming = true },
-        modifier = Modifier.fillMaxWidth()
-            .controllerFocusable("app.resetAll", RoundedCornerShape(20.dp), onConfirm = { confirming = true }),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.46f)),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Surface(
-                modifier = Modifier.size(46.dp),
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.errorContainer,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                    Text("↺", fontSize = 21.sp)
-                }
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(str("app.resetAll"), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    str("app.resetAll.desc"),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
+    )
 
     if (confirming) {
         com.armsx2.ui.common.ConfirmOverlay(
@@ -1536,7 +1440,7 @@ private fun ResetAllSettingsRow() {
                 // and the cAmSX3 boot splash comes back on, as on a fresh install.
                 runCatching { BootLogoPreferences.set(true) }
                 runCatching { com.armsx3.cabinet.SplashSound.set(true) }
-                // and our menu music (Night Arcade) plays again at its default volume.
+                // and the app's own menu music plays again at its default volume.
                 runCatching { com.armsx2.LibraryMusic.resetToDefaults(com.armsx2.Pasx2Application.appContext) }
 
                 // Push straight to the core when a game is live, the same way the per-tab reset
@@ -1593,7 +1497,7 @@ private fun BootIntroRows() {
         },
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+        modifier = Modifier.padding(start = 14.dp, top = 2.dp, end = 14.dp),
     )
     problem?.let { key ->
         Text(
@@ -1696,8 +1600,8 @@ private fun BackupRestoreRows() {
         if (!busy) importer.launch(arrayOf("application/zip", "application/octet-stream"))
     }
 
-    BackupActionRow("💾", "app.backup.export", "app.backup.export.desc", status, busy, doExport)
-    BackupActionRow("📥", "app.backup.import", "app.backup.import.desc", "", busy, doImport)
+    BackupActionRow("app.backup.export", "app.backup.export.desc", status, busy, doExport)
+    BackupActionRow("app.backup.import", "app.backup.import.desc", "", busy, doImport)
     CompiledCodeBackupRows()
 
     // Save-data import. Sits here rather than in a library screen because it is the same act as
@@ -1761,9 +1665,9 @@ private fun BackupRestoreRows() {
     }
     val doSaveFolderImport = { if (!busy) saveFolderPicker.launch(null) }
 
-    BackupActionRow("🎮", "app.savedata.import", "app.savedata.import.desc", "", busy, doSaveImport)
+    BackupActionRow("app.savedata.import", "app.savedata.import.desc", "", busy, doSaveImport)
     BackupActionRow(
-        "📂", "app.savedata.importFolder", "app.savedata.importFolder.desc", "", busy,
+        "app.savedata.importFolder", "app.savedata.importFolder.desc", "", busy,
         doSaveFolderImport,
     )
     // Under both imports because it is the usual reason one fails: a save copied off a console is
@@ -1793,7 +1697,7 @@ private fun BackupRestoreRows() {
         Unit
     }
 
-    BackupActionRow("💾", "app.savedata.manage", "app.savedata.manage.desc", "", busy) {
+    BackupActionRow("app.savedata.manage", "app.savedata.manage.desc", "", busy) {
         savesShown = !savesShown
         if (savesShown) refreshSaves()
     }
@@ -1864,7 +1768,7 @@ private fun BackupRestoreRows() {
             ) { MainActivityRuntime.resetAppToDefaults(context) }
         }
     }
-    BackupActionRow("♻️", "app.reset", "app.reset.desc", "", busy, doReset)
+    BackupActionRow("app.reset", "app.reset.desc", "", busy, doReset)
 }
 
 /** cAmSX3: back up / restore all compiled game code (SPU objects, PPU/SPU/shader caches), so a
@@ -1905,56 +1809,26 @@ private fun CompiledCodeBackupRows() {
             withContext(Dispatchers.Main) { done(r, "camsx3.codeBackup.imported") }
         }
     }
-    BackupActionRow("⚙️", "camsx3.codeBackup.export", "camsx3.codeBackup.export.desc", status, busy) {
+    BackupActionRow("camsx3.codeBackup.export", "camsx3.codeBackup.export.desc", status, busy) {
         if (!busy) exporter.launch(com.armsx3.CompiledCache.suggestedName())
     }
-    BackupActionRow("📥", "camsx3.codeBackup.import", "camsx3.codeBackup.import.desc", "", busy) {
+    BackupActionRow("camsx3.codeBackup.import", "camsx3.codeBackup.import.desc", "", busy) {
         if (!busy) importer.launch(arrayOf("application/zip", "application/octet-stream"))
     }
 }
 
 @Composable
 private fun BackupActionRow(
-    emoji: String,
     labelKey: String,
     descKey: String,
     status: String,
     busy: Boolean,
     onClick: () -> Unit,
 ) {
-    Surface(
-        onClick = onClick,
-        enabled = !busy,
-        modifier = Modifier.fillMaxWidth()
-            .controllerFocusable(labelKey, RoundedCornerShape(20.dp), onConfirm = onClick),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.46f)),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Surface(
-                modifier = Modifier.size(46.dp),
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.primaryContainer,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                    Text(emoji, fontSize = 21.sp)
-                }
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(str(labelKey), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    status.ifEmpty { str(descKey) },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
+    com.armsx3.cabinet.CabRow(
+        str(labelKey), id = labelKey, description = status.ifEmpty { str(descKey) }, descriptionLines = 4,
+        enabled = !busy, onClick = onClick,
+    )
 }
 
 /** Delete shader/pipeline caches (assetCopyRoot/cache) + the OS cache dir (Coil image

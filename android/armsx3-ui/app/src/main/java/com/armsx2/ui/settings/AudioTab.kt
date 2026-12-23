@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -65,9 +65,10 @@ fun AudioTab(state: MutableState<Settings>) {
     ) {
         Text(
             str("audio.header.description"),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 14.sp,
-            modifier = Modifier.padding(bottom = 8.dp),
+            color = Color.White.copy(alpha = 0.55f),
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 7.dp),
         )
         IntSliderRow(
             label = str("audio.volume.label"),
@@ -365,15 +366,16 @@ private fun MicActionRow(controllerId: String, label: String, description: Strin
         Modifier
             .fillMaxWidth()
             .height(64.dp)
+            .padding(vertical = 3.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(rowAura())
             .clickable(onClick = onClick)
             .controllerFocusable(controllerId, onConfirm = onClick)
-            .padding(horizontal = 6.dp),
+            .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column {
-            Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontFamily = com.armsx3.cabinet.CamDisplay)
             Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
         }
     }

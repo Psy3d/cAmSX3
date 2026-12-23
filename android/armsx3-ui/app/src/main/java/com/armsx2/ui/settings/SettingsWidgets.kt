@@ -14,6 +14,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.focus.FocusRequester
+import com.armsx3.cabinet.focusSlab
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -39,19 +40,20 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import com.armsx2.ui.common.AlertDialog
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import com.armsx3.cabinet.CabSwitch as Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.armsx3.cabinet.CabTextButton as TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -110,18 +112,13 @@ import androidx.core.content.edit
  * tab uses.
  */
 
-private val focusBlue = Color(0xFF3DA5FF)
-
 val LocalSettingsScrollState = staticCompositionLocalOf<ScrollState?> { null }
 
 @Composable
 fun settingsScrollState(): ScrollState = LocalSettingsScrollState.current ?: remember { ScrollState(0) }
 
-/** Horizontal background gradient that matches the divider direction. */
-@Composable
-internal fun rowAura() = Brush.horizontalGradient(
-    listOf(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.055f), Color.Transparent),
-)
+/** The breath of light a hand-made row stands on: the same as CabRow's blade. */
+internal fun rowAura() = androidx.compose.ui.graphics.SolidColor(Color.White.copy(alpha = 0.045f))
 
 /** The nav layer the controls composed here belong to, for those that don't name one. An overlay
  *  provides its layer once (the in-game menu's Friends panel does) and everything inside it, shared
@@ -332,6 +329,15 @@ internal object SettingsControllerNav {
      *  list should release focus back to the scrollable list. */
     fun count(): Int = registry.size
 
+    /** Set by a screen with a rack to the left of its page (Settings): Left with nothing further left. */
+    var edgeLeft: (() -> Unit)? = null
+
+    /** Selects the first control in the active layer whose id [accept]s. */
+    fun selectFirst(accept: (String) -> Boolean): Boolean {
+        refreshPositions()
+        return orderedIds().firstOrNull(accept)?.let(::selectById) == true
+    }
+
     fun move(delta: Int): Boolean {
         refreshPositions()
         val ids = orderedIds()
@@ -420,7 +426,11 @@ internal object SettingsControllerNav {
 
         android.util.Log.d("ARMSX2_MCNAV",
             "moveSpatial dx=$dx dy=$dy cur=$curId curY=$cy curX=$cx n=${positions.size} -> $target")
-        if (target == null) return false
+        if (target == null) {
+            // Left of the leftmost control: a screen with a rack beside its page goes back to it.
+            if (dx < 0 && activeLayer.value == null) edgeLeft?.let { it(); return true }
+            return false
+        }
         selectedId.value = target
         selectedIndex.intValue = orderedIds().indexOf(target)
         com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.NAV)
@@ -520,7 +530,7 @@ internal fun ControllerAutoScroll(scroll: ScrollState) {
 
 internal fun Modifier.controllerFocusable(
     controllerId: String? = null,
-    shape: RoundedCornerShape = RoundedCornerShape(16.dp),
+    @Suppress("UNUSED_PARAMETER") shape: androidx.compose.ui.graphics.Shape? = null,
     onConfirm: (() -> Unit)? = null,
     onLeft: (() -> Unit)? = null,
     onRight: (() -> Unit)? = null,
@@ -574,17 +584,28 @@ internal fun Modifier.controllerFocusable(
         }
     }
     val selected = controllerId != null && SettingsControllerNav.isSelected(controllerId)
+    // The control's height, for the margin a scroll leaves around it.
+    val measured = remember { floatArrayOf(0f, 0f) }
     if (controllerId != null) {
-        // Scroll the selected row just into view using its real measured bounds.
+        // Scroll the selected row into view by its real measured bounds, with the next row showing
+        // past it so there is always something to move to.
+        val margin = with(LocalDensity.current) { 56.dp.toPx() }
         LaunchedEffect(selected) {
-            if (selected && scrollIntoView) runCatching { bringIntoView.bringIntoView() }
+            if (selected && scrollIntoView) runCatching {
+                if (measured[1] > 0f) bringIntoView.bringIntoView(androidx.compose.ui.geometry.Rect(0f, -margin, measured[0], measured[1] + margin))
+                else bringIntoView.bringIntoView()
+            }
         }
     }
     this
         .bringIntoViewRequester(bringIntoView)
         .then(
             if (controllerId != null)
-                Modifier.onGloballyPositioned { SettingsControllerNav.setPosition(controllerId, it) }
+                Modifier.onGloballyPositioned {
+                    measured[0] = it.size.width.toFloat()
+                    measured[1] = it.size.height.toFloat()
+                    SettingsControllerNav.setPosition(controllerId, it)
+                }
             else Modifier,
         )
         .onFocusChanged { focused = it.isFocused }
@@ -615,43 +636,18 @@ internal fun Modifier.controllerFocusable(
                 else -> false
             }
         }
+        // Only while the pad drives the UI: Compose focus lands on controls by itself (the first
+        // focusable one when the game surface lets go), and under touch a mark there is a selection
+        // nobody made.
         .then(
-            // Only while the pad drives the UI: Compose focus lands on controls by itself (the
-            // first focusable one when the game surface lets go), and under touch a ring there is
-            // a selection nobody made.
-            if (ring && (focused || selected) && com.armsx2.ui.common.PadInput.active.value) {
-                // Driver-safe selection ring: solid inner + translucent outer border. We
-                // deliberately avoid Modifier.shadow with a custom ambient/spot color here —
-                // Adreno / Mali / Turnip drivers frequently ignore the tint and render the
-                // elevation shadow as an ugly opaque BLACK box behind the row (visible only
-                // under controller nav, which is what sets `selected`; touch never does).
-                // Borders render identically on every driver.
-                Modifier
-                    .border(3.dp, ringColor().copy(alpha = 0.30f), shape)
-                    .border(1.5.dp, ringColor(), shape)
-            } else {
-                Modifier
-            }
+            if (ring) Modifier.focusSlab((focused || selected) && com.armsx2.ui.common.PadInput.active.value) else Modifier,
         )
         .focusable()
 }
 
-/** Thin horizontal divider with left-anchored fade. Mirrors InGameOverlay's
- *  MenuDivider so settings rows tie visually into the existing overlay. */
+/** The rows are blades now, which part themselves; kept for the tabs that call it. */
 @Composable
-fun SettingsDivider() {
-    if (com.armsx2.ui.xmb.LocalXmbCollector.current != null) return
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(
-                Brush.horizontalGradient(
-                    listOf(MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), Color.Transparent)
-                )
-            ),
-    )
-}
+fun SettingsDivider() = Unit
 
 /** Collapsible settings section: a tappable header (▸ collapsed / ▾ expanded) that
  *  shows or hides its content. Controller-focusable so a gamepad can open it. Shared
@@ -686,28 +682,19 @@ fun CollapsibleSection(
             if (expanded) com.armsx2.MenuSfx.Event.TOGGLE_ON else com.armsx2.MenuSfx.Event.TOGGLE_OFF
         )
     }
-    Spacer(Modifier.height(12.dp))
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .controllerFocusable("section.$title", onConfirm = toggle)
-            .clickable(onClick = toggle)
-            .padding(horizontal = 8.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
+    val id = "section.$title"
+    val lit = com.armsx3.cabinet.isLit(id)
+    androidx.compose.runtime.CompositionLocalProvider(com.armsx3.cabinet.LocalLit provides lit) {
+        com.armsx3.cabinet.CabHeading(
             title,
-            color = MaterialTheme.colorScheme.primary,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            if (expanded) "▾" else "▸",
-            color = MaterialTheme.colorScheme.primary,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-        )
+            Modifier
+                .padding(top = 12.dp, bottom = 2.dp)
+                .controllerFocusable(id, onConfirm = toggle)
+                .clickable(interactionSource = null, indication = null, onClick = toggle)
+                .padding(start = 14.dp, end = 20.dp, top = 8.dp, bottom = 8.dp),
+        ) {
+            Text(if (expanded) "\u2212" else "+", color = Color.White, fontSize = 24.sp, lineHeight = 24.sp, style = com.armsx3.cabinet.Leaning)
+        }
     }
     // Collapsed content is not composed at all, so its rows also drop out of the controller-focus
     // registry — a pad cannot land on a setting the user cannot see.
@@ -719,10 +706,10 @@ fun HelpText(text: String, modifier: Modifier = Modifier) {
     if (com.armsx2.ui.xmb.LocalXmbCollector.current != null) return
     Text(
         text = text,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        modifier = modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+        color = Color.White.copy(alpha = 0.55f),
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+        modifier = modifier.padding(horizontal = 20.dp, vertical = 7.dp),
     )
 }
 
@@ -763,54 +750,22 @@ fun ToggleRow(
         com.armsx2.MenuSfx.play(if (it) com.armsx2.MenuSfx.Event.TOGGLE_ON else com.armsx2.MenuSfx.Event.TOGGLE_OFF)
         onChange(it)
     }
-    Surface(
+    val rowId = controllerId ?: "toggle:$label"
+    com.armsx3.cabinet.CabRow(
+        label = label,
+        id = rowId,
+        description = description,
+        notDefault = notDefault,
         onClick = { emit(!value) },
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 5.dp)
-            .controllerFocusable(
-                controllerId = controllerId ?: "toggle:$label",
-                info = description?.let { label to it },
-                onConfirm = { emit(!value) },
-                onLeft = { if (value) emit(false) },
-                onRight = { if (!value) emit(true) },
-            ),
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outline.copy(alpha = 0.46f),
+        modifier = Modifier.controllerFocusable(
+            controllerId = rowId,
+            info = description?.let { label to it },
+            onConfirm = { emit(!value) },
+            onLeft = { if (value) emit(false) },
+            onRight = { if (!value) emit(true) },
         ),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = if (description == null) 64.dp else 78.dp)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                if (notDefault) NotDefaultLabel()
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    if (description != null) InfoHint(label, description)
-                }
-                if (description != null) {
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        description,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 14.sp,
-                        lineHeight = 19.sp,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            Spacer(Modifier.width(12.dp))
-            Switch(checked = value, onCheckedChange = emit)
-        }
-    }
+        trailing = { com.armsx3.cabinet.CabSwitch(value, emit) },
+    )
 }
 
 /** Integer slider row — label + current value on top line, custom slim
@@ -870,74 +825,37 @@ fun IntSliderRow(
     // DiscreteSlider drag / reset chip and the controller's left/right/confirm route through here.
     val onChangeSfx: (Int) -> Unit = { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SLIDER); onChange(it) }
     val onResetSfx: (() -> Unit)? = onReset?.let { r -> { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.RESET); r() } }
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 5.dp)
-            .controllerFocusable(
-                controllerId = sliderId,
-                info = description?.let { label to it },
-                onConfirm = onResetSfx,
-                onLeft = { onChangeSfx((value - 1).coerceAtLeast(min)) },
-                onRight = { onChangeSfx((value + 1).coerceAtMost(max)) },
-            ),
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outline.copy(alpha = 0.46f),
+    com.armsx3.cabinet.CabRow(
+        label = label,
+        id = sliderId,
+        description = description,
+        notDefault = notDefault,
+        modifier = Modifier.controllerFocusable(
+            controllerId = sliderId,
+            info = description?.let { label to it },
+            onConfirm = onResetSfx,
+            onLeft = { onChangeSfx((value - 1).coerceAtLeast(min)) },
+            onRight = { onChangeSfx((value + 1).coerceAtMost(max)) },
         ),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = if (description == null) 76.dp else 94.dp)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    if (notDefault) NotDefaultLabel()
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        if (description != null) InfoHint(label, description)
-                    }
-                    if (description != null) {
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            description,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 14.sp,
-                            lineHeight = 19.sp,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                TypeableSliderValue(valueFormatter(value)) { typed ->
-                    sliderStepForTyped(typed, min, max, valueFormatter)?.let { if (it != value) onChangeSfx(it) }
-                }
-                if (onReset != null) {
-                    Spacer(Modifier.width(10.dp))
-                    // Its own Surface rather than a registry row: the controller reaches
-                    // this through the slider's confirm, so a second focus stop per
-                    // modified parameter would only pad the D-pad walk.
-                    Surface(
-                        onClick = onResetSfx ?: onReset,
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                    ) {
-                        Text(
-                            str("action.reset"),
-                            color = MaterialTheme.colorScheme.primary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        )
-                    }
-                }
+        trailing = {
+            // Not a stop of its own: the pad resets a slider with its confirm button.
+            if (onResetSfx != null) {
+                Text(
+                    str("action.reset"),
+                    color = Color.White.copy(alpha = 0.7f),
+                    fontSize = 12.sp,
+                    fontFamily = com.armsx3.cabinet.CamDisplay,
+                    modifier = Modifier
+                        .clickable(interactionSource = null, indication = null, onClick = onResetSfx)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                )
             }
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            TypeableSliderValue(valueFormatter(value)) { typed ->
+                sliderStepForTyped(typed, min, max, valueFormatter)?.let { if (it != value) onChangeSfx(it) }
+            }
+        },
+        below = {
+            Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 SliderStepArrow(SLIDER_DOWN_GLYPH, str("common.decrease"), enabled = value > min) {
                     if (value > min) onChangeSfx(value - 1)
                 }
@@ -952,8 +870,8 @@ fun IntSliderRow(
                     if (value < max) onChangeSfx(value + 1)
                 }
             }
-        }
-    }
+        },
+    )
 }
 
 /** A sideways swipe moves to the next or previous tab: [onSwipe] gets 1 for a swipe to the left
@@ -994,7 +912,7 @@ internal const val SLIDER_UP_GLYPH = "›"
 @Composable
 internal fun SliderStepArrow(glyph: String, description: String, enabled: Boolean, onStep: () -> Unit) {
     val latestOnStep by rememberUpdatedState(onStep)
-    val color = MaterialTheme.colorScheme.primary
+    val color = Color.White
     Box(
         modifier = Modifier
             .size(34.dp)
@@ -1033,17 +951,13 @@ internal fun SliderStepArrow(glyph: String, description: String, enabled: Boolea
  *  slider decides what it means (see [sliderStepForTyped]). */
 @Composable
 internal fun TypeableSliderValue(text: String, onSubmit: (String) -> Unit) {
-    val color = MaterialTheme.colorScheme.primary
+    val color = Color.White
     var editing by remember { mutableStateOf(false) }
     if (!editing) {
-        Text(
+        com.armsx3.cabinet.RowValue(
             text,
-            color = color,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .clickable { editing = true }
+            Modifier
+                .clickable(interactionSource = null, indication = null) { editing = true }
                 .padding(horizontal = 4.dp, vertical = 2.dp),
         )
     } else {
@@ -1129,10 +1043,6 @@ private fun DiscreteSlider(
     // another reverted the first (the EE Cycle Rate/Skip bug). Route every gesture
     // through the always-current lambda instead.
     val latestOnChange by rememberUpdatedState(onChange)
-    val activeColor = MaterialTheme.colorScheme.primary
-    val inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-    val inactiveTickColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
-    val thumbHighlight = MaterialTheme.colorScheme.onPrimary
 
     Box(
         modifier = modifier
@@ -1246,65 +1156,28 @@ private fun DiscreteSlider(
                 }
             },
     ) {
+        val lit = com.armsx3.cabinet.LocalLit.current
         Canvas(modifier = Modifier.fillMaxSize()) {
             val edgePx = 6.dp.toPx()
             val usable = (size.width - edgePx * 2).coerceAtLeast(1f)
             val centerY = size.height / 2f
-            val trackThickness = 4.dp.toPx()
-            val trackY = centerY - trackThickness / 2f
-
-            // Inactive track (full width between edge insets).
-            drawRoundRect(
-                color = inactiveTrackColor,
-                topLeft = Offset(edgePx, trackY),
-                size = Size(usable, trackThickness),
-                cornerRadius = CornerRadius(trackThickness / 2f),
-            )
-            // Active fill (min → current value).
-            drawRoundRect(
-                color = activeColor,
-                topLeft = Offset(edgePx, trackY),
-                size = Size(usable * frac, trackThickness),
-                cornerRadius = CornerRadius(trackThickness / 2f),
-            )
-
-            // Tick dots — only when the step count is small enough to read.
-            // Cycle Rate is -3..3 (7 steps), Cycle Skip is 0..3 (4 steps),
-            // both well within range. For wider sliders the ticks would
-            // crowd, so we skip them.
+            val h = 7.dp.toPx()
+            val lean = h * 0.3f
+            val top = centerY - h / 2f
+            val thumbX = edgePx + usable * frac
+            // A thin blade, filled up to the value.
+            drawPath(com.armsx3.cabinet.slab(edgePx, top, usable, h, lean), if (lit) Color.Black.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.12f))
+            if (frac > 0f) drawPath(com.armsx3.cabinet.slab(edgePx, top, (usable * frac).coerceAtLeast(lean * 2), h, lean), if (lit) Color.White else com.armsx3.cabinet.CamRed)
+            // Notches, while the steps are few enough to read.
             if (steps in 2..12) {
-                val tickRadius = 2.dp.toPx()
-                for (i in 0..steps) {
-                    val tickFrac = i.toFloat() / steps
-                    val tickX = edgePx + usable * tickFrac
-                    val onActive = tickFrac <= frac
-                    drawCircle(
-                        color = if (onActive) activeColor else inactiveTickColor,
-                        radius = tickRadius,
-                        center = Offset(tickX, centerY),
-                    )
+                for (i in 1 until steps) {
+                    val x = edgePx + usable * i / steps
+                    drawLine(Color.Black.copy(alpha = 0.55f), Offset(x + lean / 2, top), Offset(x - lean / 2, top + h), 1.5.dp.toPx())
                 }
             }
-
-            // Thumb: outer halo + solid body + inner highlight pip. The
-            // halo softens the dot against the dim backdrop without making
-            // the thumb feel as heavy as Material's default 20dp circle.
-            val thumbX = edgePx + usable * frac
-            drawCircle(
-                color = activeColor.copy(alpha = 0.25f),
-                radius = 11.dp.toPx(),
-                center = Offset(thumbX, centerY),
-            )
-            drawCircle(
-                color = activeColor,
-                radius = 8.dp.toPx(),
-                center = Offset(thumbX, centerY),
-            )
-            drawCircle(
-                color = thumbHighlight,
-                radius = 2.5.dp.toPx(),
-                center = Offset(thumbX, centerY),
-            )
+            val tw = 13.dp.toPx()
+            val th = 22.dp.toPx()
+            drawPath(com.armsx3.cabinet.slab(thumbX - tw / 2, centerY - th / 2, tw, th, th * 0.17f), Color.White)
         }
     }
 }
@@ -1331,84 +1204,49 @@ fun SegmentedRow(
     // Menu SFX: a select blip when the chosen option changes — covers the chip tap and the
     // controller's confirm/left/right, which all route through onChange.
     val emit: (Int) -> Unit = { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); onChange(it) }
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .padding(vertical = 5.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f))
-            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.46f), RoundedCornerShape(22.dp))
-            .controllerFocusable(
-                controllerId = "segmented:$controllerKey",
-                info = description?.let { label to it },
-                onConfirm = {
-                    if (options.isNotEmpty())
-                        emit((selectedIndex + 1).floorMod(options.size))
-                },
-                onLeft = {
-                    if (options.isNotEmpty())
-                        emit((selectedIndex - 1).coerceAtLeast(0))
-                },
-                onRight = {
-                    if (options.isNotEmpty())
-                        emit((selectedIndex + 1).coerceAtMost(options.lastIndex))
-                },
-            )
-            .padding(vertical = 14.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Column {
-            if (notDefault) NotDefaultLabel(Modifier.padding(horizontal = 16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                if (description != null) InfoHint(label, description)
-            }
-            if (description != null) {
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    description,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 14.sp,
-                    lineHeight = 19.sp,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                options.forEachIndexed { idx, option ->
-                    val on = idx == selectedIndex
-                    Box(
-                        Modifier
-                            .defaultMinSize(minHeight = 42.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
-                            .border(
-                                1.dp,
-                                if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
-                                RoundedCornerShape(12.dp),
-                            )
-                            .clickable { emit(idx) }
-                            .padding(horizontal = 13.dp, vertical = 8.dp),
-                    ) {
-                        Text(
-                            option,
-                            color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                }
-            }
-        }
-    }
+    ChoiceBlade(label, options, selectedIndex, "segmented:$controllerKey", description, notDefault, emit)
+}
+
+/** The blade both choosers are drawn as: short runs on the row's own line, longer ones under it. */
+@Composable
+private fun ChoiceBlade(
+    label: String,
+    options: List<String>,
+    selectedIndex: Int,
+    id: String,
+    description: String?,
+    notDefault: Boolean,
+    onChange: (Int) -> Unit,
+) {
+    val inline = com.armsx3.cabinet.choicesFitInline(label, options)
+    // Eleven games or fifteen buttons as blades would bury the page: those show the one chosen, with
+    // steps either side, and open out when tapped.
+    val many = !inline && options.size > 6
+    var open by remember(id) { mutableStateOf(false) }
+    com.armsx3.cabinet.CabRow(
+        label = label,
+        id = id,
+        description = description,
+        notDefault = notDefault,
+        modifier = Modifier.controllerFocusable(
+            controllerId = id,
+            info = description?.let { label to it },
+            onConfirm = { if (options.isNotEmpty()) onChange((selectedIndex + 1).floorMod(options.size)) },
+            onLeft = { if (options.isNotEmpty()) onChange((selectedIndex - 1).coerceAtLeast(0)) },
+            onRight = { if (options.isNotEmpty()) onChange((selectedIndex + 1).coerceAtMost(options.lastIndex)) },
+        ),
+        onClick = if (many) ({ open = !open }) else null,
+        trailing = when {
+            inline -> ({ com.armsx3.cabinet.CabChoices(options, selectedIndex, onChange = onChange) })
+            many -> ({
+                com.armsx3.cabinet.StepMark("\u2039") { onChange((selectedIndex - 1).coerceAtLeast(0)) }
+                com.armsx3.cabinet.RowValue(options.getOrElse(selectedIndex) { "" }, Modifier.widthIn(max = 260.dp))
+                com.armsx3.cabinet.StepMark("\u203A") { onChange((selectedIndex + 1).coerceAtMost(options.lastIndex)) }
+            })
+            else -> null
+        },
+        below = if (inline || (many && !open)) null else ({ com.armsx3.cabinet.CabChoices(options, selectedIndex, Modifier.padding(top = 7.dp, bottom = 2.dp), onChange) }),
+    )
 }
 
 /** Multi-row variant for longer option lists. Keeps deinterlacing / hardware
@@ -1429,91 +1267,7 @@ fun SegmentedGridRow(
         xmbChoice(c, label, options, selectedIndex, description, notDefault, onChange)
         return
     }
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .padding(vertical = 5.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f))
-            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.46f), RoundedCornerShape(22.dp))
-            .controllerFocusable(
-                controllerId = controllerId ?: "segmented-grid:$label",
-                info = description?.let { label to it },
-                onConfirm = {
-                    if (options.isNotEmpty())
-                        onChange((selectedIndex + 1).floorMod(options.size))
-                },
-                onLeft = {
-                    if (options.isNotEmpty())
-                        onChange((selectedIndex - 1).coerceAtLeast(0))
-                },
-                onRight = {
-                    if (options.isNotEmpty())
-                        onChange((selectedIndex + 1).coerceAtMost(options.lastIndex))
-                },
-            )
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Column {
-            if (notDefault) NotDefaultLabel()
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                if (description != null) InfoHint(label, description)
-            }
-            if (description != null) {
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    description,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 14.sp,
-                    lineHeight = 19.sp,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            val visibleColumns = columns.coerceIn(1, 3)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                options.chunked(visibleColumns).forEachIndexed { rowIndex, rowOptions ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        rowOptions.forEachIndexed { colIndex, option ->
-                            val idx = rowIndex * visibleColumns + colIndex
-                            val on = idx == selectedIndex
-                            Box(
-                                Modifier
-                                    .weight(1f)
-                                    .defaultMinSize(minHeight = 50.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
-                                    .border(
-                                        1.dp,
-                                        if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
-                                        RoundedCornerShape(12.dp),
-                                    )
-                                    .clickable { onChange(idx) }
-                                    .padding(horizontal = 7.dp, vertical = 8.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    option,
-                                    color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontSize = 14.sp,
-                                    lineHeight = 17.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 2,
-                                    textAlign = TextAlign.Center,
-                                )
-                            }
-                        }
-                        repeat(visibleColumns - rowOptions.size) {
-                            Spacer(Modifier.weight(1f))
-                        }
-                    }
-                }
-            }
-        }
-    }
+    ChoiceBlade(label, options, selectedIndex, controllerId ?: "segmented-grid:$label", description, notDefault, onChange)
 }
 
 /** Stock values, what the "Not default" line compares against. Settings() is a plain data class
@@ -1543,8 +1297,9 @@ internal fun NotDefaultLabel(modifier: Modifier = Modifier) {
 private fun Int.floorMod(modulus: Int): Int =
     if (modulus <= 0) 0 else ((this % modulus) + modulus) % modulus
 
+/** The full text behind a row's description: opened by Square, or by the "i" where [glyph] shows it. */
 @Composable
-private fun InfoHint(title: String, message: String) {
+internal fun InfoHint(title: String, message: String, glyph: Boolean = true) {
     var open by remember { mutableStateOf(false) }
     // Square on this row (SettingsControllerNav.openInfo).
     val request = SettingsControllerNav.infoRequest.value
@@ -1554,16 +1309,17 @@ private fun InfoHint(title: String, message: String) {
             open = true
         }
     }
-    Box(
-        modifier = Modifier
-            .padding(start = 8.dp)
-            .size(22.dp)
-            .clip(androidx.compose.foundation.shape.CircleShape)
-            .background(MaterialTheme.colorScheme.primaryContainer)
-            .clickable { open = true },
-        contentAlignment = Alignment.Center,
-    ) {
-        Text("i", color = MaterialTheme.colorScheme.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+    if (glyph) {
+        Text(
+            "i",
+            color = Color.White.copy(alpha = 0.75f),
+            fontSize = 14.sp,
+            style = com.armsx3.cabinet.Leaning,
+            modifier = Modifier
+                .padding(start = 6.dp)
+                .clickable(interactionSource = null, indication = null) { open = true }
+                .padding(horizontal = 9.dp),
+        )
     }
     if (open) {
         androidx.compose.runtime.DisposableEffect(Unit) {
@@ -1674,5 +1430,3 @@ private fun xmbChoice(
     )
 }
 
-/** The selection ring: the app's blue, or white in XMB mode as the console marks what is selected. */
-private fun ringColor(): Color = if (com.armsx2.ui.xmb.XmbMode.active.value) Color.White else focusBlue

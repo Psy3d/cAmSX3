@@ -13,10 +13,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.verticalScroll
 import com.armsx2.ui.common.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import com.armsx3.cabinet.CabField as OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.armsx3.cabinet.CabTextButton as TextButton
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
@@ -260,11 +260,12 @@ private fun ActionRow(
         Modifier
             .fillMaxWidth()
             .height(64.dp)
+            .padding(vertical = 3.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(rowAura())
             .clickable(onClick = fire)
             .controllerFocusable(controllerId, onConfirm = fire)
-            .padding(horizontal = 6.dp),
+            .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column {
@@ -272,12 +273,13 @@ private fun ActionRow(
                 label,
                 color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontFamily = com.armsx3.cabinet.CamDisplay,
             )
             Text(
                 description,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 12.sp,
+                lineHeight = 16.sp,
             )
         }
     }
@@ -296,16 +298,17 @@ private fun ReadOnlyRow(label: String, value: String, description: String) {
     Column(
         Modifier
             .fillMaxWidth()
+            .padding(vertical = 3.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(rowAura())
-            .padding(horizontal = 6.dp, vertical = 8.dp),
+            .padding(horizontal = 20.dp, vertical = 10.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 label,
                 color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontFamily = com.armsx3.cabinet.CamDisplay,
             )
             Spacer(Modifier.weight(1f))
             Text(
@@ -320,6 +323,7 @@ private fun ReadOnlyRow(label: String, value: String, description: String) {
             description,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 12.sp,
+            lineHeight = 16.sp,
             modifier = Modifier.padding(top = 3.dp),
         )
     }
@@ -356,6 +360,7 @@ private fun LocalLinkRow(
     Column(
         Modifier
             .fillMaxWidth()
+            .padding(vertical = 3.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(rowAura())
             .clickable(onClick = edit)
@@ -365,14 +370,14 @@ private fun LocalLinkRow(
                 // D-pad Right regenerates, matching how other rows use left/right to adjust.
                 onRight = onGenerate,
             )
-            .padding(horizontal = 6.dp, vertical = 8.dp),
+            .padding(horizontal = 20.dp, vertical = 10.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 label,
                 color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontFamily = com.armsx3.cabinet.CamDisplay,
             )
             Spacer(Modifier.weight(1f))
             Text(
@@ -392,6 +397,7 @@ private fun LocalLinkRow(
             description,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 12.sp,
+            lineHeight = 16.sp,
             modifier = Modifier.padding(top = 3.dp),
         )
     }
@@ -439,6 +445,7 @@ private fun EditableTextRow(
                         description,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 12.sp,
+                        lineHeight = 16.sp,
                         modifier = Modifier.padding(top = 6.dp),
                     )
                 }
@@ -457,20 +464,21 @@ private fun EditableTextRow(
     Column(
         Modifier
             .fillMaxWidth()
+            .padding(vertical = 3.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(rowAura())
             .clickable(onClick = open)
             // Without this the row is invisible to a controller: only the shared
             // ToggleRow/SegmentedRow widgets self-register with the pad-nav registry.
             .controllerFocusable(controllerId, onConfirm = open)
-            .padding(horizontal = 6.dp, vertical = 8.dp),
+            .padding(horizontal = 20.dp, vertical = 10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 label,
                 color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontFamily = com.armsx3.cabinet.CamDisplay,
             )
             Spacer(Modifier.weight(1f))
             Text(
@@ -485,6 +493,7 @@ private fun EditableTextRow(
             description,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 12.sp,
+            lineHeight = 16.sp,
             modifier = Modifier.padding(top = 3.dp),
         )
     }
@@ -499,11 +508,12 @@ private fun DeviceChooser(
     Column(
         Modifier
             .fillMaxWidth()
+            .padding(vertical = 3.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(rowAura())
-            .padding(horizontal = 6.dp, vertical = 4.dp),
+            .padding(horizontal = 20.dp, vertical = 10.dp),
     ) {
-        Text(str("network.ethernetDevice"), color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Text(str("network.ethernetDevice"), color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontFamily = com.armsx3.cabinet.CamDisplay)
         Spacer(Modifier.height(4.dp))
         adapters.forEach { adapter ->
             val active = adapter == selected
@@ -517,7 +527,7 @@ private fun DeviceChooser(
             ) {
                 Text(
                     adapter,
-                    color = if (active) Colors.pasx2_blue else Color(0xFFCCCCCC),
+                    color = if (active) Color.White else Color(0xFFCCCCCC),
                     fontSize = 15.sp,
                     fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                     maxLines = 1,
@@ -525,7 +535,7 @@ private fun DeviceChooser(
                 )
                 Spacer(Modifier.weight(1f))
                 if (active) {
-                    Text(str("network.selected"), color = Colors.pasx2_blue, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text(str("network.selected"), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -570,22 +580,23 @@ private fun HddFileRow(fileName: String, onChange: (String) -> Unit, onReset: ()
     Box(
         Modifier
             .fillMaxWidth()
+            .padding(vertical = 3.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(rowAura())
             .clickable { draft = fileName; editing = true }
-            .padding(horizontal = 6.dp, vertical = 4.dp),
+            .padding(horizontal = 20.dp, vertical = 10.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(str("network.hddImage.title"), color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(str("network.hddImage.title"), color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontFamily = com.armsx3.cabinet.CamDisplay)
                 Text(fileName, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(
                 str("action.reset"),
-                color = Colors.pasx2_blue,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                fontSize = 16.sp,
+                fontFamily = com.armsx3.cabinet.CamDisplay,
                 modifier = Modifier.clickable { onReset() }.padding(start = 8.dp),
             )
         }

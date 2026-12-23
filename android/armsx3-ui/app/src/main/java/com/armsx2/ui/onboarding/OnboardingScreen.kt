@@ -29,18 +29,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import com.armsx2.ui.common.AlertDialog
-import androidx.compose.material3.Button
+import com.armsx3.cabinet.CabButton as Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import com.armsx3.cabinet.CabOutlinedButton as OutlinedButton
+import com.armsx3.cabinet.CabSurface as Surface
+import com.armsx3.cabinet.CabSwitch as Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.armsx3.cabinet.CabTextButton as TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -205,12 +206,9 @@ fun OnboardingScreen(viewModel: OnboardingViewModel = viewModel()) {
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     LandscapeHero(
                         page = state.page,
-                        modifier = Modifier.weight(0.92f).fillMaxHeight().padding(start = 8.dp, top = 16.dp, bottom = 16.dp),
+                        modifier = Modifier.weight(0.74f).fillMaxHeight(),
                     )
-                    Column(Modifier.weight(1.08f).fillMaxHeight().padding(end = 8.dp)) {
-                        Spacer(Modifier.height(18.dp))
-                        PageIndicator(state.page, Modifier.align(Alignment.CenterHorizontally))
-                        Spacer(Modifier.height(8.dp))
+                    Column(Modifier.weight(1.26f).fillMaxHeight().padding(end = 12.dp)) {
                         AnimatedContent(
                             targetState = state.page,
                             modifier = Modifier.weight(1f),
@@ -323,32 +321,42 @@ private fun WizardPage(
     }
 }
 
+/** The steps, on the menu's own panel: where setup is, and what is still to come. */
 @Composable
 private fun LandscapeHero(page: Int, modifier: Modifier = Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Surface(
-            modifier = Modifier.size(82.dp),
-            shape = RoundedCornerShape(26.dp),
-            color = MaterialTheme.colorScheme.primaryContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
-        ) { Box(contentAlignment = Alignment.Center) { ArmsLogo(showWordmark = false) } }
-        Spacer(Modifier.height(24.dp))
+    Column(
+        modifier.drawBehind {
+            val lean = size.height * com.armsx3.cabinet.LEAN
+            drawPath(
+                androidx.compose.ui.graphics.Path().apply {
+                    moveTo(0f, 0f); lineTo(size.width, 0f); lineTo(size.width - lean, size.height); lineTo(0f, size.height); close()
+                },
+                com.armsx3.cabinet.PanelInk,
+            )
+            drawLine(
+                com.armsx3.cabinet.CamRed,
+                androidx.compose.ui.geometry.Offset(size.width, 0f),
+                androidx.compose.ui.geometry.Offset(size.width - lean, size.height),
+                strokeWidth = 3.dp.toPx(),
+            )
+        },
+    ) {
         Text(
-            str(setupStepKeys[page]),
-            style = MaterialTheme.typography.displaySmall,
-            color = MaterialTheme.colorScheme.onBackground,
-            textAlign = TextAlign.Center,
+            androidx.compose.ui.text.buildAnnotatedString {
+                pushStyle(androidx.compose.ui.text.SpanStyle(color = com.armsx3.cabinet.CamRed)); append("cAm"); pop()
+                append("SX3")
+            },
+            color = androidx.compose.ui.graphics.Color.White,
+            fontSize = 44.sp,
+            lineHeight = 48.sp,
+            style = com.armsx3.cabinet.Leaning,
+            modifier = Modifier.padding(start = 26.dp, top = 26.dp, bottom = 22.dp),
         )
-        Spacer(Modifier.height(10.dp))
-        Text(
-            str(if (page == 0) "setup.welcome.subheading" else "setup.recommended.subtitle"),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
+        setupStepKeys.forEachIndexed { i, key ->
+            com.armsx3.cabinet.RackWord(str(key), current = i == page, slab = true, onTap = {}, modifier = Modifier.fillMaxWidth(0.84f))
+        }
     }
 }
-
 @Composable
 private fun PageIndicator(page: Int, modifier: Modifier = Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -387,8 +395,10 @@ private fun WelcomePage(compact: Boolean) {
     ) {
         Text(
             str("setup.welcome.heading"),
-            style = MaterialTheme.typography.displayLarge,
-            color = MaterialTheme.colorScheme.onSurface,
+            style = com.armsx3.cabinet.Leaning,
+            fontSize = 34.sp,
+            lineHeight = 40.sp,
+            color = androidx.compose.ui.graphics.Color.White,
             textAlign = if (compact) TextAlign.Start else TextAlign.Center,
         )
         Spacer(Modifier.height(9.dp))
@@ -424,7 +434,7 @@ private fun SetupBenefit(number: String, text: String, modifier: Modifier = Modi
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
     ) {
         Row(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(number, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+            Text(number, color = com.armsx3.cabinet.CamRed, fontSize = 22.sp, style = com.armsx3.cabinet.Leaning)
             Spacer(Modifier.width(11.dp))
             Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
         }
@@ -538,7 +548,8 @@ private fun FirmwarePage(
             Button(
                 onClick = onDownload,
                 enabled = !state.busy,
-                modifier = Modifier.fillMaxWidth().height(56.dp).padFocusRing(),
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                accent = true,
             ) {
                 Text(
                     if (progress != null) {
@@ -664,7 +675,7 @@ private fun FirmwareOptionRow(
             Text(
                 str("setup.button.choose"),
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
+                color = androidx.compose.ui.graphics.Color.White,
             )
         }
     }
@@ -683,7 +694,7 @@ private fun GamesPage(state: OnboardingUiState, onAdd: () -> Unit, onRemove: (St
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
                 ) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("▦", color = MaterialTheme.colorScheme.primary, fontSize = 20.sp)
+                        Text("▦", color = androidx.compose.ui.graphics.Color.White, fontSize = 20.sp)
                         Spacer(Modifier.width(12.dp))
                         Text(label, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         TextButton(onClick = { onRemove(raw) }) { Text(str("setup.button.remove"), color = MaterialTheme.colorScheme.error) }
@@ -747,7 +758,7 @@ private fun ReadyPage(
 @Composable
 private fun SetupPage(title: String, description: String, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth()) {
-        Text(title, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
+        Text(title.uppercase(), style = com.armsx3.cabinet.Leaning, fontSize = 30.sp, lineHeight = 36.sp, color = androidx.compose.ui.graphics.Color.White)
         Spacer(Modifier.height(6.dp))
         Text(description, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(24.dp))
@@ -776,16 +787,6 @@ private fun ChoiceCard(
         ),
     ) {
         Row(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(
-                modifier = Modifier.size(56.dp),
-                shape = CircleShape,
-                color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface,
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(glyph, color = MaterialTheme.colorScheme.primary, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-            Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                 Spacer(Modifier.height(2.dp))
@@ -793,7 +794,7 @@ private fun ChoiceCard(
             }
             if (selected) {
                 Spacer(Modifier.width(10.dp))
-                Text("✓", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                Text("✓", color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -839,7 +840,6 @@ private fun NavigationBar(
                 enabled = !busy,
                 modifier = Modifier.defaultMinSize(minHeight = 56.dp),
                 shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.filledTonalButtonColors(),
             ) { Text(str("action.back")) }
         } else {
             Text(
@@ -854,7 +854,7 @@ private fun NavigationBar(
             enabled = canContinue && !busy,
             modifier = Modifier.defaultMinSize(minHeight = 56.dp),
             shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+            accent = true,
         ) {
             if (busy) {
                 CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)

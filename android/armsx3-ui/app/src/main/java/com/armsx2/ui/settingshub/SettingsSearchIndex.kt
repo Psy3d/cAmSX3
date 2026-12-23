@@ -35,6 +35,7 @@ internal val SETTINGS_SEARCH_INDEX: List<SettingsSearchEntry> = listOf(
     SettingsSearchEntry("app.batteryWarnings", true, SettingsCategory.General),
     SettingsSearchEntry("app.libraryMusic", true, SettingsCategory.General),
     SettingsSearchEntry("app.libraryMusic.volume", true, SettingsCategory.General),
+    SettingsSearchEntry("app.libraryMusic.track", true, SettingsCategory.General),
     SettingsSearchEntry("app.pauseMusic", true, SettingsCategory.General),
     SettingsSearchEntry("app.pauseMusic.volume", true, SettingsCategory.General),
     SettingsSearchEntry("app.menuSfx", true, SettingsCategory.General),

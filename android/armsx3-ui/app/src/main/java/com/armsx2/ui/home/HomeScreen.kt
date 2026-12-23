@@ -648,8 +648,8 @@ fun HomeScreen(
                                         )
                                         .then(
                                             if (clearAllSelected) Modifier
-                                                .border(3.dp, Color(0xFF3DA5FF).copy(alpha = 0.30f), RoundedCornerShape(12.dp))
-                                                .border(1.5.dp, Color(0xFF3DA5FF), RoundedCornerShape(12.dp))
+                                                .border(3.dp, Color(0xFFED1C24).copy(alpha = 0.30f), RoundedCornerShape(12.dp))
+                                                .border(1.5.dp, Color(0xFFED1C24), RoundedCornerShape(12.dp))
                                             else Modifier,
                                         ),
                                     shape = RoundedCornerShape(12.dp),
@@ -1041,7 +1041,7 @@ fun HomeScreen(
                         runCatching { playFocus.requestFocus() }
                     }
                 }
-                GameMenuAction("▶", str("action.play"), Modifier.focusRequester(playFocus)) {
+                GameMenuAction(str("action.play"), Modifier.focusRequester(playFocus)) {
                     menuGame = null
                     viewModel.launch(game)
                 }
@@ -1055,17 +1055,17 @@ fun HomeScreen(
                     }
                 }
                 if (hasStates && !game.extension.equals("pkg", ignoreCase = true)) {
-                    GameMenuAction("💾", str("games.loadState")) {
+                    GameMenuAction(str("games.loadState")) {
                         menuGame = null
                         com.armsx2.navigation.UiNavigator.navigate(com.armsx2.navigation.AppRoute.SaveManager(game))
                     }
                 }
-                GameMenuAction("⚙", str("action.settings")) {
+                GameMenuAction(str("action.settings")) {
                     menuGame = null
                     onOpenGameSettings(game)
                 }
                 if (com.armsx2.GameArt.allowed(game.serial)) {
-                    GameMenuAction("🖼", str("games.art")) {
+                    GameMenuAction(str("games.art")) {
                         artGame = game
                         menuGame = null
                     }
@@ -1076,7 +1076,7 @@ fun HomeScreen(
                 // Only for a game with a serial: categories are keyed on it, so a disc we could
                 // not identify has nothing stable to file under.
                 if (!game.settingsKey.isNullOrBlank()) {
-                    GameMenuAction("🏷", str("games.categories")) {
+                    GameMenuAction(str("games.categories")) {
                         categoriesGame = game
                         menuGame = null
                     }
@@ -1090,7 +1090,7 @@ fun HomeScreen(
                 // here would offer two buttons that cannot do what their names imply. The settings
                 // screen keeps its separate PPU/SPU rows, where SPU alone can still be cleared.
                 val cacheStopFirst = str("perf.clearCache.stopFirst")
-                GameMenuAction("\uD83E\uDDF9", str("games.clearCache")) {
+                GameMenuAction(str("games.clearCache")) {
                     menuGame = null
                     // Refuse while anything is running, before asking: the live VM holds these
                     // files open and is still writing to them.
@@ -1101,7 +1101,7 @@ fun HomeScreen(
                     }
                 }
                 val addToHomeFailed = str("games.addToHome.unsupported")
-                GameMenuAction("📌", str("games.addToHome")) {
+                GameMenuAction(str("games.addToHome")) {
                     menuGame = null
                     // pin() fetches the cover first, normally from the library's image cache.
                     backgroundScope.launch {
@@ -1112,7 +1112,7 @@ fun HomeScreen(
                 // Only offered when the game is actually in Recently Played — this drops
                 // just this one entry, unlike the library-wide "Show Recently Played" toggle.
                 if (state.recentGames.any { it.uri == game.uri }) {
-                    GameMenuAction("🕐", str("games.removeRecent")) {
+                    GameMenuAction(str("games.removeRecent")) {
                         viewModel.removeFromRecent(game)
                         menuGame = null
                     }
@@ -1120,13 +1120,13 @@ fun HomeScreen(
                 // Only for a game the core said it cannot decrypt. Offering it on every game
                 // would invite installing a licence against a title it does not belong to.
                 if (game.locked) {
-                    GameMenuAction("🔑", str("games.installLicence")) {
+                    GameMenuAction(str("games.installLicence")) {
                         licenceGame = game
                         menuGame = null
                     }
                 }
                 val hidden = com.armsx2.HiddenGames.isHidden(game)
-                GameMenuAction(if (hidden) "◍" else "🚫", str(if (hidden) "games.unhide" else "games.hide")) {
+                GameMenuAction(str(if (hidden) "games.unhide" else "games.hide")) {
                     viewModel.setHidden(game, !hidden)
                     menuGame = null
                 }
@@ -1226,16 +1226,16 @@ fun HomeScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 8.dp),
                 )
-                GameMenuAction("🖼", str("games.art.cover")) { pick(com.armsx2.GameArt.Kind.COVER) }
-                GameMenuAction("🌄", str("games.art.background")) { pick(com.armsx2.GameArt.Kind.BACKGROUND) }
-                GameMenuAction("🎵", str("games.art.music")) { pick(com.armsx2.GameArt.Kind.MUSIC) }
+                GameMenuAction(str("games.art.cover")) { pick(com.armsx2.GameArt.Kind.COVER) }
+                GameMenuAction(str("games.art.background")) { pick(com.armsx2.GameArt.Kind.BACKGROUND) }
+                GameMenuAction(str("games.art.music")) { pick(com.armsx2.GameArt.Kind.MUSIC) }
                 for ((kind, label) in listOf(
                     com.armsx2.GameArt.Kind.COVER to str("games.art.cover.reset"),
                     com.armsx2.GameArt.Kind.BACKGROUND to str("games.art.background.reset"),
                     com.armsx2.GameArt.Kind.MUSIC to str("games.art.music.reset"),
                 )) {
                     if (com.armsx2.GameArt.has(serial, kind)) {
-                        GameMenuAction("↩", label) {
+                        GameMenuAction(label) {
                             backgroundScope.launch { withContext(Dispatchers.IO) { com.armsx2.GameArt.clear(serial, kind) } }
                         }
                     }
@@ -1516,26 +1516,16 @@ fun HomeScreen(
 }
 
 @Composable
-private fun GameMenuAction(glyph: String, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun GameMenuAction(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     // A controller moves focus through these rows (Triangle opens the menu); the focused one
-    // takes the accent outline, since the default focus tint is too faint to follow.
+    // lights up red, as every row in the app does.
     var focused by remember { mutableStateOf(false) }
-    Surface(
+    com.armsx3.cabinet.CabSurface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        border = if (focused) BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-        else BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+        color = if (focused) com.armsx3.cabinet.CamRed else Color(0xFF1C1C20),
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Text(glyph, color = MaterialTheme.colorScheme.primary, fontSize = 20.sp)
-            Text(label, style = MaterialTheme.typography.titleMedium)
-        }
+        Text(label, Modifier.padding(horizontal = 16.dp, vertical = 13.dp), style = MaterialTheme.typography.titleMedium, color = Color.White)
     }
 }
 
@@ -2270,7 +2260,7 @@ private fun RecentGameCard(game: GameInfo, selected: Boolean = false, onClick: (
         GameCover(
             game,
             Modifier.fillMaxWidth().aspectRatio(coverAspectRatio())
-                .coverFrame(selected, 2.5.dp, Color(0xFF3DA5FF)),
+                .coverFrame(selected, 2.5.dp, Color(0xFFED1C24)),
         )
         Spacer(Modifier.height(5.dp))
         Text(game.displayTitle(EnglishTitles.enabled.value), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -3054,7 +3044,7 @@ private fun ShelfGameCard(game: GameInfo, width: Dp, reflectionHeight: Dp, selec
             Modifier.fillMaxWidth().aspectRatio(0.7f)
                 .then(
                     if (selected)
-                        Modifier.border(2.5.dp, Color(0xFF3DA5FF), RoundedCornerShape(4.dp))
+                        Modifier.border(2.5.dp, Color(0xFFED1C24), RoundedCornerShape(4.dp))
                     else Modifier,
                 ),
             cornerRadius = 0.dp,

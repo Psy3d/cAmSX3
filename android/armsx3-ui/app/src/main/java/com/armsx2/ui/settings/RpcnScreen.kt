@@ -10,9 +10,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import com.armsx3.cabinet.CabButton as Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -145,7 +145,7 @@ private fun RpcnSettingsLink() {
                 )
                 Text(str("rpcn.settings.note"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text("\u203A", fontSize = 30.sp, color = MaterialTheme.colorScheme.primary)
+            Text("\u203A", fontSize = 30.sp, color = androidx.compose.ui.graphics.Color.White)
         }
     }
 }

@@ -39,10 +39,10 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.armsx3.cabinet.CabOutlinedButton as OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -76,6 +76,12 @@ import com.armsx2.R
 import com.armsx2.ui.theme.ArmsBlue
 import com.armsx2.ui.theme.ArmsCyan
 import com.armsx2.ui.settings.controllerFocusable
+import androidx.compose.ui.draw.drawBehind
+import com.armsx3.cabinet.CamRed
+import com.armsx3.cabinet.LEAN
+import com.armsx3.cabinet.LedMarquee
+import com.armsx3.cabinet.MarqueeHeight
+import com.armsx3.cabinet.slab
 
 @Composable
 fun ArmsBackdrop(
@@ -159,93 +165,51 @@ fun ArmsTopBar(
     // (#Isshin — S24 Ultra portrait.) Landscape/no-cutout devices see no change (cutout top is 0).
     val cutoutTop = WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
     val topInset = maxOf(statusBarPadding, cutoutTop)
-    // On a custom bar colour the theme's onSurface can be unreadable (white text on yellow), so
-    // pick black or white by the colour's own luminance. Null = no custom colour, theme unchanged.
-    val customBar = com.armsx2.ui.theme.LibraryChromePreferences.barColor.value.takeIf { it != 0 }
-    val barContentColor = customBar?.let {
-        val lum = (0.299 * android.graphics.Color.red(it) +
-            0.587 * android.graphics.Color.green(it) +
-            0.114 * android.graphics.Color.blue(it)) / 255.0
-        if (lum > 0.6) Color(0xFF101317) else Color.White
-    }
-    // Custom bar colour when set, otherwise the theme surface (unchanged default), at the bar
-    // opacity the user picked. Only the fill fades: the outline keeps the bar's shape, and the
-    // content colour is worked out from the solid colour as before.
-    val barFill = customBar?.let { Color(it) } ?: MaterialTheme.colorScheme.surface
-    val barAlpha = com.armsx2.ui.theme.LibraryChromePreferences.barOpacity.value / 100f
-    Surface(
-        modifier = Modifier
+    val custom = com.armsx2.ui.theme.LibraryChromePreferences.barColor.value.takeIf { it != 0 }
+    Column(
+        Modifier
             .fillMaxWidth()
-            .padding(
-                start = horizontalPadding,
-                end = horizontalPadding,
-                top = if (bottomEdge) 4.dp else topInset + 8.dp,
-                bottom = if (bottomEdge) navBarPadding + 8.dp else 4.dp,
-            ),
-        shape = RoundedCornerShape(26.dp),
-        color = barFill.copy(alpha = barFill.alpha * barAlpha),
-        contentColor = contentColorFor(barFill),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.38f)),
-        tonalElevation = 0.dp,
-        // A shadow under a see-through bar shows through it as a grey smear.
-        shadowElevation = if (barAlpha < 1f) 0.dp else 5.dp,
+            .padding(top = if (bottomEdge) 4.dp else topInset, bottom = if (bottomEdge) navBarPadding else 0.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            leading?.invoke()
-            if (leading != null) Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    title,
-                    color = barContentColor ?: MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (!subtitle.isNullOrBlank()) {
-                    Text(
-                        text = subtitle,
-                        color = barContentColor?.copy(alpha = 0.78f)
-                            ?: MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+        // The title in lamps, right across the screen; the buttons are blades cut out of them.
+        Box(Modifier.fillMaxWidth().height(MarqueeHeight)) {
+            LedMarquee(title, Modifier.fillMaxSize(), start = if (leading != null) 78.dp else 20.dp, end = 160.dp)
+            if (custom != null) Box(Modifier.fillMaxSize().background(Color(custom).copy(alpha = 0.35f)))
+            Row(
+                Modifier.fillMaxSize().padding(horizontal = horizontalPadding + 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                leading?.invoke()
+                Spacer(Modifier.weight(1f))
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = actions)
+        }
+        Box(Modifier.fillMaxWidth().height(3.dp).background(CamRed))
+        if (!subtitle.isNullOrBlank()) {
+            Text(
+                subtitle,
+                color = Color.White.copy(alpha = 0.55f),
+                fontSize = 13.sp,
+                lineHeight = 17.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 9.dp, bottom = 3.dp),
+            )
         }
     }
 }
 
+/** A group of rows. Flat: the rows are blades, and a card around them was one frame too many. */
 @Composable
 fun GlassPanel(
     modifier: Modifier = Modifier,
     contentPadding: Dp = 16.dp,
     content: @Composable () -> Unit,
 ) {
-    val panelShape = RoundedCornerShape(28.dp)
-    val panelColor = MaterialTheme.colorScheme.surface
-    Surface(
-        modifier = modifier.clip(panelShape),
-        shape = panelShape,
-        color = panelColor,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.64f)),
-        tonalElevation = 2.dp,
-        shadowElevation = 7.dp,
-    ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .background(panelColor)
-                .padding(contentPadding),
-        ) { content() }
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Color.White) {
+        Box(modifier.padding(contentPadding * 0.5f)) { content() }
     }
 }
-
 @Composable
 fun RoundAction(
     glyph: String,
@@ -262,96 +226,62 @@ fun RoundAction(
      *  one of them app-wide would reshuffle the nav order of screens that are already tuned. */
     controllerId: String? = null,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
-    val actionBorder = if (framed || focused || selected) {
-        BorderStroke(
-            width = if (focused) 2.dp else 1.dp,
-            color = when {
-                focused -> MaterialTheme.colorScheme.primary
-                selected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.76f)
-                else -> MaterialTheme.colorScheme.outline.copy(alpha = if (subtleFrame) 0.30f else 0.58f)
-            },
-        )
-    } else {
-        null
-    }
-    val actionColor = when {
-        selected -> MaterialTheme.colorScheme.primaryContainer
-        framed -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (subtleFrame) 0.58f else 1f)
-        else -> Color.Transparent
-    }
-    Surface(
-        onClick = onClick,
-        interactionSource = interaction,
-        modifier = Modifier
-            .size(buttonSize)
+    // A circle's side is kept as the height; a blade is wider than it is tall.
+    val lit = controllerId != null && com.armsx3.cabinet.isLit(controllerId)
+    Box(
+        Modifier
+            .then(if (controllerId != null) Modifier.controllerFocusable(controllerId, onConfirm = onClick, ring = false) else Modifier)
+            .size(buttonSize * 1.15f, buttonSize * 0.88f)
             .semantics { contentDescription = description }
-            .then(
-                if (controllerId != null)
-                    Modifier.controllerFocusable(controllerId, buttonShape as? RoundedCornerShape
-                        ?: RoundedCornerShape(50), onConfirm = onClick)
-                else Modifier,
-            )
-            .focusable(interactionSource = interaction),
-        shape = buttonShape,
-        color = actionColor,
-        border = actionBorder,
+            .drawBehind {
+                val fill = when {
+                    lit || selected -> CamRed
+                    framed -> Color(0xFF1D1D21)
+                    else -> Color.Transparent
+                }
+                drawPath(slab(0f, 0f, size.width, size.height, size.height * LEAN), fill)
+            }
+            .clickable(interactionSource = null, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(
-                // Empirical nudge. Font metrics alone don't land these glyphs on the optical
-                // centre: arrows and symbols like ← ↺ ⌕ carry no descender, so their ink sits
-                // above the baseline-derived box centre and they read low once the box itself is
-                // centred. Removing the font padding (below) fixes the box; this fixes the ink.
-                // Tuned against the back arrow, which is the most-looked-at of the set.
-                modifier = Modifier.offset(y = (-1.5).dp),
-                text = glyph,
-                color = glyphColor
-                    ?: if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                fontSize = when {
-                    glyph.length >= 3 -> 13.sp
-                    glyph.length == 2 -> 18.sp
-                    else -> 22.sp
-                },
-                fontWeight = FontWeight.Bold,
-                // The Box centres the text's LAYOUT BOX, but Android pads that box with the
-                // font's full ascent/descent by default, so a glyph with no descender (←, ↑, ⌕)
-                // doesn't land where the eye expects. Dropping the font padding is the part of
-                // this that is unambiguously right. A first attempt also added
-                // LineHeightStyle(Center + Trim.Both) on top, which overshot and pushed the
-                // arrow BELOW centre — trimming the leading and re-centring double-corrects.
-                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-            )
-        }
+        Text(
+            // Arrows and symbols carry no descender, so their ink reads low in a centred box.
+            modifier = Modifier.offset(y = (-1.5).dp),
+            text = glyph,
+            color = glyphColor ?: Color.White,
+            fontSize = when {
+                glyph.length >= 3 -> 13.sp
+                glyph.length == 2 -> 18.sp
+                else -> 22.sp
+            },
+            fontWeight = FontWeight.Bold,
+            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+        )
     }
 }
 
 @Composable
 fun SectionTitle(title: String, detail: String? = null, modifier: Modifier = Modifier) {
-    Column(modifier) {
-        Text(title, style = MaterialTheme.typography.titleLarge)
+    Column(modifier.padding(start = 14.dp, top = 6.dp, end = 6.dp)) {
+        com.armsx3.cabinet.CabHeading(title)
         if (!detail.isNullOrBlank()) {
             Spacer(Modifier.height(3.dp))
-            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(detail, fontSize = 13.sp, lineHeight = 17.sp, color = Color.White.copy(alpha = 0.55f))
         }
     }
 }
-
 @Composable
 fun StatusChip(text: String, color: Color = MaterialTheme.colorScheme.primary) {
-    Surface(
-        shape = RoundedCornerShape(50),
-        color = color.copy(alpha = 0.14f),
-        border = BorderStroke(1.dp, color.copy(alpha = 0.35f)),
-    ) {
-        Text(
-            text = text,
-            color = color,
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-        )
-    }
+    Text(
+        text = text,
+        color = Color.White,
+        fontSize = 11.sp,
+        lineHeight = 14.sp,
+        fontFamily = com.armsx3.cabinet.CamDisplay,
+        modifier = Modifier
+            .drawBehind { drawPath(slab(0f, 0f, size.width, size.height, size.height * LEAN), color.copy(alpha = 0.34f)) }
+            .padding(horizontal = 11.dp, vertical = 4.dp),
+    )
 }
 
 /** Tappable search bar — deliberately NOT an editable TextField, so it never summons the Android
@@ -415,13 +345,7 @@ fun EmptyState(
     onAction: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
-        tonalElevation = 2.dp,
-    ) {
+    Box(modifier) {
         Column(
             modifier = Modifier.fillMaxSize().padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

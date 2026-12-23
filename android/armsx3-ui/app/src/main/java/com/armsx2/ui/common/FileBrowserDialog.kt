@@ -20,11 +20,11 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.armsx3.cabinet.CabTextButton as TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -36,6 +36,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.armsx2.i18n.str
@@ -123,8 +125,9 @@ fun FileBrowserDialog(
                     Column(Modifier.weight(1f)) {
                         Text(
                             title,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
+                            style = com.armsx3.cabinet.Leaning,
+                            fontSize = 24.sp,
+                            lineHeight = 29.sp,
                         )
                         Text(
                             dir.absolutePath,
@@ -211,23 +214,25 @@ private fun BrowserRow(
     highlighted: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(
                 when {
-                    highlighted -> MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-                    isDir -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-                    else -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                    highlighted || (focused && com.armsx2.ui.common.PadInput.active.value) -> com.armsx3.cabinet.CamRed
+                    isDir -> androidx.compose.ui.graphics.Color.White.copy(alpha = 0.05f)
+                    else -> androidx.compose.ui.graphics.Color.White.copy(alpha = 0.12f)
                 },
                 RoundedCornerShape(12.dp),
             )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 14.dp),
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(horizontal = 22.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            if (isDir) "📁" else "📄",
+            if (isDir) "\u25B8" else "\u00B7",
             style = MaterialTheme.typography.bodyLarge,
         )
         Spacer(Modifier.width(12.dp))

@@ -7,8 +7,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
+import com.armsx3.cabinet.CabSurface as Surface
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -80,9 +80,10 @@ fun OverlayTab(state: MutableState<Settings>) {
     ) {
         Text(
             str("overlay.intro.description"),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 14.sp,
-            modifier = Modifier.padding(bottom = 8.dp),
+            color = Color.White.copy(alpha = 0.55f),
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 7.dp),
         )
 
         // All three size sliders sit together at the top. The first scales the emulator's OSD
@@ -142,9 +143,10 @@ fun OverlayTab(state: MutableState<Settings>) {
         // touch the game image or the on-screen touch controls.
         Text(
             str("overlay.interfaceScaling.description"),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 14.sp,
-            modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
+            color = Color.White.copy(alpha = 0.55f),
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 7.dp),
         )
         IntSliderRow(
             label = str("overlay.uiSize.label"),

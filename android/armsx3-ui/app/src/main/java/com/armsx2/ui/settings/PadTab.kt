@@ -16,11 +16,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
 import com.armsx2.ui.common.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import com.armsx3.cabinet.CabField as OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.armsx3.cabinet.CabTextButton as TextButton
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -167,8 +167,8 @@ fun PadTab(state: MutableState<Settings>) {
         Text(
             str("pad.instruction.tapThenPress"),
             color = Color(0xFFBBBBBB),
-            fontSize = 15.sp,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+            fontSize = 13.sp,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
         )
         // Per-game scope hint (#246): the buttons / sticks below follow the
         // Global/Game toggle at the top of the menu. Spell out the current tier
@@ -179,10 +179,11 @@ fun PadTab(state: MutableState<Settings>) {
                 padSerial != null -> str("pad.scopeHint.globalWithGameHint")
                 else -> str("pad.scopeHint.global")
             },
-            color = if (editSerial != null) Colors.pasx2_blue else Color(0xFF9A9A9A),
+            color = if (editSerial != null) Color.White else Color(0xFF9A9A9A),
             fontSize = 14.sp,
             fontWeight = if (editSerial != null) FontWeight.Bold else FontWeight.Normal,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            lineHeight = 18.sp,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp),
         )
         SettingsDivider()
         // Open the on-screen touch-layout editor straight from here (no need to be
@@ -196,6 +197,7 @@ fun PadTab(state: MutableState<Settings>) {
             Modifier
                 .fillMaxWidth()
                 .height(56.dp)
+                .padding(vertical = 3.dp)
                 .clip(RoundedCornerShape(16.dp))
                 .background(rowAura())
                 .clickable { com.armsx2.ui.InGameOverlay.editTouchLayout() }
@@ -203,12 +205,12 @@ fun PadTab(state: MutableState<Settings>) {
                     controllerId = "pad-edit-touch",
                     onConfirm = { com.armsx2.ui.InGameOverlay.editTouchLayout() },
                 )
-                .padding(horizontal = 6.dp),
+                .padding(horizontal = 20.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
             Text(
                 str("pad.editTouchLayout"),
-                color = Colors.pasx2_blue, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                color = Color.White, fontSize = 16.sp, fontFamily = com.armsx3.cabinet.CamDisplay,
             )
         }
         SettingsDivider()
@@ -401,6 +403,7 @@ fun PadTab(state: MutableState<Settings>) {
                 Modifier
                     .fillMaxWidth()
                     .height(56.dp)
+                    .padding(vertical = 3.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(rowAura())
                     .clickable {
@@ -420,12 +423,12 @@ fun PadTab(state: MutableState<Settings>) {
                             ).show()
                         },
                     )
-                    .padding(horizontal = 6.dp),
+                    .padding(horizontal = 20.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 Text(
                     if (editPlayer.intValue == 0) str("pad.testRumble.player1") else str("pad.testRumble.player2"),
-                    color = Colors.pasx2_blue, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                    color = Color.White, fontSize = 16.sp, fontFamily = com.armsx3.cabinet.CamDisplay,
                 )
             }
             SettingsDivider()
@@ -615,8 +618,8 @@ fun PadTab(state: MutableState<Settings>) {
                             if (turbo.value) "ON" else "OFF",
                             color = if (turbo.value) Color(0xFF4DA3FF)
                             else Color(0xFF808080),
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 16.sp,
+                            fontFamily = com.armsx3.cabinet.CamDisplay,
                         )
                     }
                 }
@@ -643,6 +646,7 @@ fun PadTab(state: MutableState<Settings>) {
                 Modifier
                     .fillMaxWidth()
                     .height(56.dp)
+                    .padding(vertical = 3.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(rowAura())
                     .clickable { resetMappings() }
@@ -650,13 +654,13 @@ fun PadTab(state: MutableState<Settings>) {
                         controllerId = "pad-reset",
                         onConfirm = resetMappings,
                     )
-                    .padding(horizontal = 6.dp),
+                    .padding(horizontal = 20.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 val who = str("pad.player${editPlayer.intValue + 1}")
                 Text(
                     "${str("action.reset")} · $who${if (editSerial != null) " · ${str("scope.game")}" else ""}",
-                    color = Colors.pasx2_blue, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                    color = Color.White, fontSize = 16.sp, fontFamily = com.armsx3.cabinet.CamDisplay,
                 )
             }
         }
@@ -724,6 +728,7 @@ fun PadTab(state: MutableState<Settings>) {
                     Modifier
                         .fillMaxWidth()
                         .height(52.dp)
+                        .padding(vertical = 3.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .background(rowAura())
                         .clickable { apply() }
@@ -731,21 +736,21 @@ fun PadTab(state: MutableState<Settings>) {
                             controllerId = "pad-profile:$name",
                             onConfirm = apply,
                         )
-                        .padding(horizontal = 12.dp),
+                        .padding(horizontal = 20.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         name,
                         color = Color.White,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 16.sp,
+                        fontFamily = com.armsx3.cabinet.CamDisplay,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
                     Text(
                         str("action.delete"),
-                        color = Color(0xFFFF6B6B),
+                        color = Color.White,
                         fontSize = 12.sp,
                         modifier = Modifier
                             .clickable { ControllerMappings.deleteProfile(name) }
@@ -779,12 +784,6 @@ fun PadTab(state: MutableState<Settings>) {
                     onValueChange = { newName.value = it },
                     singleLine = true,
                     placeholder = { Text(str("pad.padProfiles.namePlaceholder"), color = Color(0xFF888888)) },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
-                        focusedBorderColor = Colors.pasx2_blue,
-                        unfocusedBorderColor = Color(0xFF444455),
-                    ),
                     modifier = Modifier.weight(1f),
                 )
                 val save: () -> Unit = {
@@ -794,7 +793,7 @@ fun PadTab(state: MutableState<Settings>) {
                 Box(
                     Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Colors.pasx2_blue)
+                        .background(com.armsx3.cabinet.CamRed)
                         .clickable(enabled = newName.value.isNotBlank()) { save() }
                         .controllerFocusable(
                             controllerId = "pad-profile-save",
@@ -954,7 +953,7 @@ private fun UsbDeviceSection(refreshToken: MutableState<Int>) {
             Text(
                 "${str("pad.usb.port")} ${port + 1}  ·  ${com.armsx2.input.UsbDevices.displayName(current)}",
                 style = MaterialTheme.typography.labelMedium,
-                color = Colors.pasx2_blue,
+                color = Color.White,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
             )
@@ -997,7 +996,7 @@ private fun UsbDeviceRow(label: String, selected: Boolean, onPick: () -> Unit) {
     ) {
         Text(
             if (selected) "\u25c9" else "\u25cb",
-            color = if (selected) Colors.pasx2_blue else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 15.sp,
         )
         Spacer(Modifier.width(10.dp))
@@ -1230,6 +1229,7 @@ private fun StickDirPickerRow(
         modifier = Modifier
             .fillMaxWidth()
             .height(64.dp)
+            .padding(vertical = 3.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(rowAura())
             .clickable { showPicker.value = true }
@@ -1238,21 +1238,21 @@ private fun StickDirPickerRow(
                 onConfirm = { showPicker.value = true },
                 onLeft = { clear() },
             )
-            .padding(horizontal = 6.dp),
+            .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             "    ${dir.id.replaceFirstChar { it.uppercase() }}",
             color = MaterialTheme.colorScheme.onSurface,
             fontSize = 16.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontFamily = com.armsx3.cabinet.CamDisplay,
         )
         Spacer(Modifier.weight(1f))
         Text(
             str("pad.action.clear"),
-            color = Color(0xFFE57373),
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            fontSize = 16.sp,
+            fontFamily = com.armsx3.cabinet.CamDisplay,
             modifier = Modifier
                 .clickable { clear() }
                 .padding(horizontal = 8.dp, vertical = 2.dp),
@@ -1261,8 +1261,8 @@ private fun StickDirPickerRow(
         Text(
             ControllerMappings.stickTargetLabel(code),
             color = Color(0xFFCCCCCC),
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
+            fontSize = 16.sp,
+            fontFamily = com.armsx3.cabinet.CamDisplay,
         )
     }
     if (showPicker.value) {
@@ -1305,12 +1305,12 @@ private fun StickTargetPickerDialog(
                 Spacer(Modifier.height(8.dp))
                 StickPickItem(str("pad.stickTarget.analogDefault"), current in 110..123) { onPick(null) }
                 Spacer(Modifier.height(6.dp))
-                Text(str("pad.stickTarget.ps2Buttons"), color = Colors.pasx2_blue, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(str("pad.stickTarget.ps2Buttons"), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 ControllerMappings.stickTargets.forEach { t ->
                     StickPickItem(t.label, current == t.code) { onPick(t.code) }
                 }
                 Spacer(Modifier.height(6.dp))
-                Text(str("pad.stickTarget.hotkeys"), color = Colors.pasx2_blue, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(str("pad.stickTarget.hotkeys"), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 ControllerMappings.hotkeysInDisplayOrder.filter { it.supported }.forEach { h ->
                     val hc = ControllerMappings.stickCodeForHotkey(h)
                     StickPickItem("Hotkey: ${h.label}", current == hc) { onPick(hc) }
@@ -1319,7 +1319,7 @@ private fun StickTargetPickerDialog(
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(str("action.cancel"), color = Colors.pasx2_blue) }
+            TextButton(onClick = onDismiss) { Text(str("action.cancel"), color = Color.White) }
         },
     )
 }
@@ -1335,7 +1335,7 @@ private fun StickPickItem(label: String, selected: Boolean, onClick: () -> Unit)
     ) {
         Text(
             if (selected) "●  " else "○  ",
-            color = if (selected) Colors.pasx2_blue else Color(0xFF777777),
+            color = if (selected) Color.White else Color(0xFF777777),
             fontSize = 16.sp,
         )
         Text(
@@ -1388,11 +1388,12 @@ internal fun GyroSection(
         Row(
             Modifier
                 .fillMaxWidth()
+                .padding(vertical = 3.dp)
                 .clip(RoundedCornerShape(16.dp))
                 .background(rowAura())
                 .clickable(onClick = setNeutral)
                 .controllerFocusable(controllerId = "pad-sixaxis-neutral", onConfirm = setNeutral)
-                .padding(horizontal = 6.dp, vertical = 8.dp),
+                .padding(horizontal = 20.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
@@ -1400,7 +1401,7 @@ internal fun GyroSection(
                     str("pad.sixaxisNeutral.label"),
                     color = MaterialTheme.colorScheme.onSurface,
                     fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = com.armsx3.cabinet.CamDisplay,
                 )
                 Text(
                     neutralNote.value ?: str("pad.sixaxisNeutral.description"),
@@ -1411,7 +1412,7 @@ internal fun GyroSection(
             Spacer(Modifier.width(8.dp))
             Text(
                 if (neutralSet.value) str("pad.sixaxisNeutral.custom") else str("pad.sixaxisNeutral.upright"),
-                color = Colors.pasx2_blue,
+                color = Color.White,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
             )
@@ -1427,18 +1428,19 @@ internal fun GyroSection(
                 Modifier
                     .fillMaxWidth()
                     .height(48.dp)
+                    .padding(vertical = 3.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(rowAura())
                     .clickable(onClick = resetNeutral)
                     .controllerFocusable(controllerId = "pad-sixaxis-neutral-reset", onConfirm = resetNeutral)
-                    .padding(horizontal = 6.dp),
+                    .padding(horizontal = 20.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 Text(
                     str("pad.sixaxisNeutral.reset"),
-                    color = Colors.pasx2_blue,
+                    color = Color.White,
                     fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontFamily = com.armsx3.cabinet.CamDisplay,
                 )
             }
         }
@@ -1681,6 +1683,7 @@ internal fun MacrosSection(
                 Modifier
                     .fillMaxWidth()
                     .height(72.dp)
+                    .padding(vertical = 3.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(rowAura())
                     .clickable { macroDialogFor.value = mid }
@@ -1688,10 +1691,10 @@ internal fun MacrosSection(
                         controllerId = "pad-macro-${mid.name}",
                         onConfirm = { macroDialogFor.value = mid },
                     )
-                    .padding(horizontal = 6.dp),
+                    .padding(horizontal = 20.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(mid.label, color = Colors.pasx2_blue, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(mid.label, color = Color.White, fontSize = 16.sp, fontFamily = com.armsx3.cabinet.CamDisplay)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(summary, color = Color(0xFFCCCCCC), fontSize = 15.sp)
@@ -1703,7 +1706,7 @@ internal fun MacrosSection(
                                     "Controller: ${ControllerMappings.labelForKey(physCode)}"
                                 else -> str("pad.controller.notBound")
                             },
-                            color = if (capturingThis) Color(0xFFFFD33A) else Color(0xFF999999),
+                            color = if (capturingThis) Color.White else Color(0xFF999999),
                             fontSize = 14.sp,
                         )
                     }
@@ -1712,7 +1715,7 @@ internal fun MacrosSection(
                     if (physCode != android.view.KeyEvent.KEYCODE_UNKNOWN && !capturingThis) {
                         Text(
                             str("pad.action.clear"),
-                            color = Color(0xFFFF6B6B), fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                            color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold,
                             modifier = Modifier
                                 .clickable { TouchControls.clearMacroPhysicalCode(mid) }
                                 .padding(end = 10.dp),
@@ -1720,13 +1723,13 @@ internal fun MacrosSection(
                     }
                     Text(
                         if (capturingThis) str("action.cancel") else str("pad.action.bind"),
-                        color = Colors.pasx2_blue, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier
                             .clickable { onArmCapture?.invoke(mid) }
                             .padding(end = 10.dp),
                     )
                 }
-                Text(str("pad.action.edit"), color = Colors.pasx2_blue, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(str("pad.action.edit"), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
             // Frequency (turbo). Only once the macro fires something — a rate for a macro
             // with no buttons is a row that does nothing. Lives HERE rather than in the
@@ -1833,7 +1836,7 @@ private fun MacroConfigDialog(
                     ) {
                         Text(
                             if (on) "☑" else "☐",
-                            color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (on) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 16.sp,
                         )
                         Spacer(Modifier.width(12.dp))
@@ -1883,6 +1886,7 @@ private fun PadBindingRow(
         modifier = Modifier
             .fillMaxWidth()
             .height(64.dp)
+            .padding(vertical = 3.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(rowAura())
             .clickable(onClick = onClick)
@@ -1890,17 +1894,17 @@ private fun PadBindingRow(
                 controllerId = "pad:${action.id}",
                 onConfirm = onClick,
             )
-            .padding(horizontal = 6.dp),
+            .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(action.label, color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Text(action.label, color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontFamily = com.armsx3.cabinet.CamDisplay)
         Spacer(Modifier.weight(1f))
         // "Clear" unbinds the button (leaves it blank, free to assign as a hotkey) —
         // mirrors the Hotkeys tab. Shown only when bound and not mid-capture.
         if (!capturing && physical != android.view.KeyEvent.KEYCODE_UNKNOWN) {
             Text(
                 str("pad.action.clear"),
-                color = Color(0xFFFF6B6B),
+                color = Color.White,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
@@ -1910,9 +1914,9 @@ private fun PadBindingRow(
         }
         Text(
             if (capturing) str("pad.pressButton") else ControllerMappings.labelForKey(physical),
-            color = if (capturing) Color(0xFFFFD33A) else Color(0xFFCCCCCC),
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
+            color = if (capturing) Color.White else Color(0xFFCCCCCC),
+            fontSize = 16.sp,
+            fontFamily = com.armsx3.cabinet.CamDisplay,
         )
     }
 }

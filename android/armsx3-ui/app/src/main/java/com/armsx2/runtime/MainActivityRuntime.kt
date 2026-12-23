@@ -4934,6 +4934,8 @@ open class MainActivityRuntime : ComponentActivity() {
             // The avatar picker covers the settings screen it was opened from, so B closes it first.
             com.armsx2.ui.settings.RpcnAvatarPicker.open.value -> com.armsx2.ui.settings.RpcnAvatarPicker.open.value = false
             nav.drawerOpen.value -> nav.drawerOpen.value = false
+            // Settings: from the page back to the rack of categories, and from there out.
+            com.armsx2.ui.settingshub.SettingsCategoryNav.back?.invoke() == true -> Unit
             WindowImpl.inGameScreen.value != null -> WindowImpl.dismissInGameScreen()
             // An app screen open in an XMB panel: B closes the panel, back to the XMB behind it.
             com.armsx2.ui.xmb.XmbInput.controller?.panel != null -> com.armsx2.ui.xmb.XmbInput.controller?.back()

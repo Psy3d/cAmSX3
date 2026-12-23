@@ -7,13 +7,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
+import com.armsx3.cabinet.CabField as OutlinedTextField
+import com.armsx3.cabinet.CabSurface as Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.armsx3.cabinet.CabTextButton as TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.armsx2.config.ConfigStore
 import com.armsx2.config.CoreSettingOverrides
 import com.armsx2.config.SettingsScope
@@ -316,59 +317,50 @@ fun CoreSettingsScreen(onBack: () -> Unit, scope: SettingsScope, serial: String?
     }
 
     ArmsBackdrop {
-        Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-            Text(
-                str("core.settings.title"),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
+        Column(modifier = Modifier.fillMaxSize()) {
+            com.armsx2.ui.common.ArmsTopBar(
+                title = str("core.settings.title"),
+                leading = { com.armsx2.ui.common.RoundAction("\u2190", str("action.back"), onBack, controllerId = "core.back") },
             )
+            // Everything under the bar is one list: at this height a fixed header would leave two rows.
+            val listScroll = rememberScrollState()
+            ControllerAutoScroll(listScroll)
+            Column(
+                modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(listScroll).padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
             Text(
                 str("core.settings.description"),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp),
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.55f),
+                modifier = Modifier.padding(horizontal = 20.dp),
             )
             // Which tier the next edit lands in. The screen looks identical either way, and a
             // per-game edit that quietly went global is the whole reason this store grew a
             // second tier, so it says so rather than leaving it to be discovered.
-            Text(
-                if (perGame) "${str("core.settings.scope.game")} · $serial"
-                else str("core.settings.scope.global"),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
-            )
-            if (overrides.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        "${str("core.settings.overrideCount")}: ${overrides.size}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    (if (perGame) "${str("core.settings.scope.game")} \u00B7 $serial" else str("core.settings.scope.global")) +
+                        (if (overrides.isEmpty()) "" else "  \u00B7  ${str("core.settings.overrideCount")}: ${overrides.size}"),
+                    fontSize = 14.sp,
+                    fontFamily = com.armsx3.cabinet.CamDisplay,
+                    color = androidx.compose.ui.graphics.Color.White,
+                    modifier = Modifier.weight(1f),
+                )
+                if (overrides.isNotEmpty()) {
+                    val only = { onlyOverridden = !onlyOverridden }
+                    com.armsx3.cabinet.CabChoice(
+                        if (onlyOverridden) str("core.settings.showAll") else str("core.settings.showOnlyOverridden"),
+                        onlyOverridden, only, Modifier.controllerFocusable("core.only", onConfirm = only, ring = false),
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { onlyOverridden = !onlyOverridden }) {
-                            Text(
-                                if (onlyOverridden) str("core.settings.showAll")
-                                else str("core.settings.showOnlyOverridden"),
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                        TextButton(onClick = { if (confirmingReset) clearAll() else confirmingReset = true }) {
-                            Text(
-                                if (confirmingReset) str("core.settings.resetConfirm")
-                                else str("core.settings.reset"),
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        }
-                    }
+                    val forget = { if (confirmingReset) clearAll() else confirmingReset = true }
+                    com.armsx3.cabinet.CabChoice(
+                        if (confirmingReset) str("core.settings.resetConfirm") else str("core.settings.reset"),
+                        confirmingReset, forget, Modifier.controllerFocusable("core.forget", onConfirm = forget, ring = false),
+                    )
                 }
             }
-
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
@@ -386,33 +378,17 @@ fun CoreSettingsScreen(onBack: () -> Unit, scope: SettingsScope, serial: String?
                 )
             }
 
-            // weight(1f), not just fillMaxWidth: an unweighted list in a Column takes the whole
-            // remaining height, which left the Back button below it with nothing to lay out in.
-            // The button was always here, it was simply off the bottom of the screen, and on a
-            // touch-only device that made this the one screen with no visible way out. Weighting
-            // the list makes it share the space and keeps Back on screen at every list length.
-            //
             // A scrolling Column, not a LazyColumn, because the D-pad walks the controller nav
             // registry and a row is only in it while it is composed. A LazyColumn composes what
             // is on screen, two or three rows at this height, so Down from the last visible row
             // found nothing below it and stopped: the list could not be scrolled with a controller
             // past PPU Threads. Every other settings screen already composes all of its rows; this
             // one has about 270, which is fine to compose once.
-            val listScroll = rememberScrollState()
-            ControllerAutoScroll(listScroll)
-            Column(
-                modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 8.dp).verticalScroll(listScroll),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
                 filtered.forEach { setting -> key(setting.path) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+                    run {
+                        Column {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().padding(start = 20.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -429,24 +405,14 @@ fun CoreSettingsScreen(onBack: () -> Unit, scope: SettingsScope, serial: String?
                                         Text(
                                             str("core.settings.overridden"),
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.primary,
+                                            color = androidx.compose.ui.graphics.Color.White,
                                         )
-                                        TextButton(onClick = { clearOne(setting) }) {
-                                            Text(
-                                                str("core.settings.clearOne"),
-                                                style = MaterialTheme.typography.labelSmall,
-                                            )
-                                        }
+                                        ForgetBlade(str("core.settings.clearOne"), setting.path) { clearOne(setting) }
                                     }
                                 } else if (setting.path in heldByTier && notDefault(setting)) {
                                     // Off its default because of this scope's normal settings, with
                                     // nothing recorded here: the same reset as Forget, minus the record.
-                                    TextButton(onClick = { clearOne(setting) }) {
-                                        Text(
-                                            str("action.reset"),
-                                            style = MaterialTheme.typography.labelSmall,
-                                        )
-                                    }
+                                    ForgetBlade(str("action.reset"), setting.path) { clearOne(setting) }
                                 }
                             }
                             // While a game runs the core keeps most settings as the game booted with
@@ -460,20 +426,21 @@ fun CoreSettingsScreen(onBack: () -> Unit, scope: SettingsScope, serial: String?
                                 Text(
                                     str("core.settings.libraries.pending"),
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = androidx.compose.ui.graphics.Color.White,
                                 )
                             }
                         }
                     }
                 } }
             }
-
-            TextButton(onClick = onBack, modifier = Modifier.padding(top = 8.dp)) {
-                Text(str("action.back"))
-            }
         }
     }
 }
+
+@Composable
+private fun ForgetBlade(label: String, path: String, onClick: () -> Unit) = com.armsx3.cabinet.CabChoice(
+    label, false, onClick, Modifier.controllerFocusable("core.forget:$path", onConfirm = onClick, ring = false),
+)
 
 /** Pick a widget from the node's declared type, not from a hardcoded table.
  *
@@ -604,7 +571,7 @@ private fun FirmwareLibrariesRow(setting: CoreSetting, remembered: String?, quer
                 Text(
                     "${str("core.settings.libraries.changed")}: $changed",
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (changed > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (changed > 0) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             TextButton(onClick = { open = !open }) {
@@ -616,7 +583,7 @@ private fun FirmwareLibrariesRow(setting: CoreSetting, remembered: String?, quer
             Text(
                 str("core.settings.libraries.pending"),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary,
+                color = androidx.compose.ui.graphics.Color.White,
                 modifier = Modifier.padding(top = 2.dp),
             )
         }

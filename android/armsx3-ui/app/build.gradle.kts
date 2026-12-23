@@ -359,5 +359,6 @@ if (project.hasProperty("camsx3.shots")) {
         systemProperty("roborazzi.test.record", "true")
         systemProperty("robolectric.pixelCopyRenderMode", "hardware")
         maxHeapSize = "3g"
+        maxParallelForks = 5
     }
 }

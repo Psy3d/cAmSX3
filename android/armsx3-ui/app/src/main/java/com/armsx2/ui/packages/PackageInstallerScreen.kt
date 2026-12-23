@@ -10,16 +10,16 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
-import androidx.compose.material3.Button
+import com.armsx3.cabinet.CabButton as Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import com.armsx3.cabinet.CabSurface as Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.armsx3.cabinet.CabTextButton as TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,6 +39,7 @@ import com.armsx2.data.library.Licences
 import com.armsx2.data.library.ParamSfo
 import com.armsx2.i18n.I18n
 import com.armsx2.i18n.str
+import com.armsx2.ui.settings.controllerFocusable
 import com.armsx2.packages.FrontendExport
 import com.armsx2.runtime.MainActivityRuntime
 import com.armsx2.ui.common.ArmsBackdrop
@@ -868,59 +869,28 @@ fun PackageInstallerScreen(onBack: () -> Unit) {
         )
     }
 
-    ArmsBackdrop {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                str("packages.title"),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-
-            // Two jobs on one screen: install a package you already have, or go and get a title update.
-            // The updates tab lives here rather than on the info tab because the reason to want a patch
-            // is usually that a game misbehaves, and this is the screen that puts things into the
-            // emulator. Issue #54.
-            androidx.compose.material3.TabRow(selectedTabIndex = tab) {
-                androidx.compose.material3.Tab(
-                    selected = tab == 0,
-                    onClick = { tab = 0 },
-                    text = { Text(str("packages.tab.install")) },
-                )
-                androidx.compose.material3.Tab(
-                    selected = tab == 1,
-                    onClick = { tab = 1 },
-                    text = { Text(str("packages.tab.updates")) },
-                )
-                // Add-ons on their own, as updates are, rather than mixed into the licence and
-                // installed-title lists on the Install tab.
-                androidx.compose.material3.Tab(
-                    selected = tab == 2,
-                    onClick = { tab = 2 },
-                    text = { Text(str("packages.tab.dlc")) },
-                )
-            }
-
+    // Three jobs on one screen: install a package you already have, go and get a title update, and
+    // see the add-ons. The updates are here rather than on the info tab because the reason to want
+    // a patch is usually that a game misbehaves, and this is the screen that puts things into the
+    // emulator. Issue #54.
+    com.armsx3.cabinet.RackScreen(
+        title = str("packages.title"),
+        items = listOf(
+            com.armsx3.cabinet.RackItem("packages.rack.install", str("packages.tab.install")),
+            com.armsx3.cabinet.RackItem("packages.rack.updates", str("packages.tab.updates")),
+            com.armsx3.cabinet.RackItem("packages.rack.dlc", str("packages.tab.dlc")),
+        ),
+        selected = tab,
+        onSelect = { tab = it },
+        onBack = onBack,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (tab == 1) {
                 GameUpdatesTab(busy = busy, onInstall = { files, last, done -> install(files, done, refreshLibrary = last) })
             } else if (tab == 2) {
                 DlcTab()
-            } else {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
+            } else {            run {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         str("packages.description"),
                         style = MaterialTheme.typography.bodyMedium,
@@ -969,21 +939,12 @@ fun PackageInstallerScreen(onBack: () -> Unit) {
                         // at all, while the github build keeps the browser first, where being
                         // able to walk the real filesystem is the nicer experience.
                         if (com.armsx2.BuildConfig.STORAGE_ALL_FILES) {
-                            Button(onClick = { showBrowser = true }) {
-                                Text(str("packages.select.action"))
-                            }
+                            PickRow("packages.pick", str("packages.select.action")) { showBrowser = true }
                             // Reaches storage the in-app browser cannot open by path: USB-OTG,
                             // and SD cards on devices that only expose them through SAF.
-                            Button(
-                                onClick = { safPicker.launch(arrayOf("*/*")) },
-                                modifier = Modifier.padding(top = 8.dp),
-                            ) {
-                                Text(str("packages.select.external"))
-                            }
+                            PickRow("packages.pick.external", str("packages.select.external")) { safPicker.launch(arrayOf("*/*")) }
                         } else {
-                            Button(onClick = { safPicker.launch(arrayOf("*/*")) }) {
-                                Text(str("packages.select.action"))
-                            }
+                            PickRow("packages.pick", str("packages.select.action")) { safPicker.launch(arrayOf("*/*")) }
                         }
                     }
 
@@ -1001,12 +962,7 @@ fun PackageInstallerScreen(onBack: () -> Unit) {
             // them: without this the screen showed nothing at all after a .rap install and
             // a success was indistinguishable from a failure.
             if (licences.isNotEmpty()) {
-                Text(
-                    str("packages.licences.header"),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
+                com.armsx2.ui.common.SectionTitle(str("packages.licences.header"))
                 // Grouped by game, one collapsed row per title, because a library's worth of .rap
                 // files is otherwise a flat wall of indistinguishable content ids -- the same
                 // reason the cheats browser groups its PNACH files per game rather than listing
@@ -1027,138 +983,66 @@ fun PackageInstallerScreen(onBack: () -> Unit) {
                     // disclosure costs a tap and saves nothing.
                     var expanded by remember(titleId) { mutableStateOf(groupFiles.size == 1) }
 
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth()
-                                .clickable { expanded = !expanded }
-                                .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    label,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                Text(
-                                    I18n.get("packages.licences.count")
-                                        .replace("%d", groupFiles.size.toString()),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Text(
-                                if (expanded) "▴" else "▾",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-
+                    val groupId = "packages.licences.${titleId ?: "none"}"
+                    com.armsx3.cabinet.CabRow(
+                        label = label,
+                        id = groupId,
+                        description = I18n.get("packages.licences.count").replace("%d", groupFiles.size.toString()),
+                        onClick = { expanded = !expanded },
+                        modifier = Modifier.controllerFocusable(groupId, onConfirm = { expanded = !expanded }),
+                        trailing = { com.armsx3.cabinet.RowValue(if (expanded) "\u2212" else "+") },
+                    )
                     if (!expanded) return@forEach
 
                     groupFiles.forEach { file ->
                     val owner = licenceTitleId(file)
                         ?.let { id -> installed.firstOrNull { it.id == id } }
                         ?.takeIf { it.name != it.id }
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth()
-                                .padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                owner?.let {
-                                    Text(
-                                        it.name,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
-                                Text(
-                                    file.name,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            // Installing a licence was one-way: the row existed only to prove the
-                            // install had happened, with no way to undo it. A wrong or duplicate
-                            // .rap could only be cleared by finding exdata in a file manager,
-                            // which on a scoped-storage device is not something most people can
-                            // do at all.
-                            TextButton(onClick = { confirmRemoveLicence = file }) {
-                                Text(str("packages.licence.remove"))
-                            }
-                        }
-                    }
-                    }
+                    // Removable: a wrong or duplicate .rap could otherwise only be cleared by finding
+                    // exdata in a file manager, which on a scoped-storage device most people cannot.
+                    val fileId = "packages.licence.${file.name}"
+                    com.armsx3.cabinet.CabRow(
+                        label = owner?.name ?: file.name,
+                        id = fileId,
+                        description = if (owner != null) file.name else null,
+                        onClick = { confirmRemoveLicence = file },
+                        modifier = Modifier.controllerFocusable(fileId, onConfirm = { confirmRemoveLicence = file }),
+                        trailing = { com.armsx3.cabinet.RowValue(str("packages.licence.remove")) },
+                    )                    }
                 }
             }
 
             // Installed titles, with uninstall. Only what is under the emulator's own
             // dev_hdd0/game is listed, so this can never remove a disc or ROM folder.
             if (installed.isNotEmpty()) {
-                Text(
-                    str("packages.installed.header"),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    items(installed, key = { it.dir.absolutePath }) { title ->
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(start = 14.dp, end = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        title.name,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                    // Only when it adds something: an install whose PARAM.SFO
-                                    // could not be read is already named for its id, and the
-                                    // row would print it twice.
-                                    if (title.name != title.id) {
-                                        Text(
-                                            title.id,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                                TextButton(onClick = { confirmRemove = title }) {
-                                    Text(str("packages.uninstall"))
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+                com.armsx2.ui.common.SectionTitle(str("packages.installed.header"))
+                installed.forEach { title ->
+                    val rowId = "packages.installed.${title.id}"
+                    com.armsx3.cabinet.CabRow(
+                        label = title.name,
+                        id = rowId,
+                        // Only when it adds something: an install whose PARAM.SFO could not be read is
+                        // already named for its id.
+                        description = title.id.takeIf { it != title.name },
+                        onClick = { confirmRemove = title },
+                        modifier = Modifier.controllerFocusable(rowId, onConfirm = { confirmRemove = title }),
+                        trailing = { com.armsx3.cabinet.RowValue(str("packages.uninstall")) },
+                    )
+                }            }
 
             }
-
-            TextButton(onClick = onBack) { Text(str("action.back")) }
         }
     }
 }
+
+@Composable
+private fun PickRow(id: String, label: String, onClick: () -> Unit) = com.armsx3.cabinet.CabRow(
+    label = label,
+    id = id,
+    onClick = onClick,
+    modifier = Modifier.controllerFocusable(id, onConfirm = onClick),
+    trailing = { com.armsx3.cabinet.RowValue("\u203A") },
+)
 
 /**
  * The manager in XMB mode, as XMB lists (see XmbCollector). Install Package Files lists each

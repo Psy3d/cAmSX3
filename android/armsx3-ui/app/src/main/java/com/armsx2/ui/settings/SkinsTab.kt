@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableIntStateOf
@@ -251,14 +251,9 @@ fun SkinsTab(@Suppress("UNUSED_PARAMETER") state: MutableState<Settings>) {
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(vertical = 4.dp),
     ) {
-        Text(str("skins.title"), color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        Text(
-            str("skins.description"),
-            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp,
-            modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
-        )
+        HelpText(str("skins.description"))
 
         ActionRow(str("skins.importFolder"), "skins-import-folder") { folderLauncher.launch(null) }
         SettingsDivider()
@@ -288,7 +283,7 @@ fun SkinsTab(@Suppress("UNUSED_PARAMETER") state: MutableState<Settings>) {
         if (browseOpen.value) {
             if (loadingRemote.value) {
                 Text(
-                    str("skins.browse.loading"), color = Color(0xFFAACCFF), fontSize = 15.sp,
+                    str("skins.browse.loading"), color = Color.White, fontSize = 15.sp,
                     modifier = Modifier.padding(vertical = 6.dp),
                 )
             }
@@ -322,11 +317,11 @@ fun SkinsTab(@Suppress("UNUSED_PARAMETER") state: MutableState<Settings>) {
         SettingsDivider()
 
         if (busy.value) {
-            Text(str("skins.importing"), color = Color(0xFFAACCFF), fontSize = 15.sp,
+            Text(str("skins.importing"), color = Color.White, fontSize = 15.sp,
                 modifier = Modifier.padding(vertical = 4.dp))
         }
         status.value?.let {
-            Text(it, color = Color(0xFFAACCFF), fontSize = 14.sp,
+            Text(it, color = Color.White, fontSize = 14.sp,
                 modifier = Modifier.padding(vertical = 2.dp))
         }
 
@@ -355,10 +350,9 @@ fun SkinsTab(@Suppress("UNUSED_PARAMETER") state: MutableState<Settings>) {
             }
             SettingsDivider()
         }
-        Text(
+        com.armsx3.cabinet.CabHeading(
             if (perGame) str("skins.activeSkin.game") else str("skins.activeSkin"),
-            color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(bottom = 4.dp),
+            Modifier.padding(start = 14.dp, top = 6.dp, bottom = 4.dp),
         )
 
         // Bundled skins, in the order they are offered: ARMSX3 Textured (the default),
@@ -442,13 +436,16 @@ private fun RemoteSkinRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(84.dp)
+            .height(90.dp)
+            .padding(vertical = 3.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(rowAura())
             .clickable(enabled = !installing) { onInstall() }
             .controllerFocusable(
                 controllerId = "skin-dl-${skin.filePath}",
                 onConfirm = { if (!installing) onInstall() },
             )
-            .padding(horizontal = 6.dp, vertical = 6.dp),
+            .padding(horizontal = 20.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -473,7 +470,7 @@ private fun RemoteSkinRow(
             Text(
                 skin.name,
                 color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp, fontFamily = com.armsx3.cabinet.CamDisplay,
             )
             val mb = skin.sizeBytes / 1024.0 / 1024.0
             val meta = buildString {
@@ -508,13 +505,13 @@ private fun RemoteSkinRow(
             Modifier
                 .height(44.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(if (installing) Color(0x22FFFFFF) else Color(0x3355AAFF))
+                .background(if (installing) Color(0x22FFFFFF) else com.armsx3.cabinet.CamRed)
                 .padding(horizontal = 14.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 str(if (installing) "skins.browse.installing" else "skins.browse.get"),
-                color = if (installing) MaterialTheme.colorScheme.onSurfaceVariant else Colors.pasx2_blue,
+                color = if (installing) MaterialTheme.colorScheme.onSurfaceVariant else Color.White,
                 fontSize = 14.sp, fontWeight = FontWeight.Bold,
             )
         }
@@ -528,14 +525,15 @@ private fun ActionRow(label: String, controllerId: String, onClick: () -> Unit) 
         Modifier
             .fillMaxWidth()
             .height(56.dp)
+            .padding(vertical = 3.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(rowAura())
             .clickable { onClick() }
             .controllerFocusable(controllerId = controllerId, onConfirm = { onClick() })
-            .padding(horizontal = 6.dp),
+            .padding(horizontal = 20.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Text(label, color = Colors.pasx2_blue, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = Color.White, fontSize = 16.sp, fontFamily = com.armsx3.cabinet.CamDisplay)
     }
 }
 
@@ -549,47 +547,27 @@ private fun SkinRow(
     onDelete: (() -> Unit)?,
     preview: ImageBitmap? = null,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            // Taller than the plain text row was, so a strip of buttons is legible rather
-            // than a smear. Rows without a preview keep the same height so the list does
-            // not step up and down as you scroll past the bundled ones.
-            .height(if (preview != null) 88.dp else 64.dp)
-            .clickable { onSelect() }
-            .controllerFocusable(controllerId = controllerId, onConfirm = { onSelect() })
-            .padding(horizontal = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (preview != null) {
+    com.armsx3.cabinet.CabRow(
+        label = name,
+        id = controllerId,
+        onClick = onSelect,
+        modifier = Modifier.controllerFocusable(
+            controllerId = controllerId,
+            onConfirm = onSelect,
+            // Square on an imported skin deletes it, as the button does.
+            onSecondary = onDelete,
+        ),
+        trailing = {
+            if (selected) com.armsx3.cabinet.RowValue("\u2713")
+            if (onDelete != null) com.armsx3.cabinet.CabTextButton(onClick = onDelete) { Text(str("action.delete")) }
+        },
+        below = if (preview == null) null else ({
             Image(
                 bitmap = preview,
                 contentDescription = null,
-                modifier = Modifier.height(52.dp).padding(end = 10.dp),
+                modifier = Modifier.padding(top = 4.dp).height(44.dp),
                 contentScale = ContentScale.Fit,
             )
-        }
-        Text(
-            (if (selected) "● " else "○ ") + name,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-            fontSize = 16.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-            modifier = Modifier.weight(1f),
-        )
-        if (onDelete != null) {
-            Spacer(Modifier.width(8.dp))
-            Box(
-                Modifier
-                    .height(48.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0x33FF5555))
-                    .clickable { onDelete() }
-                    .controllerFocusable(controllerId = "$controllerId-del", onConfirm = { onDelete() })
-                    .padding(horizontal = 10.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(str("action.delete"), color = Color(0xFFFF8888), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-    }
+        }),
+    )
 }

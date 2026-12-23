@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
@@ -47,13 +47,6 @@ fun HotkeysTab(@Suppress("UNUSED_PARAMETER") state: MutableState<Settings>) {
         modifier = Modifier
             .fillMaxWidth(),
     ) {
-        Text(
-            str("hotkeys.header"),
-            color = MaterialTheme.colorScheme.onSurface,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
-        )
         HelpText(
             str("hotkeys.help"),
         )
@@ -83,6 +76,7 @@ fun HotkeysTab(@Suppress("UNUSED_PARAMETER") state: MutableState<Settings>) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(64.dp)
+                    .padding(vertical = 3.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(rowAura())
                     .clickable { ControllerMappings.beginHotkeyCapture(hk) }
@@ -90,15 +84,15 @@ fun HotkeysTab(@Suppress("UNUSED_PARAMETER") state: MutableState<Settings>) {
                         controllerId = "hotkey:${hk.name}",
                         onConfirm = { ControllerMappings.beginHotkeyCapture(hk) },
                     )
-                    .padding(horizontal = 6.dp),
+                    .padding(horizontal = 20.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(hk.label, color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(hk.label, color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontFamily = com.armsx3.cabinet.CamDisplay)
                 Spacer(Modifier.weight(1f))
                 if (!unset && !capturing) {
                     Text(
                         str("hotkeys.clear"),
-                        color = Color(0xFFFF6B6B),
+                        color = Color.White,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier
@@ -115,9 +109,9 @@ fun HotkeysTab(@Suppress("UNUSED_PARAMETER") state: MutableState<Settings>) {
                         unset -> str("hotkeys.notSet")
                         else -> binding
                     },
-                    color = if (capturing) Color(0xFFFFD33A) else Color(0xFFCCCCCC),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
+                    color = if (capturing) Color.White else Color(0xFFCCCCCC),
+                    fontSize = 16.sp,
+                    fontFamily = com.armsx3.cabinet.CamDisplay,
                 )
             }
             SettingsDivider()

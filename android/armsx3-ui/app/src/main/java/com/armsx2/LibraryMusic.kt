@@ -21,9 +21,10 @@ import java.io.File
  * observed reclaiming that stream when the VM pauses (issue #333). A second long-lived
  * stream competing over gameplay would land straight on top of that.
  *
- * cAmSX3: the bundled track is our own "Night Arcade" (res/raw/menu_night_arcade.wav, 32 kHz,
- * a 53 s seamless loop made by tools/camsx3/menu_music/menu_music.py; the user picked it,
- * 2026-12-10). On by default, like the splash sound; the player can turn it off.
+ * cAmSX3: the bundled tracks are our own, made by tools/camsx3/menu_music. "Night Arcade"
+ * (res/raw/menu_night_arcade.wav, a 53 s seamless loop) is the default; the others are in
+ * assets/menu_music. The player picks one, or has them all take turns. On by default, like the
+ * splash sound; the player can turn it off.
  */
 object LibraryMusic {
     private const val TAG = "LibraryMusic"
@@ -39,9 +40,50 @@ object LibraryMusic {
     private const val RepeatKey = "ui.libraryMusic.repeat"
     private const val ShuffleKey = "ui.libraryMusic.shuffle"
     private const val PlayerVolumeKey = "ui.libraryMusic.playerVolume"
-    // cAmSX3: 30, Night Arcade is mixed quieter than ARMSX3's old track was.
+    // cAmSX3: 30, the bundled tracks are mixed quieter than ARMSX3's old one was.
     private const val DefaultVolumePercent = 30
     private const val MigratedOnKey = "camsx3.migrated.menuMusicOn"
+
+    /** A track of the app's own. [asset] is null for the default one, which is a raw resource. */
+    data class Bundled(val id: String, val name: String, val asset: String?)
+
+    /** The names are titles, the same in every language. */
+    val BUNDLED = listOf(
+        Bundled("night_arcade", "Night Arcade", null),
+        Bundled("after_hours", "After Hours", "menu_music/after_hours.m4a"),
+        Bundled("standby", "Standby", "menu_music/standby.m4a"),
+        Bundled("afterimage", "Afterimage", "menu_music/afterimage.m4a"),
+        Bundled("rooftop_lights", "Rooftop Lights", "menu_music/rooftop_lights.m4a"),
+        Bundled("rain_check", "Rain Check", "menu_music/rain_check.m4a"),
+    )
+    /** [bundledChoice] when the tracks take turns. */
+    const val ALL_TRACKS = "all"
+    private const val BundledChoiceKey = "camsx3.menuMusic.track"
+    private const val BundledTurnKey = "camsx3.menuMusic.turn"
+
+    /** The bundled track that plays: an id from [BUNDLED], or [ALL_TRACKS]. */
+    val bundledChoice = mutableStateOf(BUNDLED.first().id)
+
+    /** Whose turn it is with [ALL_TRACKS]. */
+    private var bundledTurn = 0
+    private var playingBundled = false
+
+    private fun bundledTrack(): Bundled =
+        if (bundledChoice.value == ALL_TRACKS) BUNDLED[bundledTurn.mod(BUNDLED.size)]
+        else BUNDLED.firstOrNull { it.id == bundledChoice.value } ?: BUNDLED.first()
+
+    private fun nextTurn() {
+        bundledTurn = (bundledTurn + 1).mod(BUNDLED.size)
+        MainActivityRuntime.prefs.edit { putInt(BundledTurnKey, bundledTurn) }
+    }
+
+    /** Pick the bundled track, and hear it now if no music of the player's own is set. */
+    fun setBundled(context: Context, choice: String) {
+        if (bundledChoice.value == choice) return
+        bundledChoice.value = choice
+        MainActivityRuntime.prefs.edit { putString(BundledChoiceKey, choice) }
+        if (enabled.value && customName.value == null && queue.value.isEmpty()) restart(context)
+    }
 
     val enabled = mutableStateOf(false)
 
@@ -167,6 +209,10 @@ object LibraryMusic {
             }
         }
         enabled.value = MainActivityRuntime.prefs.getBoolean(EnabledKey, true)
+        bundledChoice.value = MainActivityRuntime.prefs.getString(BundledChoiceKey, null) ?: BUNDLED.first().id
+        bundledTurn = MainActivityRuntime.prefs.getInt(BundledTurnKey, 0)
+        // Each launch opens on the next one.
+        if (bundledChoice.value == ALL_TRACKS) nextTurn()
         volumePercent.value = MainActivityRuntime.prefs.getInt(VolumeKey, DefaultVolumePercent)
         customName.value = MainActivityRuntime.prefs.getString(CustomNameKey, null)
         queue.value = runCatching {
@@ -360,9 +406,16 @@ object LibraryMusic {
         runCatching { player?.seekTo(ms.coerceAtLeast(0)) }
     }
 
-    // A playlist goes on to its next song (or stops at its end); the bundled or imported track, a
+    // A playlist goes on to its next song (or stops at its end); an imported track, a
     // one-song playlist on Repeat and Repeat One go round.
     private fun applyLooping(p: MediaPlayer) {
+        if (playingBundled) {
+            // The app's own: the one picked goes round, or they take turns.
+            val turns = bundledChoice.value == ALL_TRACKS
+            p.isLooping = !turns
+            p.setOnCompletionListener(if (!turns) null else MediaPlayer.OnCompletionListener { app?.let { nextTurn(); restart(it) } })
+            return
+        }
         val n = queue.value.size
         val looping = n == 0 || repeat.value == Repeat.One || (n == 1 && repeat.value == Repeat.All)
         p.isLooping = looping
@@ -425,6 +478,7 @@ object LibraryMusic {
     /** cAmSX3 "Reset all settings": our track, on, at the default volume. */
     fun resetToDefaults(context: Context) {
         setVolume(DefaultVolumePercent)
+        setBundled(context, BUNDLED.first().id)
         if (customName.value != null || queue.value.isNotEmpty()) clearCustomTrack(context)
         set(context, true)
     }
@@ -506,7 +560,7 @@ object LibraryMusic {
             decodeThenPlay(context, song)
             return
         }
-        // cAmSX3: without the user's own music, our bundled Night Arcade.
+        // cAmSX3: without the user's own music, a bundled track.
         val bundled = song == null && (customName.value == null || customFile(context).length() <= 0L)
         val am = audioManager(context)
         // Skip the "someone else is playing" deference when forced — a user-initiated track
@@ -540,12 +594,14 @@ object LibraryMusic {
                         true
                     }
                 } else if (bundled) {
-                    context.resources.openRawResourceFd(R.raw.menu_night_arcade).use { afd ->
+                    val asset = bundledTrack().asset
+                    (if (asset == null) context.resources.openRawResourceFd(R.raw.menu_night_arcade) else context.assets.openFd(asset)).use { afd ->
                         setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
                     }
                 } else {
                     setDataSource(custom.absolutePath)
                 }
+                playingBundled = bundled
                 applyLooping(this)
                 setVolume(gain(), gain())
                 prepare()

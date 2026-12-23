@@ -6,12 +6,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
+import com.armsx3.cabinet.CabOutlinedButton as OutlinedButton
+import com.armsx3.cabinet.CabSurface as Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,6 +23,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import com.armsx2.i18n.I18n
 import com.armsx2.i18n.str
 import com.armsx2.runtime.MainActivityRuntime
@@ -175,122 +179,73 @@ fun BiosManagerScreen(onBack: () -> Unit) {
         )
     }
 
-    // ArmsBackdrop supplies the themed surface AND the content colours. Without
-    // it this screen drew on the raw window background, so the headline rendered
-    // near-black on a dark backdrop and was unreadable.
+    val installed = status != FirmwareStatus.None
+    val browse = {
+        // In-app browser when storage is visible; otherwise say why rather than opening an empty list.
+        if (canBrowse()) showBrowser = true else message = I18n.get("bios.firmware.needsStorage")
+    }
+    val external = { safPicker.launch(arrayOf("*/*")) }
     ArmsBackdrop {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(
-            str("setup.page.bios.title"),
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            com.armsx2.ui.common.ArmsTopBar(
+                title = str("setup.step.bios.title"),
+                leading = { com.armsx2.ui.common.RoundAction("\u2190", str("action.back"), onBack, controllerId = "firmware.back") },
+            )
+            Column(Modifier.padding(start = 30.dp, end = 22.dp, top = 22.dp, bottom = 20.dp)) {
                 Text(
-                    if (status == FirmwareStatus.None) str("bios.firmware.notInstalled")
-                    else str("setup.status.installed"),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                    if (installed) str("setup.status.installed") else str("bios.firmware.notInstalled"),
+                    color = if (installed) Color.White.copy(alpha = 0.6f) else com.armsx3.cabinet.CamRed,
+                    fontSize = 16.sp,
+                    fontFamily = com.armsx3.cabinet.CamDisplay,
                 )
-                // Version comes from the installed dev_flash, so this reflects the
-                // firmware actually in use rather than the last file picked.
-                version?.takeIf { it.isNotBlank() }?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                // Version comes from the installed dev_flash, so this reflects the firmware actually
+                // in use rather than the last file picked.
+                Text(
+                    version?.takeIf { installed && it.isNotBlank() } ?: "\u2013.\u2013\u2013",
+                    color = Color.White,
+                    fontSize = 74.sp,
+                    lineHeight = 78.sp,
+                    style = com.armsx3.cabinet.Leaning,
+                    maxLines = 1,
+                )
                 Text(
                     str("setup.step.bios.description"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = Color.White.copy(alpha = 0.55f),
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    modifier = Modifier.widthIn(max = 560.dp),
                 )
+                message?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp))
+                }
+            }
+            Column(Modifier.padding(horizontal = 14.dp).padding(bottom = 20.dp)) {
+                if (busy) {
+                    com.armsx3.cabinet.CabRow(
+                        label = str("setup.firmware.installing"),
+                        trailing = { CircularProgressIndicator(Modifier.size(22.dp), color = Color.White, strokeWidth = 2.dp) },
+                    )
+                } else {
+                    com.armsx3.cabinet.CabRow(
+                        label = if (installed) str("bios.firmware.reinstall") else str("setup.bios.selectTitle"),
+                        id = "firmware.install",
+                        onClick = browse,
+                        modifier = Modifier.controllerFocusable("firmware.install", onConfirm = browse),
+                        trailing = { com.armsx3.cabinet.RowValue("\u203A") },
+                    )
+                    // Reaches storage the in-app browser cannot open by path: USB-OTG, and MicroSD on
+                    // devices that only expose it through SAF. Always offered, not just when canBrowse()
+                    // fails -- a device can have all-files access AND still hide its card from a POSIX
+                    // walk of /storage, which is exactly the case that was reported.
+                    com.armsx3.cabinet.CabRow(
+                        label = str("packages.select.external"),
+                        id = "firmware.install.external",
+                        onClick = external,
+                        modifier = Modifier.controllerFocusable("firmware.install.external", onConfirm = external),
+                        trailing = { com.armsx3.cabinet.RowValue("\u203A") },
+                    )
+                }
             }
         }
-
-        message?.let {
-            Text(
-                it,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-
-        if (busy) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                CircularProgressIndicator()
-                Text(
-                    str("setup.firmware.installing"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        } else {
-            OutlinedButton(
-                onClick = {
-                    // In-app browser when storage is visible; otherwise say why
-                    // rather than opening an empty list.
-                    if (canBrowse()) showBrowser = true
-                    else message = I18n.get("bios.firmware.needsStorage")
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .controllerFocusable(
-                        "firmware.install",
-                        RoundedCornerShape(13.dp),
-                        onConfirm = {
-                            if (canBrowse()) showBrowser = true
-                            else message = I18n.get("bios.firmware.needsStorage")
-                        },
-                    ),
-            ) {
-                Text(
-                    if (status == FirmwareStatus.None) str("setup.bios.selectTitle")
-                    else str("bios.firmware.reinstall"),
-                )
-            }
-
-            // Reaches storage the in-app browser cannot open by path: USB-OTG, and MicroSD on
-            // devices that only expose it through SAF. Always offered, not just when canBrowse()
-            // fails -- a device can have all-files access AND still hide its card from a POSIX
-            // walk of /storage, which is exactly the case that was reported.
-            OutlinedButton(
-                onClick = { safPicker.launch(arrayOf("*/*")) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp)
-                    .controllerFocusable(
-                        "firmware.install.external",
-                        RoundedCornerShape(13.dp),
-                        onConfirm = { safPicker.launch(arrayOf("*/*")) },
-                    ),
-            ) {
-                Text(str("packages.select.external"))
-            }
-        }
-
-        OutlinedButton(
-            onClick = onBack,
-            modifier = Modifier
-                .fillMaxWidth()
-                .controllerFocusable("firmware.back", RoundedCornerShape(13.dp), onConfirm = onBack),
-        ) {
-            Text(str("action.back"))
-        }
-    }
     }
 }

@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.armsx2.i18n.str
+import com.armsx2.ui.settings.controllerFocusable
 import com.armsx2.navigation.openExternalUrl
 import com.armsx2.ui.common.ArmsBackdrop
 import com.armsx2.ui.common.RoundAction
@@ -86,25 +87,12 @@ fun AboutScreen(
             val wide = maxWidth >= 760.dp && maxWidth / maxHeight >= 1.55f
             // Two fact columns need about 220 dp each; below that the facts go in one column.
             val oneFactColumn = maxWidth < 560.dp
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .statusBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-            ) {
-                // Slim header: back + title. No big pill bar, so the content gets the height.
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    RoundAction("←", str("action.back"), onBack, buttonSize = 36.dp, controllerId = "about.back")
-                    Spacer(Modifier.width(14.dp))
-                    Text(
-                        str("about.title"),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = Color.White,
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                com.armsx2.ui.common.ArmsTopBar(
+                    title = str("about.title"),
+                    leading = { RoundAction("\u2190", str("action.back"), onBack, controllerId = "about.back") },
+                )
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 14.dp)) {
                 val details: @Composable (Modifier) -> Unit = { m ->
                     // Wide: the column is as tall as the identity panel, so SpaceBetween lines up
                     // both bottoms. Stacked: a plain 12 dp gap.
@@ -183,6 +171,7 @@ fun AboutScreen(
                     Spacer(Modifier.height(12.dp))
                     details(Modifier.fillMaxWidth())
                 }
+                }
             }
         }
     }
@@ -235,7 +224,7 @@ private fun AppIcon(size: androidx.compose.ui.unit.Dp) {
     Image(
         painter = painterResource(id = R.drawable.ic_camsx3_icon),
         contentDescription = "cAmSX3",
-        modifier = Modifier.size(size).clip(RoundedCornerShape(size * 0.23f)),
+        modifier = Modifier.size(size).clip(androidx.compose.foundation.shape.RoundedCornerShape(size * 0.23f)),
     )
 }
 
@@ -246,7 +235,9 @@ private fun AppName(version: String, align: TextAlign) {
             withStyle(SpanStyle(color = NamcoRed)) { append("cAm") }
             withStyle(SpanStyle(color = Color.White)) { append("SX3") }
         },
-        style = MaterialTheme.typography.headlineMedium,
+        style = com.armsx3.cabinet.Leaning,
+        fontSize = 40.sp,
+        lineHeight = 44.sp,
         textAlign = align,
     )
     Text(
@@ -305,26 +296,11 @@ private fun Credits(align: Alignment.Horizontal) {
 
 @Composable
 private fun Panel(modifier: Modifier, content: @Composable () -> Unit) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        color = PanelFill,
-        border = BorderStroke(1.dp, PanelEdge),
-    ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) { content() }
-    }
+    Box(modifier) { Column(Modifier.padding(horizontal = 6.dp, vertical = 6.dp)) { content() } }
 }
 
 @Composable
-private fun SectionLabel(text: String) {
-    Text(
-        text.uppercase(),
-        style = MaterialTheme.typography.labelMedium,
-        color = NamcoRed,
-        letterSpacing = 1.6.sp,
-    )
-}
-
+private fun SectionLabel(text: String) = com.armsx3.cabinet.CabHeading(text)
 @Composable
 private fun FactColumn(
     facts: List<Pair<String, String>>,
@@ -370,15 +346,16 @@ private fun LinkTile(
     trailing: String = "↗",
     onOpen: () -> Unit,
 ) {
-    Surface(
+    val id = "about.link.$title"
+    val lit = com.armsx3.cabinet.isLit(id)
+    com.armsx3.cabinet.CabSurface(
         onClick = onOpen,
-        modifier = modifier,
+        modifier = modifier.controllerFocusable(id, onConfirm = onOpen),
         shape = RoundedCornerShape(12.dp),
-        color = if (accent) NamcoRed.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.04f),
-        border = BorderStroke(1.dp, if (accent) NamcoRed.copy(alpha = 0.55f) else PanelEdge),
+        color = if (lit) Color.Transparent else Color(0xFF17171A),
     ) {
         Row(
-            Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+            Modifier.padding(start = 20.dp, end = 18.dp, top = 9.dp, bottom = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
@@ -386,12 +363,12 @@ private fun LinkTile(
                 Text(
                     subtitle,
                     fontSize = 11.sp,
-                    color = if (accent) NamcoRed else Dim,
+                    color = if (lit) Color.White else if (accent) NamcoRed else Dim,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Text(trailing, color = if (accent) NamcoRed else Dim, fontSize = 18.sp)
+            Text(trailing, color = if (lit) Color.White else if (accent) NamcoRed else Dim, fontSize = 18.sp)
         }
     }
 }

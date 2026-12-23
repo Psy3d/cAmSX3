@@ -16,15 +16,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import com.armsx2.ui.common.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
+import com.armsx3.cabinet.CabOutlinedButton as OutlinedButton
+import com.armsx3.cabinet.CabSurface as Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.armsx3.cabinet.CabTextButton as TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
@@ -88,7 +88,7 @@ fun SaveManagerScreen(
                     // Deliberately NOT gated on the list being non-empty. The whole reason this
                     // exists is a folder full of files the manager cannot list, where the list
                     // reads as empty and every per-entry delete is therefore unreachable.
-                    RoundAction("\uD83D\uDDD1", str("savestate.wipe"), onClick = { confirmWipe = true })
+                    RoundAction("\u2715", str("savestate.wipe"), onClick = { confirmWipe = true })
                     RoundAction("↻", str("games.card.refresh"), viewModel::refresh)
                 },
                 horizontalPadding = 0.dp,
@@ -233,7 +233,7 @@ private fun SaveStateCard(
                     Text(
                         text = slotLabel,
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = androidx.compose.ui.graphics.Color.White,
                     )
                     Text(
                         text = formatTimestamp(androidx.compose.ui.platform.LocalContext.current, save.file.lastModified()),

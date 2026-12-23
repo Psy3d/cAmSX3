@@ -11,12 +11,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
+import com.armsx3.cabinet.CabOutlinedButton as OutlinedButton
+import com.armsx3.cabinet.CabField as OutlinedTextField
+import com.armsx3.cabinet.CabSurface as Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -216,42 +216,22 @@ fun Ps3PatchesTab(serial: String = "") {
             modifier = Modifier.padding(bottom = 8.dp),
         )
 
-        OutlinedButton(
-            onClick = {
-                download()
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .controllerFocusable("patches.download", RoundedCornerShape(13.dp)),
-        ) {
-            Text(str("patches.ps3.download"))
-        }
-
+        @Composable
+        fun action(id: String, label: String, onClick: () -> Unit) = com.armsx3.cabinet.CabRow(
+            label = label,
+            id = id,
+            onClick = onClick,
+            modifier = Modifier.controllerFocusable(id, onConfirm = onClick),
+            trailing = { com.armsx3.cabinet.RowValue("\u203A") },
+        )
+        action("patches.download", str("patches.ps3.download")) { download() }
         // A second source, not a replacement: Artemis is community cheats and rpcs3.net is the
         // curated database, both in the same format, each in a file of its own that its own
         // download replaces, so having both is having more patches.
-        OutlinedButton(
-            onClick = {
-                downloadArtemis()
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .controllerFocusable("patches.download.artemis", RoundedCornerShape(13.dp)),
-        ) {
-            Text(str("patches.ps3.downloadArtemis"))
-        }
-
+        action("patches.download.artemis", str("patches.ps3.downloadArtemis")) { downloadArtemis() }
         // Local import sits next to the downloads because it adds to the same list. It merges
         // into patches/imported_patch.yml, which no download replaces.
-        OutlinedButton(
-            onClick = { if (!busy) patchPicker.launch(arrayOf("*/*")) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .controllerFocusable("patches.import", RoundedCornerShape(13.dp)),
-        ) {
-            Text(str("patches.ps3.importFile"))
-        }
-
+        action("patches.import", str("patches.ps3.importFile")) { if (!busy) patchPicker.launch(arrayOf("*/*")) }
         if (busy) {
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -267,7 +247,7 @@ fun Ps3PatchesTab(serial: String = "") {
 
         message?.let {
             Spacer(Modifier.height(8.dp))
-            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            Text(it, style = MaterialTheme.typography.bodySmall, color = androidx.compose.ui.graphics.Color.White)
         }
 
         Spacer(Modifier.height(12.dp))
@@ -367,7 +347,7 @@ fun Ps3PatchesTab(serial: String = "") {
                     ) {
                         Text(
                             if (isOpen) "\u25BE" else "\u25B8",
-                            color = MaterialTheme.colorScheme.primary,
+                            color = androidx.compose.ui.graphics.Color.White,
                         )
                         Spacer(Modifier.size(10.dp))
                         Text(

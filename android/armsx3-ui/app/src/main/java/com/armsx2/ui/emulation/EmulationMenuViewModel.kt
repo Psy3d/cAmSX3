@@ -477,7 +477,8 @@ object EmulationMenuInputController {
     private fun enterContent() {
         inContent.value = true
         nav.clearSelection()
-        nav.move(1) // select the first content control so the highlight appears
+        // The page's first control, so the highlight appears; the marquee's buttons are above it.
+        if (!nav.selectFirst { !it.startsWith("menu.") }) nav.move(1)
         notePlace()
     }
 

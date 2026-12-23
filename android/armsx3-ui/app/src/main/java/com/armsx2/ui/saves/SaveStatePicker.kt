@@ -24,9 +24,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
+import com.armsx3.cabinet.CabSwitch as Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -135,7 +135,7 @@ fun SaveStatePickerScreen(mode: SaveMode, onBack: () -> Unit) {
                 actions = {
                     RoundAction("⤓", str("savestate.import"), onClick = { importLauncher.launch(arrayOf("*/*")) }, controllerId = "save.import")
                     RoundAction(
-                        "🗑",
+                        "\u2715",
                         str("savestate.delete.mode"),
                         onClick = { deleteMode = !deleteMode; notice = null; failure = null },
                         selected = deleteMode,

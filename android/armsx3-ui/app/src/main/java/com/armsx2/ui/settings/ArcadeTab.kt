@@ -8,15 +8,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import com.armsx2.ui.common.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
+import com.armsx3.cabinet.CabField as OutlinedTextField
+import com.armsx3.cabinet.CabSurface as Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.armsx3.cabinet.CabTextButton as TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -137,9 +137,9 @@ private fun ResetLayout(id: String) {
     ) {
         Text(
             str("arcade.controls.reset"),
-            color = MaterialTheme.colorScheme.primary,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.SemiBold,
+            color = androidx.compose.ui.graphics.Color.White,
+            fontSize = 16.sp,
+            fontFamily = com.armsx3.cabinet.CamDisplay,
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
         )
     }
@@ -189,14 +189,15 @@ private fun CardNameRow(game: GameInfo, id: String) {
     Column(
         Modifier
             .fillMaxWidth()
+            .padding(vertical = 3.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(rowAura())
             .clickable(onClick = open)
             .controllerFocusable("arcade.cardName.label", onConfirm = open)
-            .padding(horizontal = 6.dp, vertical = 8.dp),
+            .padding(horizontal = 20.dp, vertical = 10.dp),
     ) {
-        Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-        Text(saved, color = MaterialTheme.colorScheme.primary, fontSize = 15.sp, modifier = Modifier.padding(top = 2.dp))
+        Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontFamily = com.armsx3.cabinet.CamDisplay)
+        Text(saved, color = androidx.compose.ui.graphics.Color.White, fontSize = 15.sp, modifier = Modifier.padding(top = 2.dp))
         Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp))
     }
 }

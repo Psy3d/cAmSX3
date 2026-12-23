@@ -19,18 +19,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
 import com.armsx2.ui.common.AlertDialog
-import androidx.compose.material3.Button
+import com.armsx3.cabinet.CabButton as Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.armsx2.ui.Colors
 import com.armsx2.runtime.MainActivityRuntime
-import androidx.compose.material3.Surface
+import com.armsx3.cabinet.CabSurface as Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.armsx3.cabinet.CabTextButton as TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -173,14 +173,14 @@ private fun TexturePacks(state: TextureManagerUiState, viewModel: TextureManager
             val matched = state.packs.any { it.serial.equals(serial, ignoreCase = true) }
             Text(
                 str("renderer.texturePacks.activeSerial").format(serial),
-                color = if (matched) MaterialTheme.colorScheme.onSurfaceVariant else Colors.pasx2_blue,
+                color = if (matched) MaterialTheme.colorScheme.onSurfaceVariant else androidx.compose.ui.graphics.Color.White,
                 fontSize = 13.sp,
                 modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
             )
             if (!matched && state.packs.isNotEmpty()) {
                 Text(
                     str("renderer.texturePacks.serialMismatch").format(serial),
-                    color = Colors.pasx2_blue,
+                    color = androidx.compose.ui.graphics.Color.White,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(bottom = 4.dp),
@@ -230,7 +230,7 @@ private fun TexturePackRow(pack: TexturePackItem, onDelete: () -> Unit) {
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.48f)),
     ) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("▧", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.headlineSmall)
+            Text("▧", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 // Lead with the game name when the library can supply one — a list of bare

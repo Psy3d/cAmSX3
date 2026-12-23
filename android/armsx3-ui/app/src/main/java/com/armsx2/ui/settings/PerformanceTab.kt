@@ -24,7 +24,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
@@ -102,8 +102,6 @@ fun PerformanceTab(state: MutableState<Settings>) {
             val idx = when (s) { safe -> 0; fast -> 1; lowEnd -> 2; else -> -1 }
         // Removed: PS2 speedhack presets (EE cycle rate/skip bundles). No PS3 analogue.
         }
-        HelpText(str("perf.speedhackProfile.help"))
-        SettingsDivider()
         // cAmSX3: the frame limit, which the player looks for as "VSync". Before this it lived only
         // in the pause menu's Display FPS Cap. Same field (fpsLimit): -1 = PS3 Native (EmuCoreC's
         // default and ours since 2026-12-05), 0 = 60 Hz (Auto), others = fixed cap.
@@ -332,57 +330,40 @@ private fun ClearCacheRow(spuOnly: Boolean) {
             title = { Text(str(labelKey)) },
             text = { Text(str(confirmKey)) },
             confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
+                com.armsx3.cabinet.CabTextButton(onClick = {
                     confirming.value = false
                     status.value = clearCompiledCode(context, spuOnly, gameSerial)
                     Toast.makeText(context, status.value, Toast.LENGTH_SHORT).show()
                 }) { Text(str("action.delete")) }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { confirming.value = false }) {
+                com.armsx3.cabinet.CabTextButton(onClick = { confirming.value = false }) {
                     Text(str("action.cancel"))
                 }
             },
         )
     }
 
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(rowAura())
-            .clickable {
-                // Refuse while a game is loaded: the running VM holds these files open and
-                // is still writing to them, so deleting underneath it achieves nothing useful
-                // and risks a half-written cache on the next boot.
-                if (MainActivityRuntime.eState.value != EmuState.STOPPED) {
-                    status.value = I18n.get("perf.clearCache.stopFirst")
-                    Toast.makeText(context, status.value, Toast.LENGTH_SHORT).show()
-                } else {
-                    confirming.value = true
-                }
-            }
-            .padding(horizontal = 6.dp, vertical = 5.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Column {
-            Text(
-                str(labelKey),
-                color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                status.value.ifEmpty { I18n.get(descKey) },
-                color = Colors.pasx2_blue,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-            )
+    val ask = {
+        // Refuse while a game is loaded: the running VM holds these files open and
+        // is still writing to them, so deleting underneath it achieves nothing useful
+        // and risks a half-written cache on the next boot.
+        if (MainActivityRuntime.eState.value != EmuState.STOPPED) {
+            status.value = I18n.get("perf.clearCache.stopFirst")
+            Toast.makeText(context, status.value, Toast.LENGTH_SHORT).show()
+        } else {
+            confirming.value = true
         }
     }
+    com.armsx3.cabinet.CabRow(
+        label = str(labelKey),
+        id = labelKey,
+        description = status.value.ifEmpty { I18n.get(descKey) },
+        onClick = ask,
+        modifier = Modifier.controllerFocusable(labelKey, onConfirm = ask),
+        trailing = { com.armsx3.cabinet.RowValue("\u203A") },
+    )
 }
-
 /** Clears the compiled code of every game, or of [serial] only, and returns the message to show. */
 private fun clearCompiledCode(context: Context, spuOnly: Boolean, serial: String?): String {
     // Again at confirm time, in case a game started while the dialog was open.

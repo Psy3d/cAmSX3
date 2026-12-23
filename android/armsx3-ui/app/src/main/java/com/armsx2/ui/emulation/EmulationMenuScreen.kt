@@ -52,16 +52,15 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import com.armsx2.ui.common.AlertDialog
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import com.armsx3.cabinet.CabSwitch as Switch
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.armsx3.cabinet.CabTextButton as TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -73,6 +72,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
@@ -111,6 +113,15 @@ private const val PEEK_NAV_LAYER = "menu.peek"
 
 /** The toy portal panel's nav layer, the same way. */
 private const val PORTAL_NAV_LAYER = "menu.portal"
+
+/** The in-game panel's outline: straight on the right, its left side leaning in as it goes down. */
+private val MirroredPanel = androidx.compose.foundation.shape.GenericShape { size, _ ->
+    moveTo(0f, 0f)
+    lineTo(size.width, 0f)
+    lineTo(size.width, size.height)
+    lineTo(size.height * com.armsx3.cabinet.LEAN, size.height)
+    close()
+}
 
 @Composable
 fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
@@ -294,7 +305,9 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val compact = maxWidth < 700.dp
+        val screen = maxWidth
+        val tall = maxHeight
+        val compact = maxWidth < 560.dp
         AnimatedVisibility(
             visible = shown && !peeking,
             enter = fadeIn(tween(190, easing = EaseOut)),
@@ -320,71 +333,52 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
                     ),
             )
         }
+        // The main menu's panel, mirrored: it stands on the right, so its edge leans the other way.
         AnimatedVisibility(
-            visible = shown,
-            enter = slideInHorizontally(tween(320, easing = EaseOut)) { it },
+            visible = shown && !peeking,
+            enter = slideInHorizontally(androidx.compose.animation.core.spring(dampingRatio = 0.86f, stiffness = 420f)) { it },
             exit = slideOutHorizontally(tween(220, easing = EaseIn)) { it },
             modifier = Modifier.align(Alignment.CenterEnd),
         ) {
-            if (compact) {
-                if (!peeking) Surface(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .fillMaxWidth(0.96f)
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)),
-                    shape = RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
-                    shadowElevation = 22.dp,
-                ) {
+            val panel = when {
+                compact -> screen
+                screen < 720.dp -> screen * 0.96f
+                else -> (screen * 0.79f).coerceAtMost(900.dp)
+            }
+            val slant = tall * com.armsx3.cabinet.LEAN
+            Column(
+                Modifier
+                    .fillMaxHeight()
+                    .width(panel)
+                    .pointerInput(Unit) { detectTapGestures { } }
+                    .drawWithContent {
+                        drawContent()
+                        drawLine(
+                            com.armsx3.cabinet.CamRed,
+                            androidx.compose.ui.geometry.Offset(1.5.dp.toPx(), 0f),
+                            androidx.compose.ui.geometry.Offset(size.height * com.armsx3.cabinet.LEAN + 1.5.dp.toPx(), size.height),
+                            strokeWidth = 3.dp.toPx(),
+                        )
+                    }
+                    .clip(MirroredPanel)
+                    .background(com.armsx3.cabinet.PanelInk),
+            ) {
+                PanelHeader(start = 34.dp, onOpenFriends = { friendsOpen = true }, onPeek = peek)
+                Row(Modifier.fillMaxWidth().weight(1f)) {
+                    if (!compact) MenuRack(
+                        state.tab,
+                        slant = slant,
+                        height = tall,
+                        width = if (screen < 720.dp) 196.dp else 222.dp,
+                        fontSize = if (screen < 720.dp) 15.sp else 17.sp,
+                    ) { tab -> viewModel.selectTab(tab) }
                     MenuPage(
                         state = state,
                         viewModel = viewModel,
-                        compact = true,
-                        modifier = Modifier.fillMaxSize(),
-                        onOpenFriends = { friendsOpen = true },
-                        onOpenPortal = if (portalEntry) { { portalOpen = true } } else null,
-                        onPeek = peek,
-                    )
-                }
-            } else {
-                Row(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .fillMaxWidth(0.64f)
-                        .widthIn(max = 900.dp)
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
-                        .padding(top = 14.dp, end = 12.dp, bottom = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    if (peeking) {
-                        Spacer(Modifier.weight(1f))
-                    } else Surface(
+                        compact = compact,
                         modifier = Modifier.weight(1f).fillMaxHeight(),
-                        shape = RoundedCornerShape(28.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
-                        shadowElevation = 22.dp,
-                    ) {
-                        MenuPage(
-                            state = state,
-                            viewModel = viewModel,
-                            compact = false,
-                            modifier = Modifier.fillMaxSize(),
-                            onOpenFriends = { friendsOpen = true },
-                            onOpenPortal = if (portalEntry) { { portalOpen = true } } else null,
-                            onPeek = peek,
-                        )
-                    }
-                    Surface(
-                        modifier = Modifier.width(76.dp).fillMaxHeight(),
-                        shape = RoundedCornerShape(28.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.94f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
-                        shadowElevation = 18.dp,
-                    ) {
-                        MenuRail(state.tab) { tab -> unpeek(); viewModel.selectTab(tab) }
-                    }
+                        onOpenPortal = if (portalEntry) { { portalOpen = true } } else null,
+                    )
                 }
             }
         }
@@ -404,7 +398,7 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
                     onClick = unpeek,
                     modifier = Modifier
                         .windowInsetsPadding(WindowInsets.safeDrawing)
-                        .padding(top = 14.dp, end = if (compact) 12.dp else 12.dp + 76.dp + 10.dp)
+                        .padding(top = 14.dp, end = 12.dp)
                         .controllerFocusable("menu.peek.show", RoundedCornerShape(16.dp), onConfirm = unpeek),
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
@@ -416,7 +410,7 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text("☰", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        Text("☰", color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.Bold)
                         Text(str("menu.peek.show"), style = MaterialTheme.typography.labelLarge)
                     }
                 }
@@ -574,9 +568,7 @@ private fun MenuPage(
     viewModel: EmulationMenuViewModel,
     compact: Boolean,
     modifier: Modifier,
-    onOpenFriends: () -> Unit,
     onOpenPortal: (() -> Unit)?,
-    onPeek: () -> Unit,
 ) {
     val tabScrollStates = remember {
         EmulationMenuTab.entries.associateWith {
@@ -600,23 +592,24 @@ private fun MenuPage(
     ) {
         // The arrange view belongs to the first tab; leaving the tab closes it, keeping the order.
         LaunchedEffect(state.tab) { if (state.tab != EmulationMenuTab.Session) SessionOrder.finishArranging() }
+        val tabs = EmulationMenuTab.visible
+        val dir = com.armsx3.cabinet.rememberPageDir(tabs.indexOf(state.tab), tabs.size)
+        com.armsx3.cabinet.PageWipe(state.tab, dir, modifier.clipToBounds()) {
         Column(
-            modifier
+            Modifier
+                .fillMaxSize()
                 .onGloballyPositioned { SessionOrder.viewport = it.boundsInRoot() }
-                // Swipe sideways for the next or previous tab, as well as tapping the rail.
+                // Swipe sideways for the next or previous tab, as well as tapping the rack.
                 .swipeBetweenTabs { viewModel.cycleTab(it) }
                 .verticalScroll(scrollState)
                 .padding(bottom = 18.dp),
         ) {
-            if (compact) CompactMenuTabs(state.tab, viewModel::selectTab)
-            MenuHeader(compact, state.hardcore, state.richPresence, state.gameCRC, onOpenFriends, onPeek)
-            HorizontalDivider(
-                modifier = Modifier.padding(horizontal = 8.dp),
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.34f),
-            )
+            if (compact) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 40.dp, end = 8.dp, top = 8.dp)) {
+                tabs.forEach { tab -> com.armsx3.cabinet.CabChoice(str(tab.titleKey), tab == state.tab, { viewModel.selectTab(tab) }) }
+            }
             Column(
-                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                Modifier.fillMaxWidth().padding(start = if (compact) 40.dp else 4.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 when (state.tab) {
                     EmulationMenuTab.Session -> SessionPane(state, viewModel, onOpenPortal)
@@ -649,136 +642,10 @@ private fun MenuPage(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun CompactMenuTabs(selected: EmulationMenuTab, onSelect: (EmulationMenuTab) -> Unit) {
-    // The strip scrolls itself to the selected tab, so it stays reachable on a narrow screen. Not
-    // bringIntoView: the strip sits at the top of the page, which would be scrolled back up with it,
-    // losing the place the page reopens at.
-    val strip = rememberScrollState()
-    val starts = remember { androidx.compose.runtime.mutableStateMapOf<EmulationMenuTab, Int>() }
-    val selectedStart = starts[selected]
-    LaunchedEffect(selected, selectedStart) {
-        selectedStart?.let { runCatching { strip.animateScrollTo((it - 24).coerceAtLeast(0)) } }
-    }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .horizontalScroll(strip)
-            .padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        EmulationMenuTab.visible.forEach { tab ->
-            MenuTab(
-                tab, tab == selected, onSelect,
-                Modifier.onGloballyPositioned { starts[tab] = it.positionInParent().x.toInt() },
-            )
         }
     }
 }
 
-@Composable
-private fun MenuRail(
-    selected: EmulationMenuTab,
-    onSelect: (EmulationMenuTab) -> Unit,
-) {
-    Column(
-        Modifier
-            .fillMaxHeight()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 8.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        // Centred, not top-aligned: the rail fills the full height, so with the tabs pinned
-        // to the top the column left a block of dead space at the bottom once the duplicate
-        // All Settings shortcut was removed from under them. Centring keeps the group
-        // balanced regardless of how many tabs there are, and still scrolls if it ever
-        // outgrows the rail.
-        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
-    ) {
-        EmulationMenuTab.visible.forEach { tab ->
-            MenuRailTab(tab, tab == selected, onSelect)
-        }
-    }
-}
-
-@Composable
-private fun MenuRailTab(tab: EmulationMenuTab, active: Boolean, onSelect: (EmulationMenuTab) -> Unit) {
-    val bring = remember { BringIntoViewRequester() }
-    val label = str(tab.titleKey)
-    LaunchedEffect(active) { if (active) runCatching { bring.bringIntoView() } }
-    Surface(
-        onClick = { onSelect(tab) },
-        modifier = Modifier.size(56.dp).bringIntoViewRequester(bring).semantics { contentDescription = label },
-        shape = RoundedCornerShape(18.dp),
-        color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
-        border = BorderStroke(
-            if (active) 2.dp else 1.dp,
-            if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.34f),
-        ),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            TabGlyph(
-                tab,
-                if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                Modifier.size(28.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun MenuTab(
-    tab: EmulationMenuTab,
-    active: Boolean,
-    onSelect: (EmulationMenuTab) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        onClick = { onSelect(tab) },
-        modifier = modifier
-            .widthIn(min = 132.dp, max = 210.dp)
-            .padding(vertical = 3.dp),
-        shape = RoundedCornerShape(14.dp),
-        color = if (active) MaterialTheme.colorScheme.primaryContainer
-        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.56f),
-        border = BorderStroke(
-            if (active) 1.5.dp else 1.dp,
-            if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)
-            else MaterialTheme.colorScheme.outline.copy(alpha = 0.32f),
-        ),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Surface(
-                modifier = Modifier.size(30.dp),
-                shape = RoundedCornerShape(9.dp),
-                color = if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                else MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    TabGlyph(
-                        tab,
-                        if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        Modifier.size(19.dp),
-                    )
-                }
-            }
-            Text(
-                text = str(tab.titleKey),
-                color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
 
 /** cAmSX3: a flat eye for the header's peek button, drawn like the rail icons. */
 @Composable
@@ -801,195 +668,90 @@ private fun PeekGlyph(color: androidx.compose.ui.graphics.Color, modifier: Modif
     }
 }
 
-/**
- * cAmSX3: flat line icons for the rail, drawn in one colour (Namco red when selected, white
- * otherwise, from the theme). They replace ARMSX3's colour emoji, which clashed with the
- * black-and-red cabinet look. Drawn on a 24-unit grid.
- */
+/** The game, in lamps over its own art, with the clock and what the header always had to hand. */
 @Composable
-private fun TabGlyph(tab: EmulationMenuTab, color: androidx.compose.ui.graphics.Color, modifier: Modifier) {
-    androidx.compose.foundation.Canvas(modifier) {
-        val u = size.minDimension / 24f
-        fun o(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(x * u, y * u)
-        val line = androidx.compose.ui.graphics.drawscope.Stroke(
-            width = 2f * u,
-            cap = androidx.compose.ui.graphics.StrokeCap.Round,
-            join = androidx.compose.ui.graphics.StrokeJoin.Round,
+private fun PanelHeader(start: androidx.compose.ui.unit.Dp, onOpenFriends: () -> Unit, onPeek: () -> Unit) {
+    val game = MainActivityRuntime.currentGame.value
+    // cAmSX3: friends are hidden for arcade games, which have no PSN, friends or remote play.
+    val arcade = game?.let { com.armsx3.cabinet.CamGames.isCam(it) } == true
+    Box(Modifier.fillMaxWidth().height(com.armsx3.cabinet.MarqueeHeight)) {
+        com.armsx3.cabinet.LedMarquee(
+            text = game?.displayTitle(false) ?: "PlayStation 3",
+            modifier = Modifier.fillMaxSize(),
+            start = start,
+            end = if (arcade) 178.dp else 230.dp,
+            game = game,
         )
-        fun seg(x1: Float, y1: Float, x2: Float, y2: Float) =
-            drawLine(color, o(x1, y1), o(x2, y2), 2f * u, androidx.compose.ui.graphics.StrokeCap.Round)
-        fun path(block: androidx.compose.ui.graphics.Path.() -> Unit) = androidx.compose.ui.graphics.Path().apply(block)
-        fun rect(x: Float, y: Float, w: Float, h: Float, r: Float) = drawRoundRect(
-            color, o(x, y), androidx.compose.ui.geometry.Size(w * u, h * u),
-            androidx.compose.ui.geometry.CornerRadius(r * u), style = line,
-        )
-        when (tab) {
-            EmulationMenuTab.Session -> { seg(4f, 6f, 20f, 6f); seg(4f, 12f, 20f, 12f); seg(4f, 18f, 20f, 18f) }
-            EmulationMenuTab.Graphics -> { rect(3f, 4f, 18f, 12f, 2f); seg(12f, 16f, 12f, 20f); seg(8f, 20f, 16f, 20f) }
-            EmulationMenuTab.Fixes -> {
-                // Wrench: an open jaw at the top right, handle down to the bottom left.
-                drawArc(color, 200f, 290f, false, o(12f, 3f), androidx.compose.ui.geometry.Size(9f * u, 9f * u), style = line)
-                seg(13.4f, 10.6f, 4.5f, 19.5f)
-            }
-            EmulationMenuTab.Performance -> drawPath(
-                path { moveTo(13.5f * u, 2f * u); lineTo(5f * u, 13.5f * u); lineTo(11f * u, 13.5f * u)
-                    lineTo(10f * u, 22f * u); lineTo(19f * u, 10f * u); lineTo(13f * u, 10f * u); close() },
-                color,
-            )
-            EmulationMenuTab.Controls -> {
-                rect(2f, 7f, 20f, 11f, 5.5f)
-                seg(7f, 10.5f, 7f, 14.5f); seg(5f, 12.5f, 9f, 12.5f)
-                drawCircle(color, 1.3f * u, o(15.5f, 11f)); drawCircle(color, 1.3f * u, o(18f, 13.8f))
-            }
-            EmulationMenuTab.Options -> {
-                for (i in 0 until 8) {
-                    val a = Math.toRadians(i * 45.0)
-                    val c = kotlin.math.cos(a).toFloat(); val s = kotlin.math.sin(a).toFloat()
-                    drawLine(color, o(12f + 6.5f * c, 12f + 6.5f * s), o(12f + 9.5f * c, 12f + 9.5f * s), 3f * u, androidx.compose.ui.graphics.StrokeCap.Round)
-                }
-                drawCircle(color, 6.5f * u, o(12f, 12f), style = line)
-                drawCircle(color, 2.5f * u, o(12f, 12f), style = line)
-            }
-            EmulationMenuTab.Achievements, EmulationMenuTab.Trophies -> {
-                drawPath(path { moveTo(6f * u, 3f * u); lineTo(18f * u, 3f * u); lineTo(18f * u, 9f * u)
-                    cubicTo(18f * u, 13f * u, 15f * u, 15f * u, 12f * u, 15f * u)
-                    cubicTo(9f * u, 15f * u, 6f * u, 13f * u, 6f * u, 9f * u); close() }, color, style = line)
-                drawArc(color, 90f, 180f, false, o(2.5f, 4.5f), androidx.compose.ui.geometry.Size(4f * u, 5f * u), style = line)
-                drawArc(color, 270f, 180f, false, o(17.5f, 4.5f), androidx.compose.ui.geometry.Size(4f * u, 5f * u), style = line)
-                seg(12f, 15f, 12f, 19f); seg(8f, 21f, 16f, 21f)
+        Row(
+            Modifier.align(Alignment.CenterEnd).padding(end = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            // A readout, not a stop for the pad.
+            Box(
+                Modifier.height(36.dp).drawBehind { drawPath(com.armsx3.cabinet.slab(0f, 0f, size.width, size.height, size.height * com.armsx3.cabinet.LEAN), Color(0xFF1D1D21)) }
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center,
+            ) { com.armsx2.ui.common.LibraryStatusCluster(Modifier) }
+            // Hide the menu to see the game behind it, still paused, for text that leaves the screen
+            // too quickly to read any other way.
+            HeaderAction("menu.peek", str("menu.peek"), onPeek) { PeekGlyph(Color.White, Modifier.size(22.dp)) }
+            if (!arcade) HeaderAction("menu.friends", str("friends.title"), onOpenFriends) {
+                com.armsx2.ui.friends.FriendsGlyphWithBadge(color = Color.White, glyphSize = 17.sp)
             }
         }
     }
 }
 
 @Composable
-private fun MenuHeader(
-    compact: Boolean,
-    hardcore: Boolean,
-    richPresence: String,
-    gameCRC: String,
-    onOpenFriends: () -> Unit,
-    onPeek: () -> Unit,
+private fun HeaderAction(id: String, label: String, onClick: () -> Unit, content: @Composable () -> Unit) {
+    val lit = com.armsx3.cabinet.isLit(id)
+    Box(
+        Modifier
+            .controllerFocusable(id, onConfirm = onClick)
+            .size(48.dp, 36.dp)
+            .semantics { contentDescription = label }
+            .drawBehind {
+                drawPath(
+                    com.armsx3.cabinet.slab(0f, 0f, size.width, size.height, size.height * com.armsx3.cabinet.LEAN),
+                    if (lit) com.armsx3.cabinet.CamRed else Color(0xFF1D1D21),
+                )
+            }
+            .clickable(interactionSource = null, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
+/**
+ * The tabs, as leaning words stepping along the panel's slanted edge. [slant] is how far the edge runs
+ * in from top to bottom of the panel, [height] the panel's height.
+ */
+@Composable
+private fun MenuRack(
+    selected: EmulationMenuTab,
+    slant: androidx.compose.ui.unit.Dp,
+    height: androidx.compose.ui.unit.Dp,
+    width: androidx.compose.ui.unit.Dp,
+    fontSize: androidx.compose.ui.unit.TextUnit,
+    onSelect: (EmulationMenuTab) -> Unit,
 ) {
-    val game = MainActivityRuntime.currentGame.value
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = if (compact) 12.dp else 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (game != null) {
-            GameCoverArt(game, Modifier.width(if (compact) 38.dp else 44.dp).height(if (compact) 52.dp else 60.dp))
-            Spacer(Modifier.width(11.dp))
-        }
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    game?.title ?: "PlayStation 3",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (hardcore) {
-                    Spacer(Modifier.width(8.dp))
-                    HardcoreBadge()
-                }
-                // File-type chip after the HC badge (ISO / CHD / …), mirroring the library
-                // list view so the pause/RA header shows the same at-a-glance file info.
-                game?.let { g ->
-                    Spacer(Modifier.width(6.dp))
-                    com.armsx2.ui.common.StatusChip(g.extension.ifBlank { g.platform.key.uppercase() })
-                }
-            }
-            // Serial and CRC together: a PNACH is named <SERIAL>_<CRC>.pnach, so the two values
-            // needed to name one should not live on separate screens.
-            //
-            // The live VM CRC is preferred but cannot be relied on: for ISO boots the core hands
-            // ELFLoadingOnCPUThread an empty path, so UpdateELFInfo takes its failure branch and
-            // leaves s_current_crc at 0 — the emulog shows the loader computing the real CRC and
-            // the VM then reporting 00000000. When that happens, identify the image instead, which
-            // is the same path the Info tab and the library's long-press sheet already take.
-            val resolvedCRC by androidx.compose.runtime.produceState(gameCRC, gameCRC, game?.uri) {
-                value = gameCRC.ifBlank {
-                    game?.uri?.let { com.armsx2.DiscIdentity.resolve(it, game.serial) }.orEmpty()
-                }
-            }
-            val identity = buildList {
-                game?.serial?.takeIf { it.isNotBlank() }?.let(::add)
-                resolvedCRC.takeIf { it.isNotBlank() }?.let { add("CRC $it") }
-            }.joinToString("  ·  ")
-            if (identity.isNotBlank()) {
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    identity,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            // RetroAchievements rich presence — the live "what you're doing" line
-            // (e.g. "Pooh & Piglet are in a Scaring Contest"). Restored from the old UI.
-            if (richPresence.isNotBlank()) {
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    richPresence,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-
-        // Clock + battery, same cluster as the library toolbar. Worth having here specifically:
-        // this menu is what you open mid-session on a handheld, so it's exactly when you want to
-        // know the time and how much charge is left. Not controllerFocusable — it's a readout.
-        Spacer(Modifier.width(8.dp))
-        com.armsx2.ui.common.LibraryStatusCluster(
-            Modifier.align(Alignment.CenterVertically),
-        )
-
-        // Hide the menu to see the game behind it, still paused, for text that leaves the screen
-        // too quickly to read any other way.
-        Spacer(Modifier.width(8.dp))
-        val peekLabel = str("menu.peek")
-        Surface(
-            onClick = onPeek,
-            modifier = Modifier
-                .controllerFocusable("menu.peek", RoundedCornerShape(14.dp), onConfirm = onPeek)
-                .semantics { contentDescription = peekLabel },
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
-        ) {
-            Box(Modifier.padding(horizontal = 11.dp, vertical = 9.dp)) {
-                PeekGlyph(MaterialTheme.colorScheme.onSurface, Modifier.size(24.dp))
-            }
-        }
-
-        // Friends, in the header where it is always visible, with the online count on it. Shown
-        // even where Discord is not available: remote play hosting lives behind it too, and
-        // hosting does not need Discord. The Discord parts inside hide themselves there.
-        // cAmSX3: hidden for arcade games, which have no PSN, friends or remote play.
-        val arcadeGame = game?.let { com.armsx3.cabinet.CamGames.isCam(it) } == true
-        if (!arcadeGame) Spacer(Modifier.width(8.dp))
-        if (!arcadeGame) Surface(
-            onClick = onOpenFriends,
-            modifier = Modifier.controllerFocusable(
-                "menu.friends",
-                RoundedCornerShape(14.dp),
-                onConfirm = onOpenFriends,
-            ),
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
-        ) {
-            Box(Modifier.padding(horizontal = 11.dp, vertical = 9.dp)) {
-                com.armsx2.ui.friends.FriendsGlyphWithBadge(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    glyphSize = 19.sp,
-                )
-            }
+    val tabs = EmulationMenuTab.visible
+    val top = 14.dp
+    // The pad is on the rack until it goes into the page; under touch the slab says which page this is.
+    val slab = !EmulationMenuInputController.inContent.value || !com.armsx2.ui.common.PadInput.active.value
+    Column(Modifier.width(width).fillMaxHeight().padding(top = top)) {
+        tabs.forEachIndexed { i, tab ->
+            val y = com.armsx3.cabinet.MarqueeHeight + top + com.armsx3.cabinet.RackWordHeight * i
+            com.armsx3.cabinet.RackWord(
+                text = str(tab.titleKey),
+                current = tab == selected,
+                slab = slab,
+                onTap = { onSelect(tab) },
+                mirrored = true,
+                fontSize = fontSize,
+                start = 30.dp,
+                modifier = Modifier.padding(start = slant * (y / height)),
+            )
         }
     }
 }
@@ -1064,7 +826,7 @@ private fun SessionPane(state: EmulationMenuUiState, viewModel: EmulationMenuVie
                 val first = offset
                 offset += run.size
                 androidx.compose.runtime.key("run:${run.first().key}") {
-                    ActionGrid(run, selected = state.selectedAction, onSelect = viewModel::selectAction, indexOffset = first)
+                    ActionGrid(run, onSelect = viewModel::selectAction, indexOffset = first)
                     if (discKey != null && run.any { it.key == discKey }) DiscSection(viewModel, discCard == true)
                 }
             } else {
@@ -1564,7 +1326,7 @@ private fun PerformancePane(state: EmulationMenuUiState, viewModel: EmulationMen
             Text(
                 if (settings.frameLimitEnable) str("common.on") else str("setup.toggle.off"),
                 modifier = Modifier.weight(1f),
-                color = MaterialTheme.colorScheme.primary,
+                color = androidx.compose.ui.graphics.Color.White,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
             )
@@ -1996,7 +1758,7 @@ private fun TrophiesPane(viewModel: EmulationMenuViewModel) {
 
     CompactAction(
         str("trophies.viewTrophies"),
-        "🏆",
+        "\u2605",
         Modifier.fillMaxWidth(),
         viewModel::openTrophies,
     )
@@ -2078,7 +1840,7 @@ private fun InGameAchievementRow(item: AchievementItem) {
                 Text(item.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(item.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (item.progress.isNotBlank()) {
-                    Text(item.progress, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    Text(item.progress, style = MaterialTheme.typography.labelSmall, color = androidx.compose.ui.graphics.Color.White)
                 }
             }
             Spacer(Modifier.width(8.dp))
@@ -2098,20 +1860,6 @@ private fun InGameAchievementRow(item: AchievementItem) {
     }
 }
 
-@Composable
-private fun HardcoreBadge() {
-    // Firebrick red to match the old UI's hardcore pill (theme Danger reads pink here).
-    Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFFB22222)) {
-        Text(
-            "HC",
-            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-            color = Color.White,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-        )
-    }
-}
-
 private data class MenuAction(
     val title: String,
     val detail: String,
@@ -2125,51 +1873,60 @@ private data class MenuAction(
 @Composable
 // [indexOffset]: where this run starts among all the tab's actions, the index selectedAction counts in.
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-private fun ActionGrid(actions: List<MenuAction>, selected: Int, onSelect: (Int) -> Unit, indexOffset: Int = 0) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        actions.forEachIndexed { i, item -> androidx.compose.runtime.key(item.key) {
-            val index = indexOffset + i
-            val active = index == selected
-            val run = { onSelect(index); item.action() }
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
+private fun ActionGrid(actions: List<MenuAction>, onSelect: (Int) -> Unit, indexOffset: Int = 0) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        actions.withIndex().chunked(3).forEach { row ->
+            Row(Modifier.fillMaxWidth()) {
+                row.forEach { (i, item) -> androidx.compose.runtime.key(item.key) {
                     // By key, not position: the player can reorder this tab.
-                    .controllerFocusable("pause.action.${item.key}", onConfirm = run)
-                    .clip(RoundedCornerShape(16.dp))
-                    .combinedClickable(onClick = run, onLongClick = { SessionOrder.startArranging() }),
-                shape = RoundedCornerShape(16.dp),
-                color = if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
-                border = BorderStroke(
-                    1.dp,
-                    if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)
-                    else MaterialTheme.colorScheme.outline.copy(alpha = 0.34f),
-                ),
-            ) {
-                Row(Modifier.padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        item.glyph,
-                        color = item.accent ?: MaterialTheme.colorScheme.primary,
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.width(30.dp),
+                    val id = "pause.action.${item.key}"
+                    val lit = com.armsx3.cabinet.isLit(id)
+                    val run = { onSelect(indexOffset + i); item.action() }
+                    // The one the pad is on opens, as the games do on the home screen.
+                    val open by androidx.compose.animation.core.animateFloatAsState(
+                        if (lit) 1.32f else 1f,
+                        androidx.compose.animation.core.spring(dampingRatio = 0.66f, stiffness = 420f),
+                        label = "action",
                     )
-                    Column(Modifier.weight(1f)) {
-                        Text(item.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        if (item.detail.isNotBlank()) {
-                            Text(
-                                item.detail,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                    Column(
+                        Modifier
+                            .weight(open)
+                            .height(78.dp)
+                            .controllerFocusable(id, onConfirm = run, ring = false)
+                            .drawBehind {
+                                val lean = size.height * com.armsx3.cabinet.LEAN
+                                val w = size.width + lean * 0.72f
+                                drawPath(
+                                    com.armsx3.cabinet.slab(0f, 0f, w.coerceAtMost(size.width + lean), size.height, lean),
+                                    if (lit) com.armsx3.cabinet.CamRed else Color.White.copy(alpha = 0.075f),
+                                )
+                            }
+                            .combinedClickable(
+                                interactionSource = null,
+                                indication = null,
+                                onClick = run,
+                                onLongClick = { SessionOrder.startArranging() },
                             )
-                        }
+                            .padding(start = 24.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                        verticalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(item.glyph, color = Color.White.copy(alpha = if (lit) 1f else 0.6f), fontSize = 17.sp, lineHeight = 20.sp)
+                        Text(
+                            item.title.uppercase(),
+                            color = Color.White,
+                            fontSize = 17.sp,
+                            lineHeight = 20.sp,
+                            style = com.armsx3.cabinet.Leaning,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
-                }
+                } }
+                // The last blade's slant needs somewhere to go.
+                Spacer(Modifier.width(12.dp))
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
-        } }
+        }
     }
 }
 
@@ -2408,7 +2165,7 @@ private fun ArrangeRow(key: String, glyph: String, title: String) {
         Row(Modifier.padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 glyph,
-                color = MaterialTheme.colorScheme.primary,
+                color = androidx.compose.ui.graphics.Color.White,
                 fontSize = 19.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.width(30.dp),
@@ -2441,26 +2198,15 @@ internal fun SectionCard(
         com.armsx2.ui.xmb.XmbCollectedSection(c, "p${androidx.compose.runtime.currentCompositeKeyHash}", title) { Column { content() } }
         return
     }
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(17.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.34f)),
-    ) {
-        Column(Modifier.padding(13.dp)) {
-            val latestLongPress by androidx.compose.runtime.rememberUpdatedState(onTitleLongPress)
-            Text(
-                title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                modifier = if (onTitleLongPress == null) Modifier
-                else Modifier.fillMaxWidth().pointerInput(Unit) {
-                    detectTapGestures(onLongPress = { latestLongPress?.invoke() })
-                },
-            )
-            Spacer(Modifier.height(8.dp))
-            content()
-        }
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        val latestLongPress by androidx.compose.runtime.rememberUpdatedState(onTitleLongPress)
+        com.armsx3.cabinet.CabHeading(
+            title,
+            (if (onTitleLongPress == null) Modifier
+            else Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { latestLongPress?.invoke() }) })
+                .padding(start = 14.dp, end = 20.dp, bottom = 5.dp),
+        )
+        content()
     }
 }
 
@@ -2476,9 +2222,13 @@ internal fun <T> HorizontalOptions(
         xmbPauseChoice(c, title, options, selected, onSelect)
         return
     }
-    SectionCard(title) {
-        HorizontalOptionRow(options, selected, keyPrefix = title, onSelect = onSelect)
-    }
+    com.armsx2.ui.settings.SegmentedRow(
+        label = title,
+        options = options.map { it.second },
+        selectedIndex = options.indexOfFirst { it.first == selected },
+        controllerKey = "pause.$title",
+        onChange = { i -> options.getOrNull(i)?.let { onSelect(it.first) } },
+    )
 }
 
 /** A row of chips in the in-game XMB: a setting whose choices are the chips. */
@@ -2520,7 +2270,7 @@ private fun FramerateSlider(title: String, value: Float, onValue: (Float) -> Uni
             ),
         ) {
             val label = if (value % 1f == 0f) "${value.toInt()} Hz" else "%.2f Hz".format(value)
-            Text(label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            Text(label, style = MaterialTheme.typography.titleMedium, color = androidx.compose.ui.graphics.Color.White)
             Slider(
                 value = value.coerceIn(20f, 120f),
                 onValueChange = { onValue(canonicalFramerate(Math.round(it))) },
@@ -2566,26 +2316,7 @@ private fun <T> HorizontalOptionRow(
 
 @Composable
 private fun OptionChip(label: String, selected: Boolean, controllerId: String? = null, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.controllerFocusable(controllerId, RoundedCornerShape(12.dp), onConfirm = onClick),
-        shape = RoundedCornerShape(12.dp),
-        color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.17f)
-        else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            1.dp,
-            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.38f),
-        ),
-    ) {
-        Text(
-            label,
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            maxLines = 2,
-        )
-    }
+    com.armsx3.cabinet.CabChoice(label, selected, onClick, Modifier.controllerFocusable(controllerId, onConfirm = onClick))
 }
 
 @Composable
@@ -2611,45 +2342,23 @@ internal fun MenuSwitchRow(
         )
         return
     }
-    Surface(
-        onClick = { if (enabled) onCheckedChange(!checked) },
-        modifier = Modifier
-            .fillMaxWidth()
-            .controllerFocusable(
-                "pause.switch.$title",
-                onConfirm = { if (enabled) onCheckedChange(!checked) },
-                onLeft = { if (enabled) onCheckedChange(false) },
-                onRight = { if (enabled) onCheckedChange(true) },
-            ),
+    val id = "pause.switch.$title"
+    com.armsx3.cabinet.CabRow(
+        label = title,
+        id = id,
+        description = description,
+        descriptionLines = 3,
         enabled = enabled,
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (enabled) 0.42f else 0.24f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.34f)),
-    ) {
-        Row(
-            Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                )
-                if (description != null) {
-                    Text(
-                        description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 3,
-                    )
-                }
-            }
-            Spacer(Modifier.width(10.dp))
-            Switch(checked = checked, onCheckedChange = if (enabled) onCheckedChange else null)
-        }
-    }
+        onClick = { onCheckedChange(!checked) },
+        modifier = Modifier.controllerFocusable(
+            id,
+            info = description?.let { title to it },
+            onConfirm = { if (enabled) onCheckedChange(!checked) },
+            onLeft = { if (enabled) onCheckedChange(false) },
+            onRight = { if (enabled) onCheckedChange(true) },
+        ),
+        trailing = { com.armsx3.cabinet.CabSwitch(checked, if (enabled) onCheckedChange else null) },
+    )
 }
 
 /** A row that just does something when you tap it. MenuSwitchRow and MenuCycleRow both carry
@@ -2668,32 +2377,16 @@ private fun MenuButtonRow(
         )
         return
     }
-    Surface(
+    val id = "pause.button.$title"
+    com.armsx3.cabinet.CabRow(
+        label = title,
+        id = id,
+        description = description,
+        descriptionLines = 4,
         onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .controllerFocusable("pause.button.$title", onConfirm = onClick),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.34f)),
-    ) {
-        Row(
-            Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2)
-                Text(
-                    description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 4,
-                )
-            }
-            Spacer(Modifier.width(10.dp))
-            Text(glyph, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-        }
-    }
+        modifier = Modifier.controllerFocusable(id, onConfirm = onClick),
+        trailing = { com.armsx3.cabinet.RowValue(glyph) },
+    )
 }
 
 /** Label + current value, cycled in place: tap/confirm and Right advance, Left steps back.
@@ -2713,39 +2406,18 @@ private fun MenuCycleRow(
         )
         return
     }
-    Surface(
+    val id = "pause.cycle.$title"
+    com.armsx3.cabinet.CabRow(
+        label = title,
+        id = id,
         onClick = { onStep(1) },
-        modifier = Modifier
-            .fillMaxWidth()
-            .controllerFocusable(
-                "pause.cycle.$title",
-                onConfirm = { onStep(1) },
-                onLeft = { onStep(-1) },
-                onRight = { onStep(1) },
-            ),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.34f)),
-    ) {
-        Row(
-            Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                title,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-            )
-            Spacer(Modifier.width(10.dp))
-            Text(
-                valueLabel,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
-    }
+        modifier = Modifier.controllerFocusable(id, onConfirm = { onStep(1) }, onLeft = { onStep(-1) }, onRight = { onStep(1) }),
+        trailing = {
+            com.armsx3.cabinet.StepMark("\u2039") { onStep(-1) }
+            com.armsx3.cabinet.RowValue(valueLabel)
+            com.armsx3.cabinet.StepMark("\u203A") { onStep(1) }
+        },
+    )
 }
 
 @Composable
@@ -2754,21 +2426,15 @@ internal fun CompactAction(title: String, glyph: String, modifier: Modifier, onC
         com.armsx2.ui.xmb.XmbCollected(c, com.armsx2.ui.xmb.XmbNode.Action("p${androidx.compose.runtime.currentCompositeKeyHash}", title, c.icon) { onClick() })
         return
     }
-    Surface(
-        onClick = onClick,
-        modifier = modifier.controllerFocusable("pause.compact.$title", onConfirm = onClick),
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.42f)),
-    ) {
-        Row(
-            Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(glyph, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-            Text(title, style = MaterialTheme.typography.labelLarge, maxLines = 2)
-        }
+    val id = "pause.compact.$title"
+    Box(modifier) {
+        com.armsx3.cabinet.CabRow(
+            label = title,
+            id = id,
+            onClick = onClick,
+            modifier = Modifier.controllerFocusable(id, onConfirm = onClick),
+            trailing = { com.armsx3.cabinet.RowValue("\u203A") },
+        )
     }
 }
 

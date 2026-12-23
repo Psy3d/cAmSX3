@@ -40,6 +40,10 @@ object ControllerSkinStore {
     /** Set once [migrateToBundledDefault] has run, so it never second-guesses a later choice. */
     private const val KEY_MIGRATED_DEFAULT = "skin.migrated.armsx3default"
 
+    /** cAmSX3: set once installs on the old automatic default have been moved to the app's own skin. */
+    private const val KEY_MIGRATED_CAMSX3 = "skin.migrated.camsx3default"
+    private const val OLD_DEFAULT_SKIN_ID = "builtin:armsx3_textured"
+
     /** RESOLVED skin id for what's on screen now, or null = built-in. Backed state so
      *  the overlay recomposes when it changes.
      *
@@ -54,8 +58,6 @@ object ControllerSkinStore {
      *  Kept so the Skins tab can tell "this game uses the global skin" from "this game
      *  is pinned to the same skin the global happens to be". */
     val activeSerial = mutableStateOf<String?>(null)
-
-    private fun idOrNull(raw: String?): String? = if (raw == null || raw == NONE) null else raw
 
     /**
      * Stored value to the skin actually shown. The one place the default lives, because
@@ -111,7 +113,8 @@ object ControllerSkinStore {
         val raw = if (eff != null && hasGameOverride(eff))
             MainActivityRuntime.prefs.getString(KEY_ACTIVE_GAME_PREFIX + eff, null)
         else MainActivityRuntime.prefs.getString(KEY_ACTIVE, null)
-        return idOrNull(raw)
+        // As the pad resolves it: nothing stored (or a skin since deleted) is the default.
+        return resolveRaw(ctx, raw)
     }
 
     /** Drop [serial]'s override so it follows the global skin again. */
@@ -121,6 +124,9 @@ object ControllerSkinStore {
         applyForSerial(ctx, serial)
     }
 
+    /** Suffix of the key for a button's held-down art. */
+    const val PRESSED = "_pressed"
+
     /** Logical button key -> filename inside a skin folder (iOS scheme). The face /
      *  shoulder / system / d-pad buttons use `ic_controller_<key>_button.png`; the
      *  analog ring + thumb drop the `_button` suffix. */
@@ -129,7 +135,12 @@ object ControllerSkinStore {
             "cross", "circle", "square", "triangle",
             "l1", "l2", "l3", "r1", "r2", "r3",
             "start", "select", "up", "down", "left", "right",
-        )) put(k, "ic_controller_${k}_button.png")
+            "macro1", "macro2", "macro3", "macro4",
+        )) {
+            put(k, "ic_controller_${k}_button.png")
+            // Optional art for the button held down. Without it the resting art is shrunk and darkened.
+            put("$k$PRESSED", "ic_controller_${k}_button_pressed.png")
+        }
         put("analog_base", "ic_controller_analog_base.png")
         put("analog_stick", "ic_controller_analog_stick.png")
         // Per-side stick art. Packs that draw the two sticks differently (an "L"/"R"
@@ -147,7 +158,6 @@ object ControllerSkinStore {
         // buttons were stuck with the generic M1-M4 artwork because there was no skin slot for
         // them. Reported by David, who reasonably tried "ic_controller_m1_button.png" and got
         // silence. Both spellings are accepted below.
-        for (i in 1..4) put("macro$i", "ic_controller_macro${i}_button.png")
     }
 
     /** Spellings people actually ship, mapped to the canonical key. */
@@ -168,18 +178,19 @@ object ControllerSkinStore {
         if (n.startsWith("._") || !n.endsWith(".png")) return null
         // Note the d-pad's own "left"/"right" keys are distinct from the sticks'
         // "analog_stick_left"/"analog_stick_right" — the prefix keeps them apart.
-        val core = n.removeSuffix(".png").removePrefix("ic_controller_").removeSuffix("_button")
-        val canonical = FILE_ALIASES[core] ?: core
+        val stem = n.removeSuffix(".png").removePrefix("ic_controller_")
+        val core = stem.removeSuffix(PRESSED).removeSuffix("_button")
+        val canonical = (FILE_ALIASES[core] ?: core) + if (stem.endsWith(PRESSED)) PRESSED else ""
         return if (FILE.containsKey(canonical)) canonical else null
     }
 
     // Import caps (generous but bounded — phone storage).
     //
-    // Must stay ABOVE the number of keys in FILE, with headroom. There are 28 (16 buttons, 8
-    // analog, 4 macro) and this used to sit at 24, so a complete pack would have had its last
+    // Must stay ABOVE the number of keys in FILE, with headroom. There are 48 (16 buttons
+    // and 4 macros, each with held-down art, and 8 analog) and this used to sit at 24, so a complete pack would have had its last
     // few images dropped on import with no error — the images simply would not appear. Adding a
     // skin slot means checking this number.
-    private const val MAX_IMAGES = 40
+    private const val MAX_IMAGES = 64
     private const val MAX_IMAGE_BYTES = 8L * 1024 * 1024
 
     private fun root(ctx: Context): File = File(ctx.filesDir, "controllerskins").apply { mkdirs() }
@@ -207,9 +218,21 @@ object ControllerSkinStore {
             .apply()
     }
 
+    /** cAmSX3: whoever never picked a skin was stored on the old default. Move those to the app's own, once. */
+    private fun migrateToOwnSkin() {
+        val prefs = MainActivityRuntime.prefs
+        if (prefs.getBoolean(KEY_MIGRATED_CAMSX3, false)) return
+        val raw = prefs.getString(KEY_ACTIVE, null)
+        prefs.edit()
+            .putBoolean(KEY_MIGRATED_CAMSX3, true)
+            .apply { if (raw == null || raw == OLD_DEFAULT_SKIN_ID) putString(KEY_ACTIVE, DEFAULT_SKIN_ID) }
+            .apply()
+    }
+
     private fun ensureLoaded(ctx: Context) {
         if (loaded) return
         migrateToBundledDefault()
+        migrateToOwnSkin()
         activeSkinId.value = resolveRaw(ctx, MainActivityRuntime.prefs.getString(KEY_ACTIVE, null))
         loaded = true
     }
@@ -235,6 +258,8 @@ object ControllerSkinStore {
         val author: String = "",
     )
     val BUILTIN: List<BuiltinSkin> = listOf(
+        // Drawn by tools/make-camsx3-skin.ps1.
+        BuiltinSkin("builtin:camsx3", "cAmSX3", "controller_skins/camsx3"),
         BuiltinSkin("builtin:armsx3_textured", "ARMSX3 Textured", "controller_skins/armsx3_textured", "bagas"),
         BuiltinSkin("builtin:armsx1", "ARMSX1", "controller_skins/armsx1", "bagas"),
         BuiltinSkin("builtin:nethersx2", "NetherSX2", "controller_skins/nethersx2"),
@@ -245,12 +270,12 @@ object ControllerSkinStore {
      * What a fresh install gets, and what "no saved choice" resolves to.
      *
      * Null used to mean the built-in ARMSX2 drawables and was also the default, so the two were
-     * the same thing and nothing had to say which. They are separate now: ARMSX3 Textured is the
+     * the same thing and nothing had to say which. They are separate now: cAmSX3's own is the
      * default, ARMSX2 is still reachable as its own choice, and null still means the drawables.
      * Anyone who had already picked a skin keeps it, because this only fills in the absence of a
      * stored value rather than rewriting one.
      */
-    const val DEFAULT_SKIN_ID = "builtin:armsx3_textured"
+    const val DEFAULT_SKIN_ID = "builtin:camsx3"
     private fun builtinFor(id: String?): BuiltinSkin? = BUILTIN.firstOrNull { it.id == id }
 
     /** Imported skins that have at least one recognized image. */

@@ -7,8 +7,8 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
+import com.armsx3.cabinet.CabShape as RoundedCornerShape
+import com.armsx3.cabinet.CabSurface as Surface
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -355,7 +355,7 @@ private fun CaptureList(layer: String, captures: List<File>) {
                         onConfirm = { DevTools.delete(file) },
                     )
                 }
-                androidx.compose.material3.TextButton(
+                com.armsx3.cabinet.CabTextButton(
                     onClick = delete,
                     modifier = Modifier
                         .padding(end = 4.dp)
