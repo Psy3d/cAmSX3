@@ -846,7 +846,7 @@
  "perf.ps3cpu.title": "PS3-CPU",
  "perf.savestateCompatible.description": "Erforderlich, damit Speicherstände überhaupt funktionieren: Beim Speichern muss jede SPU irgendwo angehalten werden, wo sie ausgeschrieben werden kann, und ohne dies schlägt dies bei jedem Spiel mit laufender SPU-Arbeit fehl. Kostet SPU-Leistung, während es eingeschaltet ist, und jeder Speicherstand ist ungefähr 500 MB bis 3 GB groß, sodass einige davon Ihren Speicher füllen.",
  "perf.savestateCompatible.label": "Speicherstände zulassen (kompatibler Savestate-Modus)",
- "perf.scheduler.description": "Wie PPU- und SPU-Threads auf CPU-Kernen platziert werden. „Betriebssystem“ überlässt Android die Entscheidung und ist die sichere Standardeinstellung. Die beiden RPCS3-Scheduler heften die Arbeit an bestimmte Kerne und können auf big.LITTLE-Handhelds hilfreich sein, bei denen das Betriebssystem ständig Threads aus dem schnellen Cluster migriert. Probieren Sie sie aus, wenn die Leistung inkonsistent und nicht nur niedrig ist. Gilt beim nächsten Start.",
+ "perf.scheduler.description": "Wie PPU- und SPU-Threads auf CPU-Kernen platziert werden. „Betriebssystem“ überlässt Android die Entscheidung. Die beiden RPCS3-Scheduler heften die Arbeit an bestimmte Kerne und können auf big.LITTLE-Handhelds hilfreich sein, bei denen das Betriebssystem ständig Threads aus dem schnellen Cluster migriert. Probieren Sie sie aus, wenn die Leistung inkonsistent und nicht nur niedrig ist. Gilt beim nächsten Start.",
  "perf.scheduler.label": "Thread-Planer",
  "perf.scheduler.os": "Betriebssystem",
  "perf.scheduler.rpcs3": "RPCS3-Planer",

@@ -57,6 +57,8 @@ object ConfigStore {
     private const val KEY_CAMSX3_SGSR = "config.migrated.camsx3SgsrDefault"
     // cAmSX3: one-time SGSR -> Bilinear on non-Snapdragon devices.
     private const val KEY_CAMSX3_SGSR_NON_QCOM = "config.migrated.camsx3SgsrNonQcom"
+    // cAmSX3: one-time Thread Scheduler Mode OS -> RPCS3 Scheduler (0.0.4).
+    private const val KEY_CAMSX3_SCHEDULER = "config.migrated.camsx3Scheduler"
     // One-time flip of existing saves to the new Adreno framebuffer-fetch default-on.
     // One-time seed of the (now per-game) output-scaler fields from their legacy
     // global-only prefs, so updating doesn't reset a user's display resolution.
@@ -962,6 +964,16 @@ object ConfigStore {
                 dirty = true
             }
             MainActivityRuntime.prefs.edit { putBoolean(KEY_CAMSX3_SGSR_NON_QCOM, true) }
+        }
+
+        // cAmSX3: saves on the old Thread Scheduler default (Operating System) move to RPCS3 Scheduler once, see
+        // Settings.affinityMode. The player can set it back.
+        if (!MainActivityRuntime.prefs.getBoolean(KEY_CAMSX3_SCHEDULER, false)) {
+            if (parsed.affinityMode == 0) {
+                parsed = parsed.copy(affinityMode = 1)
+                dirty = true
+            }
+            MainActivityRuntime.prefs.edit { putBoolean(KEY_CAMSX3_SCHEDULER, true) }
         }
 
         // Adreno framebuffer-fetch is now default-on. Flip existing global saves that

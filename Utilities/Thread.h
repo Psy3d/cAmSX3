@@ -348,6 +348,34 @@ public:
 	// Returns a core affinity mask. Set whether to generate the high priority set or not
 	static u64 get_affinity_mask(thread_class group);
 
+	// cAmSX3: whether get_affinity_mask is applied to the PPU, SPU and RSX threads (Thread Scheduler, or CAMSX3_PIN)
+	static bool pins_threads();
+
+	// cAmSX3: whether some cores are far slower than the fastest
+	static bool has_slow_cores();
+
+	// cAmSX3: every core but the fastest kind, for compiling. 0 when there is nothing to leave out.
+	static u64 get_compile_mask();
+
+	// Keeps a thread that compiles code, and any thread it starts, off the fastest cores while it lives
+	struct scoped_compile_cores
+	{
+		const u64 mask = get_compile_mask();
+
+		scoped_compile_cores() noexcept
+		{
+			if (mask) set_thread_affinity_mask(mask);
+		}
+
+		scoped_compile_cores(const scoped_compile_cores&) = delete;
+		scoped_compile_cores& operator=(const scoped_compile_cores&) = delete;
+
+		~scoped_compile_cores() noexcept
+		{
+			if (mask) set_thread_affinity_mask(0);
+		}
+	};
+
 	// Sets the native thread priority
 	static void set_native_priority(int priority);
 

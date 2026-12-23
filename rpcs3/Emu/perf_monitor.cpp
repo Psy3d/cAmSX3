@@ -102,7 +102,7 @@ namespace
 
 	void armsx3_restore_affinity(u64 now_us)
 	{
-		if (g_cfg.core.thread_scheduler != thread_scheduler_mode::os)
+		if (thread_ctrl::pins_threads())
 		{
 			return;
 		}

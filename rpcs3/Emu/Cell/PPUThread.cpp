@@ -5432,6 +5432,7 @@ extern void ppu_precompile(std::vector<std::string>& dir_queue, std::vector<ppu_
 	named_thread_group workers("SPRX Worker ", std::min<u32>(software_thread_limit, cpu_thread_limit), [&]
 	{
 		jit_write_guard jit_guard;
+		thread_ctrl::scoped_compile_cores compile_cores;
 
 		// Set low priority
 		thread_ctrl::scoped_priority low_prio(-1);
@@ -7221,6 +7222,7 @@ bool ppu_initialize(const ppu_module<lv2_obj>& info, bool check_only, u64 file_s
 			{
 				// Set low priority
 				thread_ctrl::scoped_priority low_prio(-1);
+				thread_ctrl::scoped_compile_cores compile_cores;
 
 #if defined(__APPLE__) && !TARGET_OS_IPHONE && !defined(ARCH_ARM64)
 				pthread_jit_write_protect_np(false);

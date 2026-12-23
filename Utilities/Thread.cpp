@@ -5334,6 +5334,69 @@ void thread_ctrl::detect_cpu_layout()
 	}
 }
 
+// CAMSX3_PIN=0/1 in driver_env.txt overrides Thread Scheduler, for A/B runs. Other placements were slower in TTT2U fights on a
+// Snapdragon 8 Gen 2 (2026-12-24, against ~36 fps): the RSX thread alone on the fastest core 30, the PPU threads alone there 38.
+bool thread_ctrl::pins_threads()
+{
+	static const char* const s_pin = std::getenv("CAMSX3_PIN");
+	return s_pin && *s_pin ? *s_pin != '0' : g_cfg.core.thread_scheduler != thread_scheduler_mode::os;
+}
+
+// Whether some cores are far slower than the fastest (a big.LITTLE chip such as the Snapdragon 8 Gen 2; not the 8 Elite)
+bool thread_ctrl::has_slow_cores()
+{
+#if defined(__ANDROID__) && defined(ARCH_ARM64)
+	static const bool s_slow = []()
+	{
+		const auto& caps = get_arm_core_capacities();
+		const u32 highest = *std::max_element(caps.begin(), caps.end());
+		return std::any_of(caps.begin(), caps.end(), [&](u32 cap) { return cap && cap < highest * 3 / 4; });
+	}();
+
+	return s_slow;
+#else
+	return false;
+#endif
+}
+
+// Compiling runs a core flat out for a minute or more, and on the fastest core that is what makes a handheld hot: a
+// Snapdragon 8 Gen 2 (12-23) reached 90-95 C in 12-20 s of a first launch, always on its one X3 core. The others do the same
+// work with less heat, and in play the fastest core stays free for the game. Only on chips with slow cores until it is tested
+// on others; CAMSX3_COMPILE_COOL=1/0 (driver_env.txt) forces it on or off.
+u64 thread_ctrl::get_compile_mask()
+{
+#if defined(__ANDROID__) && defined(ARCH_ARM64)
+	static const u64 s_mask = []() -> u64
+	{
+		const char* v = std::getenv("CAMSX3_COMPILE_COOL");
+
+		if (v && *v ? *v == '0' : !has_slow_cores())
+		{
+			return 0;
+		}
+
+		const auto& caps = get_arm_core_capacities();
+		const u32 highest = *std::max_element(caps.begin(), caps.end());
+		u64 mask = 0;
+
+		for (u32 core = 0; core < 64u; core++)
+		{
+			if (caps[core] && caps[core] < highest)
+			{
+				mask |= u64{1} << core;
+			}
+		}
+
+		// Fewer than 4 cores left would make the first launch much longer
+		return std::popcount(mask) >= 4 ? mask : 0;
+	}();
+
+	return s_mask;
+#else
+	return 0;
+#endif
+}
+
 u64 thread_ctrl::get_affinity_mask(thread_class group)
 {
 	detect_cpu_layout();

@@ -749,8 +749,13 @@ data class Settings(
      * reported to run better under native Linux, where no such policy applies.
      *
      * The other modes remain selectable for anyone whose device disagrees.
+     *
+     * cAmSX3: 1 by default. The above is right for a PS3 game that keeps six SPUs busy; the cAm games use about 40% of
+     * a core per SPU, so four cores hold them. Measured on the same Snapdragon 8 Gen 2 (2026-12-24, Tekken 6 BR and TTT2U
+     * fights): same frame rate, and 5 of 13 Tekken 6 BR runs reached 95 C against 5 of 5 left to the OS, whose hottest
+     * point was usually the one prime core. A chip whose cores all count as fast (Snapdragon 8 Elite) is not pinned either way.
      */
-    val affinityMode: Int = 0,
+    val affinityMode: Int = 1,
     /** EmuCore/GS FramerateNTSC — the emulated PS2 vsync rate for NTSC games
      *  (PCSX2 default 59.94). Lowering it slows the game's target rate; raising it
      *  speeds it up. Mirrors NetherSX2's "Framerate For NTSC". */

@@ -2006,7 +2006,7 @@ val EN: Map<String, String> = mapOf(
     "perf.scheduler.os" to "Operating System",
     "perf.scheduler.rpcs3" to "RPCS3 Scheduler",
     "perf.scheduler.rpcs3Alt" to "RPCS3 Alternative",
-    "perf.scheduler.description" to "How PPU and SPU threads are placed on CPU cores. \"Operating System\" lets Android decide and is the safe default. The two RPCS3 schedulers pin work to specific cores and can help on big.LITTLE handhelds where the OS keeps migrating threads off the fast cluster. Try them if performance is inconsistent rather than just low. Applies on the next boot.",
+    "perf.scheduler.description" to "How PPU and SPU threads are placed on CPU cores. \"Operating System\" lets Android decide. The two RPCS3 schedulers pin work to specific cores: on chips with fast and slow cores that keeps the games off the slow ones, and runs cooler. Applies on the next boot.",
     "renderer.orientation.landscape" to "Landscape",
     "renderer.orientation.portrait" to "Portrait",
     "renderer.precacheTexturePacks.description" to "Scans replacements at boot. Slower startup, fewer in-game hitches.",

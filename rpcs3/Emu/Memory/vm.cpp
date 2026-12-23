@@ -28,8 +28,12 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <dlfcn.h>
 #include <fcntl.h>
 #include <sys/resource.h>
+#include <csignal>
+#include <sys/syscall.h>
+#include <ucontext.h>
 #include <unistd.h>
 #endif
 
@@ -655,6 +659,174 @@ namespace vm
 			return on;
 		}
 
+		// cAmSX3: CAMSX3_WLOCK_WHY=<n> (driver_env.txt) names what the waited-on PPU was doing for n waits past 300 us, from
+		// CAMSX3_WLOCK_WHY_AFTER=<seconds> after the first such wait. The PPU gets a signal: how long it takes to answer is how
+		// long it had no core (or was in the kernel), and the handler notes the PC and the return addresses it was at.
+		// Addresses in this library are printed as offsets for llvm-symbolizer, others (recompiled code) as they are.
+		struct wlock_why_t
+		{
+			std::atomic<u32> busy{0};
+			std::atomic<u64> answered{0};
+			u64 sent = 0;
+			u32 cpu = 0;
+			u64 pcs[14]{};
+		};
+
+		wlock_why_t g_wlock_why;
+
+		void wlock_why_handler(int, siginfo_t*, void* uctx)
+		{
+			const auto& mc = static_cast<ucontext_t*>(uctx)->uc_mcontext;
+			auto& w = g_wlock_why;
+
+			if (!w.busy.load() || w.answered.load())
+			{
+				return;
+			}
+
+			std::memset(w.pcs, 0, sizeof(w.pcs));
+			w.pcs[0] = mc.pc;
+			w.pcs[1] = mc.regs[30];
+			u64 fp = mc.regs[29];
+
+			for (u32 i = 2; i < std::size(w.pcs) && fp >= mc.sp && fp - mc.sp < 0x10000 && fp % 16 == 0; i++)
+			{
+				const u64* frame = reinterpret_cast<const u64*>(fp);
+				w.pcs[i] = frame[1];
+
+				if (frame[0] <= fp)
+				{
+					break;
+				}
+
+				fp = frame[0];
+			}
+
+			w.cpu = static_cast<u32>(::sched_getcpu());
+			w.answered.store(steady_ns());
+		}
+
+		// True when this wait got the probe; finish_long_wait_probe must follow
+		bool start_long_wait_probe(u32 tid)
+		{
+			static const auto env = [](const char* name) -> s64
+			{
+				const char* value = std::getenv(name);
+				return value ? std::strtoll(value, nullptr, 10) : 0;
+			};
+
+			static std::atomic<s64> s_left = env("CAMSX3_WLOCK_WHY");
+
+			if (s_left.load(std::memory_order_relaxed) <= 0 || !tid)
+			{
+				return false;
+			}
+
+			static const u64 s_from = steady_ns() + env("CAMSX3_WLOCK_WHY_AFTER") * 1'000'000'000;
+			static const int s_signal = []
+			{
+				struct sigaction sa{};
+				sa.sa_sigaction = &wlock_why_handler;
+				sa.sa_flags = SA_SIGINFO | SA_RESTART | SA_ONSTACK;
+				::sigaction(SIGRTMAX - 3, &sa, nullptr);
+				return SIGRTMAX - 3;
+			}();
+
+			if (steady_ns() < s_from || g_wlock_why.busy.exchange(1))
+			{
+				return false;
+			}
+
+			s_left--;
+			g_wlock_why.answered = 0;
+			g_wlock_why.sent = steady_ns();
+			::syscall(__NR_tgkill, ::getpid(), tid, s_signal);
+			return true;
+		}
+
+		void finish_long_wait_probe(const cpu_thread& ppu, u32 state0, u64 t0)
+		{
+			auto& w = g_wlock_why;
+			const u64 now = steady_ns();
+
+			while (!w.answered.load() && steady_ns() - now < 2'000'000)
+			{
+				std::this_thread::yield();
+			}
+
+			if (const u64 answered = w.answered.load())
+			{
+				Dl_info self{};
+				::dladdr(reinterpret_cast<void*>(&steady_ns), &self);
+				std::string at;
+
+				for (const u64 pc : w.pcs)
+				{
+					Dl_info info{};
+
+					if (!pc)
+					{
+						continue;
+					}
+
+					if (::dladdr(reinterpret_cast<void*>(pc), &info) && info.dli_fbase)
+					{
+						const u64 off = pc - reinterpret_cast<u64>(info.dli_fbase);
+
+						if (info.dli_fbase == self.dli_fbase)
+						{
+							fmt::append(at, " +%x", off);
+						}
+						else
+						{
+							fmt::append(at, " %s", info.dli_sname ? info.dli_sname : "lib?");
+						}
+					}
+					else
+					{
+						fmt::append(at, " jit:%x", pc);
+					}
+				}
+
+				vm_log.notice("writer_lock why: PPU 0x%x pc 0x%x state 0x%x, wait %u us, answered %d us after the signal on cpu%u, at%s",
+					ppu.id, ppu.get_pc(), state0, (now - t0) / 1000, static_cast<s64>(answered - w.sent) / 1000, w.cpu, at);
+			}
+
+			w.busy = 0;
+		}
+		// cAmSX3: whether PPU threads keep the boost after they park. The boost above comes only once somebody waits. In a TTT2U
+		// fight on a Snapdragon 8 Gen 2 that was too late: the main PPU thread sat on the fastest core behind the RSX thread for
+		// milliseconds at a time, and those waits took 140-200 ms of every second. With the boost kept: 44-52 fps against 33-37
+		// (2026-12-24). Always on made Tekken 6 BR hotter for no gain, and its waits take 27-53 ms a second, so it starts at 90
+		// ms and ends below 20. Only on chips with slow cores until it is tested on others; CAMSX3_KEEP_BOOST=1/0
+		// (driver_env.txt) allows it anywhere or turns it off.
+		std::atomic<bool> g_wlock_keep_boost{false};
+
+		void update_keep_boost(f64 ms_per_s)
+		{
+			static const bool s_allowed = []
+			{
+				const char* value = std::getenv("CAMSX3_KEEP_BOOST");
+				return value && *value ? *value != '0' : thread_ctrl::has_slow_cores();
+			}();
+
+			// Called by one thread at a time, once a second at most (last_report)
+			static std::atomic<u32> s_streak{0};
+			const bool on = g_wlock_keep_boost.load(std::memory_order_relaxed);
+
+			if (!s_allowed || (on ? ms_per_s >= 20. : ms_per_s < 90.))
+			{
+				s_streak = 0;
+				return;
+			}
+
+			if (++s_streak >= (on ? 3u : 2u))
+			{
+				s_streak = 0;
+				g_wlock_keep_boost.store(!on, std::memory_order_relaxed);
+				vm_log.notice("writer_lock: PPU threads %s (long waits took %.0f ms of the last second)", on ? "no longer keep the boost" : "keep the boost", ms_per_s);
+			}
+		}
 		void report_long_waits(u64 now)
 		{
 			u64 last = g_wlock_stats.last_report.load(std::memory_order_relaxed);
@@ -692,6 +864,7 @@ namespace vm
 			}
 
 			const f64 total_ms = total / 1e6;
+			update_keep_boost(total_ms * 1e9 / (now - last));
 			const f64 sampled_ms = sampled / 1e6;
 			const f64 ran_pct = sampled ? 100. * ran / sampled : 0.;
 			const f64 queued_pct = sampled ? 100. * queued / sampled : 0.;
@@ -976,7 +1149,8 @@ namespace vm
 					const bool boost = wlock_boost(), yield = wlock_yield(), sleep = wlock_sleep();
 					u64 wait_t0 = 0, run0 = 0, queued0 = 0;
 					u32 wait_tid = 0, wait_pc0 = 0;
-					bool sched0 = false, boosted = false, boost_skipped = false, slept = false;
+					bool sched0 = false, boosted = false, boost_skipped = false, slept = false, explained = false, probed = false;
+					u32 why_state = 0;
 #endif
 
 					for (u64 spins = 0; !(ptr->state & cpu_flag::wait); spins++)
@@ -1004,6 +1178,11 @@ namespace vm
 								if (!errno && nice == 0)
 								{
 									boosted = setpriority(PRIO_PROCESS, wait_tid, -8) == 0;
+								}
+								else if (!errno && nice == -8 && !g_wlock_keep_boost.load(std::memory_order_relaxed))
+								{
+									// Left from when the boost was kept: goes back to 0 after this wait
+									boosted = true;
 								}
 								else if (!errno)
 								{
@@ -1040,6 +1219,13 @@ namespace vm
 						// See wlock_yield and wlock_sleep.
 						if (yield && spins >= after_spins) [[unlikely]]
 						{
+							if (!explained && steady_ns() - wait_t0 >= 300'000)
+							{
+								explained = true;
+								why_state = static_cast<u32>(+ptr->state);
+								probed = start_long_wait_probe(wait_tid);
+							}
+
 							if (sleep && steady_ns() - wait_t0 >= k_wlock_sleep_after_ns)
 							{
 								slept = true;
@@ -1095,7 +1281,12 @@ namespace vm
 #ifdef ANDROID
 					if (wait_t0) [[unlikely]]
 					{
-						if (boosted)
+						if (probed)
+						{
+							finish_long_wait_probe(*ptr, why_state, wait_t0);
+						}
+
+						if (boosted && !g_wlock_keep_boost.load(std::memory_order_relaxed))
 						{
 							setpriority(PRIO_PROCESS, wait_tid, 0);
 						}

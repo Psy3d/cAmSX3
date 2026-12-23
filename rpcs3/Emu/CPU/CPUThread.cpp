@@ -17,6 +17,9 @@
 #include "util/asm.hpp"
 #include "util/sysinfo.hpp"
 #include <thread>
+#ifdef __ANDROID__
+#include <sys/resource.h>
+#endif
 #include <unordered_map>
 #include <map>
 #include <shared_mutex>
@@ -674,10 +677,19 @@ void cpu_thread::operator()()
 
 	g_tls_this_thread = this;
 
-	if (g_cfg.core.thread_scheduler != thread_scheduler_mode::os)
+	if (thread_ctrl::pins_threads())
 	{
 		thread_ctrl::set_thread_affinity_mask(thread_ctrl::get_affinity_mask(get_class()));
 	}
+
+#ifdef __ANDROID__
+	// CAMSX3_PPU_NICE=<-20..0> in driver_env.txt gives every PPU thread this weight from the start, for A/B runs (the RSX thread
+	// has -8). Normally only as needed: see update_keep_boost in vm.cpp.
+	if (const char* v = get_class() == thread_class::ppu ? std::getenv("CAMSX3_PPU_NICE") : nullptr; v && *v)
+	{
+		setpriority(PRIO_PROCESS, 0, static_cast<int>(std::strtol(v, nullptr, 10)));
+	}
+#endif
 
 	ensure(g_fxo->is_init<cpu_profiler>());
 

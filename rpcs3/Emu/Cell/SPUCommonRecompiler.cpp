@@ -1506,6 +1506,7 @@ void spu_cache::initialize(bool build_existing_cache)
 #endif
 		// Set low priority
 		thread_ctrl::scoped_priority low_prio(-1);
+		thread_ctrl::scoped_compile_cores compile_cores;
 
 		// Initialize compiler instances for parallel compilation
 		std::unique_ptr<spu_recompiler_base> compiler;
@@ -3638,6 +3639,7 @@ struct spu_async_worker
 
 	void operator()()
 	{
+		thread_ctrl::scoped_compile_cores compile_cores;
 		std::unique_ptr<spu_recompiler_base> compiler;
 
 		while (thread_ctrl::state() != thread_state::aborting)
@@ -11264,6 +11266,8 @@ struct spu_llvm_worker
 
 	void operator()()
 	{
+		thread_ctrl::scoped_compile_cores compile_cores;
+
 		// SPU LLVM Recompiler instance
 		std::unique_ptr<spu_recompiler_base> compiler;
 
