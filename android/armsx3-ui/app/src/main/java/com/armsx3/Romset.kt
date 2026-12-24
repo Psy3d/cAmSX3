@@ -58,6 +58,14 @@ object Romset {
         return when (crc) { mark.crc2 -> V2; mark.crc3 -> V3; else -> null }
     }
 
+    /** The romset of the arcade game being started: [path] as the library has it, [target] as the core gets it. */
+    fun ofBoot(path: String, target: String): String? {
+        val id = ArcadeGames.idInPath(target) ?: return null
+        val real = if (path.startsWith("content://")) com.armsx2.storage.ContentUri.sharedStoragePath(android.net.Uri.parse(path)) else target
+        val folder = real?.let { r -> generateSequence(File(r)) { it.parentFile }.firstOrNull { it.name.equals(id, ignoreCase = true) } }
+        return folder?.let { of(id, it) } ?: labels[path]
+    }
+
     suspend fun read(games: List<GameInfo>) {
         val found = withContext(Dispatchers.IO) {
             games.mapNotNull { g ->

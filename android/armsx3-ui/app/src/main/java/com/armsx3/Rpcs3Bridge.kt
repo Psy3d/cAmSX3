@@ -425,7 +425,9 @@ object Rpcs3Bridge {
         // cAmSX3: each arcade game keeps its own I/O board backup (service-menu settings).
         appContext?.let { ArcadePack.prepareBoardBackup(it, File(ARMSX3.rootDirectory, "config"), target) }
         // cAmSX3: the player's Arcade Controls over the shipped button layout (usio_<ID>.yml).
-        appContext?.let { ArcadeControls.apply(it, File(ARMSX3.rootDirectory, "config"), target) }
+        val romset = Romset.ofBoot(path, target)
+        appContext?.let { ArcadeControls.apply(it, File(ARMSX3.rootDirectory, "config"), target, romset) }
+        appContext?.let { PadRemap.arm(it, File(ARMSX3.rootDirectory, "config"), target, romset) }
         // cAmSX3: "Always fire" for the gun games (per-game toggle on the cabinet home).
         appContext?.let { AutoFire.arm(it, File(ARMSX3.rootDirectory, "config"), target) }
 
@@ -653,6 +655,7 @@ object Rpcs3Bridge {
         stopRequested = true
         AutoFire.disarm()
         runCatching { ARMSX3.instance.kill() }
+        PadRemap.disarm()
         resetPadState()
 
         // Then WAIT for the core to actually be stopped, because kill() does not guarantee it.
@@ -1870,6 +1873,12 @@ object Rpcs3Bridge {
 
     @JvmStatic
     fun setPadButton(port: Int, index: Int, range: Int, pressed: Boolean) {
+        // cAm romset 3.0: the player's Arcade Controls, as the buttons built into the game.
+        if (PadRemap.send(port, index, range, pressed) { i, r, p -> gamePadButton(port, i, r, p) }) return
+        gamePadButton(port, index, range, pressed)
+    }
+
+    private fun gamePadButton(port: Int, index: Int, range: Int, pressed: Boolean) {
         val pad = pads.getOrNull(port) ?: return
         val slot = dirSlot(index)
         var edge = false
