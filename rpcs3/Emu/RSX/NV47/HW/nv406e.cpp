@@ -10,6 +10,11 @@
 #include "util/sysinfo.hpp"
 
 #include "Emu/system_config.h"
+#include "Emu/IdManager.h"
+#include "Emu/Cell/PPUThread.h"
+#include "Emu/Cell/SPUThread.h"
+#include <algorithm>
+#include <map>
 #include <chrono>
 #include <thread>
 
@@ -41,6 +46,80 @@ namespace rsx
 			rsx::rr7_probe::record(rsx::rr7_probe::kind::set_ref, arg);
 		}
 
+		// cAmSX3: CAMSX3_SEMA_WHY=1 reports every 10 s which semaphores the RSX thread waits on, and what the game's threads were
+		// doing 300 us into a wait. Only the RSX thread calls these.
+		static bool sema_why()
+		{
+			static const bool on = [] { const char* v = std::getenv("CAMSX3_SEMA_WHY"); return v && *v == '1'; }();
+			return on;
+		}
+
+		static std::map<u32, std::pair<u32, u64>> s_why_waits;
+		static std::map<std::string, u32> s_why_who;
+		static u32 s_why_samples = 0;
+
+		static void sema_why_sample(u32 addr)
+		{
+			s_why_samples++;
+
+			idm::select<named_thread<ppu_thread>>([&](u32 id, ppu_thread& ppu)
+			{
+				const bool waits = !!(ppu.state.load() & cpu_flag::wait);
+				const auto fn = ppu.current_function;
+
+				if (!waits || id == 0x1000000)
+				{
+					s_why_who[fmt::format("0x%x ppu 0x%x %s 0x%x %s", addr, id, waits ? "waits" : "RUNS", ppu.cia & ~0xff, fn ? fn : "")]++;
+				}
+			});
+
+			idm::select<named_thread<spu_thread>>([&](u32, spu_thread& spu)
+			{
+				if (!(spu.state.load() & (cpu_flag::wait + cpu_flag::stop)))
+				{
+					s_why_who[fmt::format("0x%x spu %s RUNS 0x%x", addr, spu.get_name().substr(0, 14), spu.pc & ~0x3ff)]++;
+				}
+			});
+		}
+
+		static void sema_why_add(u32 addr, u64 took)
+		{
+			auto& w = s_why_waits[addr];
+			w.first++;
+			w.second += took;
+
+			static u64 s_last = get_system_time();
+			const u64 now = get_system_time();
+
+			if (now - s_last < 10'000'000)
+			{
+				return;
+			}
+
+			std::string out;
+
+			for (const auto& [at, v] : s_why_waits)
+			{
+				if (v.second >= 20'000)
+				{
+					fmt::append(out, "\n\tsemaphore 0x%x: %u waits, %u us each, %u ms in all", at, v.first, v.second / v.first, v.second / 1000);
+				}
+			}
+
+			std::vector<std::pair<std::string, u32>> who(s_why_who.begin(), s_why_who.end());
+			std::sort(who.begin(), who.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
+
+			for (usz i = 0; i < std::min<usz>(who.size(), 30); i++)
+			{
+				fmt::append(out, "\n\t%u%% %s", who[i].second * 100 / std::max<u32>(s_why_samples, 1), who[i].first);
+			}
+
+			rsx_log.success("semaphore waits in %.1f s, %u sampled:%s", (now - s_last) / 1'000'000., s_why_samples, out);
+			s_why_waits.clear();
+			s_why_who.clear();
+			s_why_samples = 0;
+			s_last = now;
+		}
 		void semaphore_acquire(context* ctx, u32 /*reg*/, u32 arg)
 		{
 			RSX(ctx)->sync_point_request.release(true);
@@ -79,6 +158,7 @@ namespace rsx
 			u64 start = get_system_time();
 			u64 last_check_val = start;
 			bool warned_slow = false;
+			bool why_sampled = false;
 			rsx::rr7_probe::record(rsx::rr7_probe::kind::acquire_wait, addr, arg);
 
 			// Kept for the timeout log: lets a report distinguish a semaphore that
@@ -237,6 +317,12 @@ namespace rsx
 					continue;
 				}
 
+				if (!why_sampled && sema_why() && get_system_time() - start >= 300)
+				{
+					why_sampled = true;
+					sema_why_sample(addr);
+				}
+
 				RSX(ctx)->renderer()->on_semaphore_acquire_wait();
 
 				RSX_PROF_SCOPE(idle_sema);
@@ -324,6 +410,11 @@ namespace rsx
 			{
 				// The run loop carries on at the JUMP's target
 				rsx::parked_jump::finish_early(RSX(ctx), early_jump);
+			}
+
+			if (sema_why())
+			{
+				sema_why_add(addr, get_system_time() - start);
 			}
 
 			RSX(ctx)->fifo_wake_delay();
