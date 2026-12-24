@@ -230,7 +230,8 @@ namespace rsx
 				{
 					// cAmSX3: every start loads the shader cache here. On all fast cores that took a Snapdragon 8 Gen 2
 					// from 70 to 93 C in 12 seconds (2026-12-24)
-					thread_ctrl::scoped_compile_cores compile_cores;
+					const u64 load_mask = thread_ctrl::get_shader_load_mask();
+					thread_ctrl::scoped_compile_cores compile_cores(load_mask ? load_mask : thread_ctrl::get_compile_mask());
 					worker(entry_count);
 				});
 
@@ -341,12 +342,23 @@ namespace rsx
 			uint nb_workers = g_cfg.video.renderer == video_renderer::vulkan ? utils::get_thread_count() : 1;
 #endif
 
+			// cAmSX3: one worker for each core they may use
+			if (const u64 load_mask = thread_ctrl::get_shader_load_mask(); load_mask && nb_workers > 1)
+			{
+				nb_workers = std::min<uint>(nb_workers, std::popcount(load_mask));
+			}
+
+			const auto load_start = steady_clock::now();
+
 			load_shaders(nb_workers, unpacked, directory_path, entries, entry_count, dlg);
 
 			// Account for any invalid entries
 			entry_count = unpacked.size();
 
 			compile_shaders(nb_workers, unpacked, entry_count, dlg, skip_after, std::forward<Args>(args)...);
+
+			rsx_log.notice("Shader cache: %d pipelines in %d ms with %d workers", entry_count,
+				std::chrono::duration_cast<std::chrono::milliseconds>(steady_clock::now() - load_start).count(), nb_workers);
 
 			dlg->refresh();
 			dlg->close();

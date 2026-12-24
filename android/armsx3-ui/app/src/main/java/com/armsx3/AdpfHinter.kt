@@ -34,7 +34,7 @@ object AdpfHinter {
     private const val TICK_MS = 250L
 
     fun setEnabled(context: Context, enabled: Boolean) {
-        if (!enabled || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+        if (!(enabled || forcedByBench(context)) || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
             stop()
             return
         }
@@ -52,6 +52,14 @@ object AdpfHinter {
             }
         }
     }
+
+    // cAmSX3: CAMSX3_ADPF=1 in driver_env.txt turns the hint on for a test run, whatever the setting says. Read from the
+    // file because the core puts its lines into the environment only later.
+    private fun forcedByBench(context: Context): Boolean = runCatching {
+        java.io.File(context.getExternalFilesDir(null), "driver_env.txt").useLines { lines ->
+            lines.any { it.trim() == "CAMSX3_ADPF=1" }
+        }
+    }.getOrDefault(false)
 
     // Only ever has a session on Android 12+ (setEnabled returns before that).
     @RequiresApi(Build.VERSION_CODES.S)
@@ -85,6 +93,7 @@ object AdpfHinter {
                 manager.createHintSession(intArrayOf(tid), periodNs)
             }.getOrNull()
             sessionTid = tid
+            android.util.Log.i("cAmSX3", "ADPF: hint session ${if (session != null) "open" else "refused"} for thread $tid, period $periodNs ns")
             if (session == null) return
         }
 

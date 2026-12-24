@@ -5397,6 +5397,49 @@ u64 thread_ctrl::get_compile_mask()
 #endif
 }
 
+// The shader cache loads at every start, and one worker per core kept a Snapdragon 8 Gen 2 flat out for ~18 s: 90 C before the
+// game showed (2026-12-24). The slow cores and two of the others, far apart so the heat spreads, take longer and stay cooler.
+// CAMSX3_LOAD_COOL=0 (driver_env.txt) turns it off, for an A/B.
+u64 thread_ctrl::get_shader_load_mask()
+{
+#if defined(__ANDROID__) && defined(ARCH_ARM64)
+	static const u64 s_mask = []() -> u64
+	{
+		const char* v = std::getenv("CAMSX3_LOAD_COOL");
+
+		if ((v && *v == '0') || !has_slow_cores() || !get_compile_mask())
+		{
+			return 0;
+		}
+
+		const auto& caps = get_arm_core_capacities();
+		const u32 highest = *std::max_element(caps.begin(), caps.end());
+		u64 slow = 0;
+		u64 middle = 0;
+
+		for (u32 core = 0; core < 64u; core++)
+		{
+			if (caps[core] && caps[core] < highest)
+			{
+				(caps[core] < highest * 3 / 4 ? slow : middle) |= u64{1} << core;
+			}
+		}
+
+		if (std::popcount(middle) > 2)
+		{
+			middle = (u64{1} << std::countr_zero(middle)) | (u64{1} << (63 - std::countl_zero(middle)));
+		}
+
+		// Too few cores would make every start much longer
+		return std::popcount(slow | middle) >= 4 ? slow | middle : 0;
+	}();
+
+	return s_mask;
+#else
+	return 0;
+#endif
+}
+
 u64 thread_ctrl::get_affinity_mask(thread_class group)
 {
 	detect_cpu_layout();

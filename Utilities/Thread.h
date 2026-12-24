@@ -357,12 +357,16 @@ public:
 	// cAmSX3: every core but the fastest kind, for compiling. 0 when there is nothing to leave out.
 	static u64 get_compile_mask();
 
+	// cAmSX3: fewer cores still, for loading the shader cache at every start. 0 when there is nothing to leave out.
+	static u64 get_shader_load_mask();
+
 	// Keeps a thread that compiles code, and any thread it starts, off the fastest cores while it lives
 	struct scoped_compile_cores
 	{
-		const u64 mask = get_compile_mask();
+		const u64 mask;
 
-		scoped_compile_cores() noexcept
+		explicit scoped_compile_cores(u64 cores = get_compile_mask()) noexcept
+			: mask(cores)
 		{
 			if (mask) set_thread_affinity_mask(mask);
 		}
