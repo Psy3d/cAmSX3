@@ -306,7 +306,7 @@ internal fun StageTitle(game: GameInfo, position: Int, count: Int, dir: Int, com
             com.armsx3.Romset.labels[g.uri.toString()]?.let {
                 Text(
                     "cAm romset $it",
-                    color = Color.White.copy(alpha = 0.62f),
+                    color = CamOrange,
                     fontSize = if (compact) 11.sp else 13.sp,
                     lineHeight = if (compact) 14.sp else 16.sp,
                     fontFamily = CamDisplay,

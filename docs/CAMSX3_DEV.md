@@ -63,6 +63,11 @@ What the home screen calls each game ("Arcade Gun") lives in `CamGames` (Cabinet
     from the player's own game file. `tools/arcade/make_card_name_recipes.py` makes the recipe from the output of
     `tools/camsx3/gen_player_names.py`, which must never be committed or put in the APK again (the old
     `player_names.json`). Game files are never written; the name goes in as a patch (`filesDir/card_names/<ID>.yml`).
+  - Both cAm romsets work: 2.0 and 3.0 hold different builds of both game files, so `card_names.json` has one recipe
+    per romset, picked by the file's MD5. The 3.0 patch is `<ID>-3.0.yml`. `PlayerName.refresh` makes the missing one
+    when the player swaps romsets. To rebuild the recipes: run `gen_player_names.py` on each set's game folder
+    (3.0 goes through `build_name_v3.py`), then `make_card_name_recipes.py <out> 2.0=<file> 3.0=<file>`.
+  - Check against the PC tools: `CardNameCheck.kt` in `app/src/shots` (opt-in like `CabinetShots`).
 
 ### ARMSX3 UI: `com/armsx2/`, slimmed and re-themed, not rewritten
 - `ui/theme/Theme.kt` has `ThemeMode.Cabinet`, `NamcoRed` and the one-time migration to Cabinet.

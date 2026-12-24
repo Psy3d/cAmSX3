@@ -6,11 +6,16 @@ offsets V is the variable region. A recipe = per L: the bytes at V (as runs), wh
 CRC-32C fixups (DBZ lobby frame). Check value: MD5 of the installed file with V zeroed. Every recipe is checked
 byte for byte against real tool builds with real names before the JSON is written.
 
-    python -I gen_player_names.py <out.json> [<dev_hdd0\\game folder>] [<work folder for builds>]
+    python -I gen_player_names.py <out.json> [<dev_hdd0\\game folder>] [<work folder for builds>] [<game ID>]
+
+Works for both cAm romsets: 2.0 (set_player_name.py) and 3.0 no-dongle (change_name.py, whose build() also puts in
+the no-dongle patch and the controls; run through build_name_v3.py, which only reads the game folder).
+The output holds game bytes: never commit it. tools/arcade/make_card_name_recipes.py makes the app's recipe from it.
 
 Rerun whenever the card build of either game changes (the app refuses files whose masked MD5 differs).
 """
 import sys, os, json, hashlib, struct, subprocess, tempfile, unicodedata
+from concurrent.futures import ThreadPoolExecutor
 
 ROOT = sys.argv[2] if len(sys.argv) > 2 else r'E:\!RECOMPS\Rpcs3 Final\rpcs3-namco 357-369\dev_hdd0\game'
 WORK = sys.argv[3] if len(sys.argv) > 3 else os.path.join(tempfile.gettempdir(), 'camsx3_name_builds')
@@ -96,7 +101,11 @@ def stored_len(d, st, ln, want):
 def build(gid, g, name, tag):
     out = os.path.join(WORK, '%s_%s.self' % (gid, tag))
     if not os.path.exists(out):
-        r = subprocess.run([sys.executable, '-I', g['tool'], name, '--out', out], capture_output=True, text=True,
+        cmd = [g['tool'], name, '--out', out]
+        if not os.path.exists(g['tool']):               # the 3.0 set
+            here = os.path.dirname(os.path.abspath(__file__))
+            cmd = [os.path.join(here, 'build_name_v3.py'), os.path.join(os.path.dirname(g['tool']), 'change_name.py'), name, out]
+        r = subprocess.run([sys.executable, '-I'] + cmd, capture_output=True, text=True,
                            encoding='utf-8', errors='replace')
         if r.returncode != 0 or not os.path.exists(out):
             raise SystemExit('build failed %s %r:\n%s%s' % (gid, name, r.stdout, r.stderr))
@@ -135,6 +144,9 @@ def find_all(hay, needle):
 def make(gid, g):
     base = open(g['game'], 'rb').read()
     builds = {}
+    todo = [(g['ph'](L), 'L%02d' % L) for L in g['lengths']] + [(g['ph'](L).translate(SWAP), 'M%02d' % L) for L in g['lengths']]
+    with ThreadPoolExecutor(6) as pool:                 # each build is its own process; the loops below reuse the files
+        list(pool.map(lambda x: build(gid, g, *x), todo))
     for L in g['lengths']:
         ph = g['ph'](L)
         nb = to_name_bytes(g, ph)
@@ -265,6 +277,8 @@ def apply(recipe, data, name_bytes):
 def main():
     out = {'version': 1, 'games': {}}
     for gid, g in GAMES.items():
+        if len(sys.argv) > 4 and gid != sys.argv[4]:
+            continue
         r = make(gid, g)
         out['games'][gid] = r
         # verify against real tool builds with real names

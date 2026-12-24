@@ -55,6 +55,8 @@ import com.armsx2.ui.home.HomeViewModel
 
 /** cAmSX3 red, from the icon. */
 val CamRed = Color(0xFFED1C24) // Namco red
+/** Only for the cAm romset number on the home screen. */
+val CamOrange = Color(0xFFFF7F00) // Namco orange
 private val Ink = Color(0xFF0A0A0B)
 
 /** Top to bottom; Up/Down walk this order. Recent and PS3 only show when they have games. */
@@ -300,7 +302,10 @@ fun CabinetHome(
         }
     }
 
-    LaunchedEffect(arcade) { com.armsx3.Romset.read(arcade) }
+    LaunchedEffect(arcade) {
+        com.armsx3.Romset.read(arcade)
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.armsx3.PlayerName.refresh(context.applicationContext, arcade) } }
+    }
 
     val section = CabinetState.section.value
     val games = CabinetState.gamesOf(section)

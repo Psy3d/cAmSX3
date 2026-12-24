@@ -22,7 +22,7 @@ import java.io.File
  * stream competing over gameplay would land straight on top of that.
  *
  * cAmSX3: the five bundled tracks (assets/menu_music) are our own, made by tools/camsx3/menu_music.
- * The first is the default.
+ * Shuffle through all of them is the default.
  */
 object LibraryMusic {
     private const val TAG = "LibraryMusic"
@@ -60,7 +60,7 @@ object LibraryMusic {
     private const val ShuffleLeftKey = "camsx3.menuMusic.shuffleLeft"
 
     /** The bundled track that plays: an id from [BUNDLED], or [ALL_TRACKS]. */
-    val bundledChoice = mutableStateOf(BUNDLED.first().id)
+    val bundledChoice = mutableStateOf(ALL_TRACKS)
 
     /** With [ALL_TRACKS]: the track playing, and the ones still to come in this round. */
     private var shuffleNow: String? = null
@@ -233,7 +233,7 @@ object LibraryMusic {
         }
         enabled.value = MainActivityRuntime.prefs.getBoolean(EnabledKey, true)
         bundledChoice.value = MainActivityRuntime.prefs.getString(BundledChoiceKey, null)
-            ?.takeIf { c -> c == ALL_TRACKS || BUNDLED.any { it.id == c } } ?: BUNDLED.first().id
+            ?.takeIf { c -> c == ALL_TRACKS || BUNDLED.any { it.id == c } } ?: ALL_TRACKS
         shuffleNow = MainActivityRuntime.prefs.getString(ShuffleNowKey, null)
         shuffleLeft = MainActivityRuntime.prefs.getString(ShuffleLeftKey, "").orEmpty().split(',').filter { it.isNotEmpty() }
         // Each launch opens on the next one of the shuffle.
@@ -500,10 +500,10 @@ object LibraryMusic {
         start(context, force = true)
     }
 
-    /** cAmSX3 "Reset all settings": our track, on, at the default volume. */
+    /** cAmSX3 "Reset all settings": our tracks shuffled, on, at the default volume. */
     fun resetToDefaults(context: Context) {
         setVolume(DefaultVolumePercent)
-        setBundled(context, BUNDLED.first().id)
+        setBundled(context, ALL_TRACKS)
         if (customName.value != null || queue.value.isNotEmpty()) clearCustomTrack(context)
         set(context, true)
     }
