@@ -7058,6 +7058,223 @@ static void spu_jobchain_park(spu_thread& spu, u32 addr)
 	}
 }
 
+// System 3xx Idle Fix, job queues (cAmSX3). Sailor Zombie has two SPURS job queues (libspurs_jq) that are nearly always empty. Their policy
+// module does what the job chain one does: lock the queue's first line (byte 0x66, bit 0x80), look, unlock it, start again. On the Odin 3
+// that was ~2 million vm::writer_lock a second in play, each stopping every PPU thread (12-25).
+//
+// The module's lock read waits here first, but only when this SPU has just gone round the loop several times in a row, quickly, with
+// the queue's line and the SPURS line both the same each time: then nothing it can see has changed. It ends when either line changes, when the thread
+// is asked to stop, or after s.max_us. As with the chains, to the guest it is one slow GETLLAR.
+//
+//   CAMSX3_JQ_FIX     0 off, 1 on (default)
+//   CAMSX3_JQ_PASSES  identical passes needed before it waits
+static atomic_t<u64> s_jq_parks{0};
+static atomic_t<u64> s_jq_us{0};
+static atomic_t<u64> s_jq_passes{0};
+static atomic_t<u64> s_jq_ends[4]{}; // queue, SPURS line, thread state, time
+static atomic_t<u64> s_jq_diff[2]{}; // bytes of the queue's line that differed between two passes
+static atomic_t<u64> s_jq_report_us{0};
+
+static void spu_jobqueue_park(spu_thread& spu, u32 addr)
+{
+	static const u32 s_passes = []() -> u32
+	{
+		const char* on = std::getenv("CAMSX3_JQ_FIX");
+		const char* n = std::getenv("CAMSX3_JQ_PASSES");
+		const u32 passes = on && *on == '0' ? 0 : n && *n ? static_cast<u32>(std::clamp<unsigned long>(std::strtoul(n, nullptr, 10), 1, 1000)) : 4;
+		spu_log.notice("System 3xx Idle Fix, job queues: %s, after %u identical passes", passes ? "on" : "off", passes);
+		return passes;
+	}();
+
+	if (!s_passes)
+	{
+		return;
+	}
+
+	// This version of the module: its lock store and the branch back to the lock read
+	if (spu._ref<be_t<u32>>(0x1ac8) != 0x21a00a8cu || spu._ref<be_t<u32>>(0x1a34) != 0x56c0058au || spu._ref<be_t<u32>>(0x1ad0) != 0x217fe286u)
+	{
+		return;
+	}
+
+	const u32 spurs = spu._ref<be_t<u32>>(0x1c4);
+
+	if (!spurs || spurs % 128 || !vm::check_addr(spurs, vm::page_readable, 128) || !vm::check_addr(addr, vm::page_readable, 128))
+	{
+		return;
+	}
+
+	using line_t = std::array<u64, 16>;
+
+	const auto read_line = [](u32 ea)
+	{
+		line_t line;
+
+		for (u32 i = 0; i < 16; i++)
+		{
+			line[i] = reinterpret_cast<const atomic_t<be_t<u64>>*>(vm::base(ea + i * 8))->observe();
+		}
+
+		return line;
+	};
+
+	constexpr u64 lock_bit = 0x8000; // byte 0x66, bit 0x80, in the word at 0x60
+
+	const auto read_queue = [&]()
+	{
+		line_t line = read_line(addr);
+		line[12] &= ~lock_bit; // the other SPUs flip it all the time
+		return line;
+	};
+
+	const auto read_spurs = [&]()
+	{
+		line_t line = read_line(spurs);
+		line[14] &= ~0xff'0000'0000ull; // byte 0x73, idle SPUs, as for the job chains
+		return line;
+	};
+
+	struct slot_t
+	{
+		u32 addr = 0;
+		u32 same = 0;
+		u64 last = 0;
+		line_t queue{};
+		line_t spurs{};
+	};
+
+	static thread_local std::array<slot_t, 4> s_slots{};
+	static thread_local u32 s_next = 0;
+
+	slot_t* slot = nullptr;
+
+	for (auto& s : s_slots)
+	{
+		if (s.addr == addr)
+		{
+			slot = &s;
+			break;
+		}
+	}
+
+	if (!slot)
+	{
+		slot = &s_slots[s_next++ % s_slots.size()];
+		*slot = {};
+		slot->addr = addr;
+	}
+
+	const u64 freq = utils::get_tsc_freq();
+	const u64 start = utils::get_tsc();
+	const auto queue = read_queue();
+	const auto kernel = read_spurs();
+
+	s_jq_passes++;
+
+	// An SPU that ran a job in between took longer than an empty pass does
+	const bool quick = start - slot->last < freq * 50 / 1'000'000;
+	const bool same = queue == slot->queue && kernel == slot->spurs;
+
+	if (!same && !(start & 63))
+	{
+		// Sampled, for the log line below
+		for (u32 i = 0; i < 128; i++)
+		{
+			if ((queue[i / 8] ^ slot->queue[i / 8]) >> (56 - i % 8 * 8) & 0xff)
+			{
+				s_jq_diff[i / 64] |= 1ull << (63 - i % 64);
+			}
+		}
+	}
+
+	slot->same = same && quick ? slot->same + 1 : 0;
+	slot->last = start;
+	slot->queue = queue;
+	slot->spurs = kernel;
+
+	if (slot->same >= s_passes)
+	{
+		const auto& cfg = spu_jts_config();
+		const u64 spin_end = start + freq * cfg.spin_us / 1'000'000;
+		const u64 time_end = start + freq * cfg.max_us / 1'000'000;
+
+		u32 reason = 3;
+		bool waiting = false;
+
+		while (true)
+		{
+			if (read_queue() != queue)
+			{
+				reason = 0;
+				break;
+			}
+
+			if (read_spurs() != kernel)
+			{
+				reason = 1;
+				break;
+			}
+
+			if (+spu.state - cpu_flag::wait)
+			{
+				reason = 2;
+				break;
+			}
+
+			const u64 now = utils::get_tsc();
+
+			if (now >= time_end)
+			{
+				break;
+			}
+
+			if (now < spin_end)
+			{
+				utils::pause();
+				continue;
+			}
+
+			if (!waiting)
+			{
+				// From here on other threads need not wait for this one
+				waiting = true;
+				spu.state += cpu_flag::wait;
+			}
+
+#ifdef __linux__
+			// The default slack adds 50 us to every sleep
+			static thread_local const int s_slack = ::prctl(PR_SET_TIMERSLACK, 1'000);
+			static_cast<void>(s_slack);
+#endif
+			std::this_thread::sleep_for(std::chrono::microseconds(cfg.slice_us));
+		}
+
+		if (waiting)
+		{
+			static_cast<void>(spu.test_stopped());
+		}
+
+		// The queue must be read after whatever woke us
+		atomic_fence_acquire();
+
+		slot->last = utils::get_tsc();
+		s_jq_parks++;
+		s_jq_us += (slot->last - start) * 1'000'000 / freq;
+		s_jq_ends[reason]++;
+	}
+
+	const u64 now_us = get_system_time();
+	const u64 last = s_jq_report_us.load();
+
+	if (now_us - last >= 5'000'000 && s_jq_report_us.compare_and_swap_test(last, now_us) && last)
+	{
+		const f64 sec = (now_us - last) / 1'000'000.;
+		spu_log.notice("System 3xx Idle Fix, job queues: %.0f passes/s, %.0f waits/s, %.2f SPUs asleep on average; ended by queue %.0f/s, SPURS %.0f/s, state %.0f/s, time %.0f/s; bytes that changed %016x %016x",
+			s_jq_passes.exchange(0) / sec, s_jq_parks.exchange(0) / sec, s_jq_us.exchange(0) / 1'000'000. / sec, s_jq_ends[0].exchange(0) / sec,
+			s_jq_ends[1].exchange(0) / sec, s_jq_ends[2].exchange(0) / sec, s_jq_ends[3].exchange(0) / sec, s_jq_diff[0].exchange(0), s_jq_diff[1].exchange(0));
+	}
+}
+
 bool spu_thread::process_mfc_cmd()
 {
 	// Stall infinitely if MFC queue is full
@@ -7115,6 +7332,12 @@ bool spu_thread::process_mfc_cmd()
 		if ((ch_mfc_cmd.lsa & 0x3ff80) == 0x4a00 && pc >= 0xa00 && pc < 0x4a00) [[unlikely]]
 		{
 			spu_jobchain_park(*this, ch_mfc_cmd.eal & -128);
+		}
+
+		// The job queue policy module's lock read
+		if (pc == 0x1a20) [[unlikely]]
+		{
+			spu_jobqueue_park(*this, ch_mfc_cmd.eal & -128);
 		}
 
 		perf_meter<"GETLLAR"_u64> perf0;
