@@ -26,6 +26,7 @@
 #include "Emu/Cell/SPUDisAsm.h"
 #include "Emu/Cell/SPUAnalyser.h"
 #include "Emu/Cell/SPUThread.h"
+#include "Emu/Cell/SPULineCommit.h"
 #include "Emu/RSX/rsx_profiler.h"
 #include "Emu/Cell/SPURecompiler.h"
 #include "Emu/Cell/timers.hpp"
@@ -557,6 +558,8 @@ static atomic_t<bool> g_spu_light_putlluc{false};
 //   2  a PUTLLC changing several chunks: under the range lock with the line's reservation held
 //   4  PUTLLUC without the writer lock
 //   8  an unchanged PUTLLC keeps the other SPUs' reservations
+//  16  every PUTLLC that changes something, chunk by chunk with compare-and-swap (SPULineCommit.h). Replaces 1 and 2:
+//      2 compares the line and copies over it, so a plain PPU store landing in between is lost
 // CAMSX3_SPU_LIGHT=<sum> in driver_env.txt overrides it, for an A/B.
 enum : u32
 {
@@ -564,6 +567,7 @@ enum : u32
 	spu_light_multi = 2,
 	spu_light_putlluc = 4,
 	spu_light_keep = 8,
+	spu_light_commit = 16,
 };
 
 static atomic_t<u32> g_spu_light{0};
@@ -573,7 +577,7 @@ static u32 spu_light_for_title(std::string_view)
 	static const s32 s_forced = []
 	{
 		const char* v = std::getenv("CAMSX3_SPU_LIGHT");
-		return v && *v ? static_cast<s32>(std::strtoul(v, nullptr, 10) & 15) : -1;
+		return v && *v ? static_cast<s32>(std::strtoul(v, nullptr, 10) & 31) : -1;
 	}();
 
 	return s_forced >= 0 ? static_cast<u32>(s_forced) : 0;
@@ -5635,6 +5639,28 @@ bool spu_thread::do_putllc(const spu_mfc_cmd& args)
 				vm::range_lock<128>(range_lock, addr, 128);
 				const bool ok = cmp_rdata(rdata, super_data) && atomic_storage<u128>::compare_exchange(*cast_as(super_data, diff16_pos), *cast_as(rdata, diff16_pos), *cast_as_const(to_write, diff16_pos));
 				range_lock->release(0);
+				return ok;
+			}
+
+			// See SPULineCommit.h. The range lock still carries the page protection, as below.
+			if (g_spu_light.observe() & spu_light_commit)
+			{
+				vm::range_lock<128>(range_lock, addr, 128);
+				const bool same = cmp_rdata(rdata, super_data);
+				const bool ok = same && spu_line::commit(cast_as(super_data, 0), cast_as_const(rdata, 0), cast_as_const(to_write, 0));
+				range_lock->release(0);
+
+				if (same && !ok) [[unlikely]]
+				{
+					// How often a plain store really races a commit. Rare, so it is logged at 1, 2, 4, 8...
+					static atomic_t<u64> s_raced{0};
+
+					if (const u64 n = ++s_raced; !(n & (n - 1)))
+					{
+						spu_log.notice("PUTLLC: %u commits raced by a plain store and undone (last at 0x%x, pc 0x%05x)", n, addr, pc);
+					}
+				}
+
 				return ok;
 			}
 
