@@ -2800,6 +2800,59 @@ extern "C" void spu_trust_get(spu_thread* spu, u32 lsa, u32 size)
 	spu->note_ls_write(lsa, size);
 }
 
+// System 3xx Idle Fix (cAmSX3), jump to self: "BR ." is how a program waits for an interrupt or for the PPU to
+// end its thread group. T6BR's audio SPU does it at 0x4218. The compiled loop did nothing else at full speed, so
+// it sleeps here between rounds. Any change of the thread's state ends the sleep; the loop's own state check
+// comes after each round, so an interrupt is taken at most one sleep late.
+//
+//   CAMSX3_SELF_JUMP_US   length of one sleep, 0 = off (only counts)
+extern "C" void spu_self_jump(spu_thread* spu, u32 pc)
+{
+	static const u32 s_us = []
+	{
+		const char* v = std::getenv("CAMSX3_SELF_JUMP_US");
+		const u32 us = v && *v ? static_cast<u32>(std::min<unsigned long>(std::strtoul(v, nullptr, 10), 1000)) : 50;
+		spu_log.notice("System 3xx Idle Fix, jump to self: sleep %u us", us);
+		return us;
+	}();
+
+	static atomic_t<u64> s_rounds{0}, s_time{0}, s_visits{0}, s_report{0};
+	static thread_local u64 s_last = 0;
+
+	const u64 from = get_system_time();
+
+	// A gap since the last round means the program left the loop and came back
+	if (from - s_last > 1'000)
+	{
+		if (const u64 n = s_visits++; n < 20)
+		{
+			spu_log.notice("System 3xx Idle Fix, jump to self: %s at 0x%05x, interrupts %s, event mask 0x%x, now there 0x%08x, r0 0x%x, r3 0x%x"
+				, *spu->spu_tname.load(), pc, spu->interrupts_enabled ? "on" : "off", spu->ch_events.load().mask, spu->_ref<be_t<u32>>(pc), spu->gpr[0]._u32[3], spu->gpr[3]._u32[3]);
+		}
+	}
+	else
+	{
+		s_time += from - s_last;
+	}
+
+	if (const auto old = +spu->state; s_us && !old)
+	{
+		spu->pc = pc;
+		spu->state += cpu_flag::wait;
+		thread_ctrl::wait_on(spu->state, old + cpu_flag::wait, s_us);
+		static_cast<void>(spu->test_stopped());
+	}
+
+	s_rounds++;
+
+	const u64 now = get_system_time();
+	s_last = from;
+
+	if (const u64 last = s_report.load(); now - last >= 10'000'000 && s_report.compare_and_swap_test(last, now) && last)
+	{
+		spu_log.notice("System 3xx Idle Fix, jump to self: %u visits, %u rounds, %u ms in %.1f s", s_visits.load(), s_rounds.exchange(0), s_time.exchange(0) / 1000, (now - last) / 1'000'000.);
+	}
+}
 void spu_thread::init_spu_decoder()
 {
 	ensure(!jit);

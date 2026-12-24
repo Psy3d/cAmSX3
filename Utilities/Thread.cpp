@@ -5440,9 +5440,38 @@ u64 thread_ctrl::get_shader_load_mask()
 #endif
 }
 
+// Test switches (driver_env.txt), hex masks of the cores the game's threads may use:
+//   CAMSX3_CORES       PPU, SPU, RSX and RSX offloader threads
+//   CAMSX3_SPU_CORES   SPU threads only (wins over CAMSX3_CORES)
+// 0 = not set. Made for chips where every core reads as fast, such as the Odin 3's: cores 6-7 there are the prime cores.
+u64 thread_ctrl::get_core_override(thread_class group)
+{
+	const auto read = [](const char* name) -> u64
+	{
+		const char* v = std::getenv(name);
+		const u64 mask = v && *v ? std::strtoull(v, nullptr, 16) & process_affinity_mask : 0;
+
+		if (mask)
+		{
+			sig_log.notice("%s: cores 0x%x", name, mask);
+		}
+
+		return mask;
+	};
+
+	static const u64 s_all = read("CAMSX3_CORES");
+	static const u64 s_spu = read("CAMSX3_SPU_CORES");
+
+	return group == thread_class::spu && s_spu ? s_spu : s_all;
+}
 u64 thread_ctrl::get_affinity_mask(thread_class group)
 {
 	detect_cpu_layout();
+
+	if (const u64 mask = get_core_override(group); mask && group != thread_class::general)
+	{
+		return mask;
+	}
 
 	if (const auto thread_count = utils::get_thread_count())
 	{

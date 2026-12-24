@@ -133,6 +133,9 @@ extern "C" void spu_trust_stale(spu_thread* spu);
 extern "C" void spu_trust_store(spu_thread* spu, u32 lsa);
 extern "C" void spu_trust_get(spu_thread* spu, u32 lsa, u32 size);
 
+// Sleep in a jump to self (SPUThread.cpp)
+extern "C" void spu_self_jump(spu_thread* spu, u32 pc);
+
 
 // ARMSX3_SHUFB_SKIP=<hex bits>: switch off individual ARM64 SHUFB fast paths, each falling
 // through to the general tbx2 one at the end of the block, which is always correct.
@@ -2114,6 +2117,12 @@ public:
 		if (m_hooked)
 		{
 			m_hash += "-hooked";
+		}
+
+		// A program with a jump to self (BR .) calls spu_self_jump there; an object cached before that must not be used
+		if (std::any_of(func.data.begin(), func.data.end(), [](u32 op) { return (std::bit_cast<be_t<u32>>(op) & ~0x7fu) == 0x32000000; }))
+		{
+			m_hash += "-sj";
 		}
 
 #ifdef ARCH_ARM64
@@ -12139,6 +12148,11 @@ public:
 		}
 
 		const u32 target = spu_branch_target(m_pos, op.i16);
+
+		if (target == m_pos)
+		{
+			call("spu_self_jump", &spu_self_jump, m_thread, m_ir->CreateAnd(get_pc(m_pos), 0x3fffc));
+		}
 
 		if (target != m_pos + 4)
 		{

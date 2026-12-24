@@ -348,6 +348,9 @@ public:
 	// Returns a core affinity mask. Set whether to generate the high priority set or not
 	static u64 get_affinity_mask(thread_class group);
 
+	// Cores set by the test switches CAMSX3_CORES and CAMSX3_SPU_CORES, 0 = none
+	static u64 get_core_override(thread_class group);
+
 	// cAmSX3: whether get_affinity_mask is applied to the PPU, SPU and RSX threads (Thread Scheduler, or CAMSX3_PIN)
 	static bool pins_threads();
 
