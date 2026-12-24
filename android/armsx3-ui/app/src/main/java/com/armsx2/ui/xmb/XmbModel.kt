@@ -47,6 +47,10 @@ sealed class XmbEditor {
         var swatches: List<androidx.compose.ui.graphics.Color>? = null
     }
 
+    /** Typed on the pad keyboard. [set] is given what was typed, when it is not what was there. */
+    class Text(val get: () -> String, val set: (String) -> Unit) : XmbEditor()
+
+    /** A number. [step] is what the bar snaps to under a finger; a press moves it by one. */
     class Range(
         val min: Float,
         val max: Float,
@@ -54,7 +58,32 @@ sealed class XmbEditor {
         val get: () -> Float,
         val set: (Float) -> Unit,
         val format: (Float) -> String,
-    ) : XmbEditor()
+    ) : XmbEditor() {
+        private val fine = 1f
+
+        /** The step once a direction has been held: a round number, about a fortieth of the range. */
+        val fast: Float = run {
+            val wanted = (max - min) / 40f
+            var unit = 1f
+            var found = fine
+            while (found < wanted) {
+                found = listOf(1f, 2f, 5f, 10f).map { it * unit }.firstOrNull { it >= wanted } ?: found
+                unit *= 10f
+            }
+            maxOf(found, fine)
+        }
+
+        /** [value] one press on in [dir] (-1 or 1). [held] goes by [fast], landing on its multiples. */
+        fun next(value: Float, dir: Int, held: Boolean): Float {
+            val to = when {
+                !held || fast <= fine -> value + dir * fine
+                dir > 0 -> (kotlin.math.floor(value / fast) + 1f) * fast
+                else -> (kotlin.math.ceil(value / fast) - 1f) * fast
+            }
+            // Past what a Float counts by ones, a fine step would not move it.
+            return (if (to == value) value + dir * maxOf(step, fast) else to).coerceIn(min, max)
+        }
+    }
 }
 
 sealed class XmbNode(val key: String, val title: String, val icon: XmbIcon) {
@@ -354,14 +383,16 @@ class XmbController(initialColumn: String? = null, initialFocus: Map<String, Int
                 is XmbEditor.Range -> {
                     val delta = if (dx != 0) dx else -dy
                     if (delta != 0) {
-                        val next = (e.value + delta * ed.step).coerceIn(ed.min, ed.max)
-                        if (next != e.value) {
-                            e.value = next
-                            ed.set(next)
-                            XmbSounds.play(XmbSounds.Sfx.CURSOR)
-                        }
+                        // A held direction arrives as presses close together: count them.
+                        val dir = if (delta > 0) 1 else -1
+                        val now = android.os.SystemClock.uptimeMillis()
+                        rangeRun = if (dir == rangeDir && now - rangeAt < HELD_GAP_MS) rangeRun + 1 else 0
+                        rangeDir = dir
+                        rangeAt = now
+                        nudge(dir, held = rangeRun >= HELD_PRESSES)
                     }
                 }
+                is XmbEditor.Text -> {}
                 is XmbEditor.Choice, is XmbEditor.Toggle -> {
                     val count = if (ed is XmbEditor.Choice) ed.labels.size else 2
                     if (dy != 0) {
@@ -391,6 +422,22 @@ class XmbController(initialColumn: String? = null, initialFocus: Map<String, Int
         if (dy != 0) currentColumn()?.let { setFocus(focusOf(it) + dy) }
     }
 
+    private var rangeRun = 0
+    private var rangeDir = 0
+    private var rangeAt = 0L
+
+    /** Move the number being edited one press in [dir]; false when it is not one, or is at its end. */
+    fun nudge(dir: Int, held: Boolean): Boolean {
+        val e = editing ?: return false
+        val ed = e.node.editor as? XmbEditor.Range ?: return false
+        val next = ed.next(e.value, dir, held)
+        if (next == e.value) return false
+        e.value = next
+        ed.set(next)
+        XmbSounds.play(XmbSounds.Sfx.CURSOR)
+        return true
+    }
+
     fun confirm() {
         dialog?.let { d ->
             val pick = d.buttons.getOrNull(d.focus)
@@ -411,6 +458,7 @@ class XmbController(initialColumn: String? = null, initialFocus: Map<String, Int
                 is XmbEditor.Toggle -> ed.set(e.choice == 0)
                 is XmbEditor.Choice -> ed.set(e.choice)
                 is XmbEditor.Range -> ed.set(e.value)
+                is XmbEditor.Text -> {}
             }
             editing = null
             XmbSounds.play(XmbSounds.Sfx.DECIDE)
@@ -449,6 +497,12 @@ class XmbController(initialColumn: String? = null, initialFocus: Map<String, Int
             is XmbNode.Setting -> {
                 XmbSounds.play(XmbSounds.Sfx.DECIDE)
                 editing = when (val ed = node.editor) {
+                    // The keyboard takes the pad, not the side panel.
+                    is XmbEditor.Text -> {
+                        val was = ed.get()
+                        XmbKeyboard.ask(node.title, was) { typed -> if (typed != was) ed.set(typed) }
+                        null
+                    }
                     is XmbEditor.Toggle -> Editing(node, if (ed.get()) 0 else 1, 0f)
                     is XmbEditor.Choice -> Editing(node, ed.get().coerceIn(0, (ed.labels.size - 1).coerceAtLeast(0)), 0f)
                     is XmbEditor.Range -> Editing(node, 0, ed.get())
@@ -536,6 +590,12 @@ class XmbController(initialColumn: String? = null, initialFocus: Map<String, Int
         levels.clear()
     }
 }
+
+/** Presses closer together than this are a direction being held (it repeats every 110 ms or less). */
+private const val HELD_GAP_MS = 160L
+
+/** Repeats of a held direction before a number moves by its fast step. */
+internal const val HELD_PRESSES = 10
 
 /**
  * The pad's way in. HomeInputController hands every press here while [active], and the in-game

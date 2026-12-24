@@ -561,8 +561,10 @@ namespace armsx3::bridge::title_config
 
 	inline constexpr local_override local_overrides[] = {
 		// PS3 Native is the only limit mode that honours the game's vsync flip mode, so battles stop running at double speed.
-		{"BLUS31213", "Video:\n  Frame limit: PS3 Native\n"},
-		{"BLES01935", "Video:\n  Frame limit: PS3 Native\n"},
+		{"BLUS31172", "Video:\n  Frame limit: PS3 Native\n"},
+		{"BLES01864", "Video:\n  Frame limit: PS3 Native\n"},
+		{"BLAS50687", "Video:\n  Frame limit: PS3 Native\n"},
+		{"BLAS50653", "Video:\n  Frame limit: PS3 Native\n"},
 		// Daytona USA (GitHub #410): flicker with the vertex cache on, or at 720x576.
 		{"NPUB30493", "Video:\n  Resolution: 1280x720\n  Frame limit: PS3 Native\n  Disable Vertex Cache: true\n"},
 		{"NPEB00630", "Video:\n  Resolution: 1280x720\n  Frame limit: PS3 Native\n  Disable Vertex Cache: true\n"},
@@ -701,6 +703,10 @@ namespace armsx3::bridge::title_config
 
 		// sm64coopdx port: an online game, so the network is on for it.
 		{"COOPDX001", "Net:\n  Internet enabled: Connected\n"},
+
+		// Super Mario Sunshine port: MSAA follows the game's own setting, and its online games need the network.
+		{"SMSPS3001", "Video:\n  MSAA: Auto\nNet:\n  Internet enabled: Connected\n"},
+		{"SM3LPS301", "Video:\n  MSAA: Auto\n"},
 
 		// Relaxed XFloat clears the graphical errors in its cutscenes.
 		{"BCUS98111", "Core:\n  SPU XFloat Accuracy: Relaxed\n"},
@@ -841,11 +847,11 @@ namespace armsx3::bridge::title_config
 		{"BLJM60171", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"BLJM60261", "Core:\n  Accurate SPU Reservations: false\n"},
 		// Sonic Unleashed: 30 fps limit (uncapped swings 30-60).
-		{"BLUS30244", "Video:\n  Frame limit: 30\n"},
-		{"BLES00425", "Video:\n  Frame limit: 30\n"},
-		{"BLAS50082", "Video:\n  Frame limit: 30\n"},
-		{"NPUB31204", "Video:\n  Frame limit: 30\n"},
-		{"NPEB01347", "Video:\n  Frame limit: 30\n"},
+		{"BLUS30244", "Video:\n  Frame limit: 30\nCore:\n  SPU Block Size: Giga\n"},
+		{"BLES00425", "Video:\n  Frame limit: 30\nCore:\n  SPU Block Size: Giga\n"},
+		{"BLAS50082", "Video:\n  Frame limit: 30\nCore:\n  SPU Block Size: Giga\n"},
+		{"NPUB31204", "Video:\n  Frame limit: 30\nCore:\n  SPU Block Size: Giga\n"},
+		{"NPEB01347", "Video:\n  Frame limit: 30\nCore:\n  SPU Block Size: Giga\n"},
 		// Fight Night Champion (all releases): same EA job manager; reservations off works nicely.
 		{"BLUS30608", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"BLES01039", "Core:\n  Accurate SPU Reservations: false\n"},
