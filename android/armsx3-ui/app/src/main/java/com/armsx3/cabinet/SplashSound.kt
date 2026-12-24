@@ -11,7 +11,7 @@ import androidx.core.content.edit
 import com.armsx2.R
 
 /**
- * The sting that plays with [CamBootSplash]. Ten of our own sounds (made for cAmSX3, timed to the
+ * The sting that plays with [CamBootSplash]. Six of our own sounds (made for cAmSX3, timed to the
  * splash: wordmark at 0.35 s, red bar 0.85-1.45 s, fade from 2.55 s, ~3.4 s with the tail).
  *
  * Order: [FIRST] plays on the very first splash. Then every other sound once, in random order.
@@ -29,11 +29,7 @@ object SplashSound {
     private const val FIRST = "resolve"
     private val SOUNDS: Map<String, Int> = linkedMapOf(
         "resolve" to R.raw.splash_resolve,
-        "thinking" to R.raw.splash_thinking,
-        "constellation" to R.raw.splash_constellation,
-        "conversation" to R.raw.splash_conversation,
-        "bloom" to R.raw.splash_bloom,
-        "kind_spark" to R.raw.splash_kind_spark,
+        "signature" to R.raw.splash_signature,
         "dreamy" to R.raw.splash_dreamy,
         "swirl" to R.raw.splash_swirl,
         "cinematic" to R.raw.splash_cinematic,

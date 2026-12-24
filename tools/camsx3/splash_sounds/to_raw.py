@@ -5,11 +5,6 @@ import numpy as np
 src, dst = sys.argv[1], sys.argv[2]
 NAMES = {
     "camsx3_splash_claude_inspired.wav": "splash_resolve.wav",
-    "camsx3_splash_claude2_thinking.wav": "splash_thinking.wav",
-    "camsx3_splash_claude3_constellation.wav": "splash_constellation.wav",
-    "camsx3_splash_claude4_conversation.wav": "splash_conversation.wav",
-    "camsx3_splash_claude5_noise_to_tone.wav": "splash_bloom.wav",
-    "camsx3_splash_claude6_kind_spark.wav": "splash_kind_spark.wav",
     "camsx3_splash_sting_draft.wav": "splash_dreamy.wav",
     "camsx3_splash_dreamcast_inspired.wav": "splash_swirl.wav",
     "camsx3_splash_ps3_inspired.wav": "splash_cinematic.wav",
