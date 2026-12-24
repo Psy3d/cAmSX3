@@ -1327,7 +1327,7 @@ private fun PerformancePane(state: EmulationMenuUiState, viewModel: EmulationMen
         // it; under any other mode it flips every vblank and runs at 60 (issue #77).
         options = listOf(0, -1, 20, 30, 45, 60).map {
             it to when (it) {
-                0 -> str("setup.toggle.off")
+                0 -> str("common.auto")
                 -1 -> str("perf.displayFpsCap.ps3")
                 else -> "$it FPS"
             }

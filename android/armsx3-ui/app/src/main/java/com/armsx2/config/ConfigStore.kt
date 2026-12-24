@@ -59,6 +59,8 @@ object ConfigStore {
     private const val KEY_CAMSX3_SGSR_NON_QCOM = "config.migrated.camsx3SgsrNonQcom"
     // cAmSX3: one-time Thread Scheduler Mode OS -> RPCS3 Scheduler (0.0.4).
     private const val KEY_CAMSX3_SCHEDULER = "config.migrated.camsx3Scheduler"
+    // cAmSX3: one-time Frame limit PS3 Native -> Auto (0.0.4).
+    private const val KEY_CAMSX3_FRAME_AUTO = "config.migrated.camsx3FrameLimitAuto"
     // One-time flip of existing saves to the new Adreno framebuffer-fetch default-on.
     // One-time seed of the (now per-game) output-scaler fields from their legacy
     // global-only prefs, so updating doesn't reset a user's display resolution.
@@ -79,7 +81,7 @@ object ConfigStore {
     private const val KEY_PRECISE_SPU_OFF = "config.migrated.preciseSpuVerifyOff"
     // Oboe became the Android default in 0.7.2; move anyone still on the old Cubeb default.
     private const val KEY_AUDIO_OBOE = "config.migrated.audioOboeDefault"
-    // cAmSX3: EmuCoreC's audio and pacing defaults (Cubeb, Frame limit PS3 Native). Only players
+    // cAmSX3: EmuCoreC's audio default (Cubeb). Only players
     // still on the old defaults move; a deliberate choice is kept.
     private const val KEY_CAMSX3_EMUC_DEFAULTS = "camsx3.migrated.emucDefaults"
     // cAmSX3: the shader / SPU compile notices default off; turn them off once on existing installs.
@@ -449,16 +451,12 @@ object ConfigStore {
             MainActivityRuntime.prefs.edit { putBoolean(KEY_AUDIO_OBOE, true) }
         }
 
-        // cAmSX3 (2026-12-05): move from the ARMSX3 defaults (Oboe, FPS cap 0 = Auto/60) to
-        // EmuCoreC's (Cubeb, PS3 Native). The user reported Soulcalibur IV crackling here and not
-        // in EmuCoreC. Only the old default values are moved.
+        // cAmSX3 (2026-12-05): move from the ARMSX3 default (Oboe) to EmuCoreC's (Cubeb). It used to move
+        // the frame limit to PS3 Native too; KEY_CAMSX3_FRAME_AUTO takes that back.
+        // The user reported Soulcalibur IV crackling here and not in EmuCoreC. Only the old default value is moved.
         if (!MainActivityRuntime.prefs.getBoolean(KEY_CAMSX3_EMUC_DEFAULTS, false)) {
             if (raw != null && parsed.ps3.audioRenderer == 4) {
                 parsed = parsed.copy(ps3 = parsed.ps3.copy(audioRenderer = 2))
-                dirty = true
-            }
-            if (raw != null && parsed.fpsLimit == 0) {
-                parsed = parsed.copy(fpsLimit = -1)
                 dirty = true
             }
             MainActivityRuntime.prefs.edit { putBoolean(KEY_CAMSX3_EMUC_DEFAULTS, true) }
@@ -974,6 +972,16 @@ object ConfigStore {
                 dirty = true
             }
             MainActivityRuntime.prefs.edit { putBoolean(KEY_CAMSX3_SCHEDULER, true) }
+        }
+
+        // cAmSX3: saves on the old Frame limit default (PS3 Native) move to Auto once, see Settings.fpsLimit.
+        // The player can set it back.
+        if (!MainActivityRuntime.prefs.getBoolean(KEY_CAMSX3_FRAME_AUTO, false)) {
+            if (parsed.fpsLimit == -1) {
+                parsed = parsed.copy(fpsLimit = 0)
+                dirty = true
+            }
+            MainActivityRuntime.prefs.edit { putBoolean(KEY_CAMSX3_FRAME_AUTO, true) }
         }
 
         // Adreno framebuffer-fetch is now default-on. Flip existing global saves that

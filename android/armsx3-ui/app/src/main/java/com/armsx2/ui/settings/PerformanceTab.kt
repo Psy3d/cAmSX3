@@ -103,13 +103,13 @@ fun PerformanceTab(state: MutableState<Settings>) {
         // Removed: PS2 speedhack presets (EE cycle rate/skip bundles). No PS3 analogue.
         }
         // cAmSX3: the frame limit, which the player looks for as "VSync". Before this it lived only
-        // in the pause menu's Display FPS Cap. Same field (fpsLimit): -1 = PS3 Native (EmuCoreC's
-        // default and ours since 2026-12-05), 0 = 60 Hz (Auto), others = fixed cap.
+        // in the pause menu's Display FPS Cap. Same field (fpsLimit): 0 = Auto (60, the
+        // default since 2026-12-24), -1 = PS3 Native, others = fixed cap.
         run {
-            val values = listOf(-1, 0, 30)
+            val values = listOf(0, -1, 30)
             SegmentedRow(
                 label = str("perf.frameLimit.label"),
-                options = listOf(str("perf.displayFpsCap.ps3"), "60 Hz", "30 FPS"),
+                options = listOf(str("common.auto"), str("perf.displayFpsCap.ps3"), "30 FPS"),
                 selectedIndex = values.indexOf(s.fpsLimit),
                 description = str("perf.frameLimit.description"),
                 onChange = { apply(s.copy(fpsLimit = values[it])) },

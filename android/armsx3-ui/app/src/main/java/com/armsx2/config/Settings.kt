@@ -439,8 +439,9 @@ data class Settings(
      *  dropping presents on the GS thread while emulation keeps running full
      *  speed — it does NOT slow the game. Adaptive: a game already at/below the
      *  target is unaffected (no over-skip).
-     *  cAmSX3 (2026-12-05): default -1 = PS3 Native, matching EmuCoreC. */
-    val fpsLimit: Int = -1,
+     *  cAmSX3 (2026-12-24): default 0 = Auto again. Under PS3 Native (-1) a slightly late frame waits for
+     *  the next 60 Hz tick, which cost Tekken 6 BR ~10 fps in fights. */
+    val fpsLimit: Int = 0,
     /** Deprecated Android-only frame skip. Kept for JSON compatibility only. */
     val frameSkip: Int = 0,
 

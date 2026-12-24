@@ -1708,7 +1708,7 @@ val EN: Map<String, String> = mapOf(
     "perf.displayFpsCap.label" to "Display FPS Cap",
     "perf.displayFpsCap.ps3" to "PS3 Native",
     "perf.frameLimit.label" to "Frame Limit (VSync)",
-    "perf.frameLimit.description" to "PS3 Native paces frames to the console's own vsync, as RPCS3 and EmuCoreC do. 60 Hz is a plain cap. If a game runs too fast, pick 60 Hz.",
+    "perf.frameLimit.description" to "Auto caps at 60 and shows a late frame at once. PS3 Native waits for the console's own vsync, which is slower when a game just misses 60. If a game runs too fast on Auto, pick PS3 Native.",
     "perf.displayResolution.description" to "Reduces the display resolution to significantly decrease device heat and battery drain. Screen = full quality (off). 1080p = High Quality, 720p = Balanced, 540p = Battery Saver / Max Performance. Separate from the internal rendering resolution; menus stay sharp either way.",
     "perf.displayResolution.label" to "Display Resolution (HW scaler)",
     "perf.displayResolution.screen" to "Screen",
