@@ -4,11 +4,8 @@ import numpy as np
 
 src, dst = sys.argv[1], sys.argv[2]
 NAMES = {
-    "camsx3_splash_claude_inspired.wav": "splash_resolve.wav",
     "camsx3_splash_sting_draft.wav": "splash_dreamy.wav",
-    "camsx3_splash_dreamcast_inspired.wav": "splash_swirl.wav",
     "camsx3_splash_ps3_inspired.wav": "splash_cinematic.wav",
-    "camsx3_splash_arcade_inspired.wav": "splash_arcade.wav",
 }
 OUT_SR = 32000
 total = 0

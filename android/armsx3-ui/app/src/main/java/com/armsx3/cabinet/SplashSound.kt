@@ -26,14 +26,14 @@ object SplashSound {
     private const val KEY_PLAYED = "camsx3.splashSound.played"
     private const val KEY_LAST = "camsx3.splashSound.last"
 
-    private const val FIRST = "resolve"
+    private const val FIRST = "cinematic"
     private val SOUNDS: Map<String, Int> = linkedMapOf(
-        "resolve" to R.raw.splash_resolve,
-        "signature" to R.raw.splash_signature,
-        "dreamy" to R.raw.splash_dreamy,
-        "swirl" to R.raw.splash_swirl,
         "cinematic" to R.raw.splash_cinematic,
-        "arcade" to R.raw.splash_arcade,
+        "dreamy" to R.raw.splash_dreamy,
+        "aurora" to R.raw.splash_aurora,
+        "horizon" to R.raw.splash_horizon,
+        "afterglow" to R.raw.splash_afterglow,
+        "deep_blue" to R.raw.splash_deep_blue,
     )
 
     /** Backs the App settings toggle. Default on. */
