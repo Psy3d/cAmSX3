@@ -989,7 +989,26 @@ object Ps3PatchRepo {
             appVersion = "All",
             sinceRevision = 35,
         ),
-    ) + tlouBundled()
+    ) + tlouBundled() + romset3Bundled()
+
+    /**
+     * cAm romset 3.0 has the controls inside the programs, and its four Tekkens have Coin and TEST the
+     * other way round from every other game; Tekken 6 and Bloodline also stop the emulator when TEST is
+     * left. The hashes are the 3.0 programs', so romset 2.0 is untouched.
+     * Made by tools/camsx3/gen_romset3_patches.py.
+     */
+    private fun romset3Bundled(): List<Bundled> {
+        val buttons = "cAmSX3: L3 = Coin, Back = TEST (romset 3.0)"
+        val exit = "cAmSX3: leaving TEST restarts the game (romset 3.0)"
+        return listOf(
+            Triple("PPU-0a2f16b80db7689cf2b91470134bece46fc91028", "T6AR00000", listOf(buttons)),
+            Triple("PPU-0b25292db82fa4934ea211b6f16777a08a8874c8", "T6AR00000", listOf(buttons, exit)),
+            Triple("PPU-3ca3dba00961439b05bd52a4c8d41bdff783ba0e", "T6BR00000", listOf(buttons)),
+            Triple("PPU-243d55fa74b61045ab77584a55329f7236f57790", "T6BR00000", listOf(buttons, exit)),
+            Triple("PPU-c83cd614439bcf49c4b2da5eab236de9ce2bba4c", "TTT2A0000", listOf(buttons)),
+            Triple("PPU-9e631a703acbba371a3c4639d71086bd9cb7fb82", "TTT2U0000", listOf(buttons)),
+        ).flatMap { (hash, serial, names) -> names.map { Bundled(hash, it, serial, "All", 36) } }
+    }
 
     /**
      * THE LAST OF US -- RPCS3's own patches, the ones its wiki marks highly recommended: they
@@ -1037,7 +1056,7 @@ object Ps3PatchRepo {
      * install re-imports and enables the new ones. Not a timestamp: it has to be
      * something a diff of this file makes obvious.
      */
-    private const val BUNDLED_REVISION = 35
+    private const val BUNDLED_REVISION = 36
 
     private const val PREFS_NAME = "ARMSX2"
     private const val KEY_BUNDLED_REVISION = "ps3_bundled_patch_revision"

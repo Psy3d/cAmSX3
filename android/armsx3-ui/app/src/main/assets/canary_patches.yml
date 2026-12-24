@@ -1285,3 +1285,165 @@ PPU-5af0f0d7824157a0aace48f5d0b06f6efe02fe4e:
     Patch Version: 1.0
     Patch:
       - [ be32, 0x0032897c, 0x4e800020 ]
+
+# --- cAm romset 3.0 (gen_romset3_patches.py) ---
+PPU-0a2f16b80db7689cf2b91470134bece46fc91028:
+  "cAmSX3: L3 = Coin, Back = TEST (romset 3.0)":
+    Games:
+      "Tekken 6":
+        T6AR00000: [ All ]
+    Author: "Psy3d"
+    Notes: "Coin and TEST on the same buttons as every other game."
+    Patch Version: 1.0
+    Patch:
+      - [ be16, 0x006fa7ae, 0x0200 ]
+      - [ be16, 0x006fa7b6, 0x0200 ]
+      - [ be16, 0x006fb00e, 0x0200 ]
+      - [ be16, 0x006fb016, 0x0200 ]
+      - [ be16, 0x006fa8e6, 0x0100 ]
+
+PPU-0b25292db82fa4934ea211b6f16777a08a8874c8:
+  "cAmSX3: L3 = Coin, Back = TEST (romset 3.0)":
+    Games:
+      "Tekken 6":
+        T6AR00000: [ All ]
+    Author: "Psy3d"
+    Notes: "Coin and TEST on the same buttons as every other game."
+    Patch Version: 1.0
+    Patch:
+      - [ be16, 0x001de85a, 0x0100 ]
+      - [ be16, 0x001de8c0, 0x0000 ]
+  "cAmSX3: leaving TEST restarts the game (romset 3.0)":
+    Games:
+      "Tekken 6":
+        T6AR00000: [ All ]
+    Author: "Psy3d"
+    Notes: "Without it the emulator stops when TEST is left."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x0001062c, 0x481ce23d ]
+      - [ be32, 0x00010630, 0x60000000 ]
+      - [ be32, 0x00043d34, 0x60000000 ]
+      - [ be32, 0x00043d38, 0x60000000 ]
+      - [ be32, 0x001de868, 0x7c0802a6 ]
+      - [ be32, 0x001de86c, 0xf8010010 ]
+      - [ be32, 0x001de870, 0xf821ff81 ]
+      - [ be32, 0x001de874, 0x3c60001d ]
+      - [ be32, 0x001de878, 0x6063e8e8 ]
+      - [ be32, 0x001de87c, 0x38800000 ]
+      - [ be32, 0x001de880, 0x38a00000 ]
+      - [ be32, 0x001de884, 0x38c00000 ]
+      - [ be32, 0x001de888, 0x38e00000 ]
+      - [ be32, 0x001de88c, 0x390003e9 ]
+      - [ be32, 0x001de890, 0x39200020 ]
+      - [ be32, 0x001de894, 0x4bfd3bf1 ]
+      - [ be32, 0x001de898, 0xe8410028 ]
+      - [ be32, 0x001de89c, 0x38210080 ]
+      - [ be32, 0x001de8a0, 0xe8010010 ]
+      - [ be32, 0x001de8a4, 0x7c0803a6 ]
+      - [ be32, 0x001de8a8, 0x4e800020 ]
+      - [ be32, 0x001de8e8, 0x2f646576 ]
+      - [ be32, 0x001de8ec, 0x5f686464 ]
+      - [ be32, 0x001de8f0, 0x302f6761 ]
+      - [ be32, 0x001de8f4, 0x6d652f54 ]
+      - [ be32, 0x001de8f8, 0x36415230 ]
+      - [ be32, 0x001de8fc, 0x30303030 ]
+      - [ be32, 0x001de900, 0x2f555352 ]
+      - [ be32, 0x001de904, 0x4449522f ]
+      - [ be32, 0x001de908, 0x45424f4f ]
+      - [ be32, 0x001de90c, 0x542e4249 ]
+      - [ byte, 0x001de910, 0x4e ]
+      - [ byte, 0x001de911, 0x00 ]
+
+PPU-3ca3dba00961439b05bd52a4c8d41bdff783ba0e:
+  "cAmSX3: L3 = Coin, Back = TEST (romset 3.0)":
+    Games:
+      "Tekken 6 Bloodline Rebellion":
+        T6BR00000: [ All ]
+    Author: "Psy3d"
+    Notes: "Coin and TEST on the same buttons as every other game."
+    Patch Version: 1.0
+    Patch:
+      - [ be16, 0x006b8eae, 0x0200 ]
+      - [ be16, 0x006b8eb6, 0x0200 ]
+      - [ be16, 0x006b980e, 0x0200 ]
+      - [ be16, 0x006b9816, 0x0200 ]
+      - [ be16, 0x006b8fe6, 0x0100 ]
+
+PPU-243d55fa74b61045ab77584a55329f7236f57790:
+  "cAmSX3: L3 = Coin, Back = TEST (romset 3.0)":
+    Games:
+      "Tekken 6 Bloodline Rebellion":
+        T6BR00000: [ All ]
+    Author: "Psy3d"
+    Notes: "Coin and TEST on the same buttons as every other game."
+    Patch Version: 1.0
+    Patch:
+      - [ be16, 0x0020c15a, 0x0100 ]
+      - [ be16, 0x0020c1c0, 0x0000 ]
+  "cAmSX3: leaving TEST restarts the game (romset 3.0)":
+    Games:
+      "Tekken 6 Bloodline Rebellion":
+        T6BR00000: [ All ]
+    Author: "Psy3d"
+    Notes: "Without it the emulator stops when TEST is left."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00010684, 0x481fbae5 ]
+      - [ be32, 0x00010688, 0x60000000 ]
+      - [ be32, 0x0002547c, 0x60000000 ]
+      - [ be32, 0x00025480, 0x60000000 ]
+      - [ be32, 0x0020c168, 0x7c0802a6 ]
+      - [ be32, 0x0020c16c, 0xf8010010 ]
+      - [ be32, 0x0020c170, 0xf821ff81 ]
+      - [ be32, 0x0020c174, 0x3c600020 ]
+      - [ be32, 0x0020c178, 0x6063c1e8 ]
+      - [ be32, 0x0020c17c, 0x38800000 ]
+      - [ be32, 0x0020c180, 0x38a00000 ]
+      - [ be32, 0x0020c184, 0x38c00000 ]
+      - [ be32, 0x0020c188, 0x38e00000 ]
+      - [ be32, 0x0020c18c, 0x390003e9 ]
+      - [ be32, 0x0020c190, 0x39200020 ]
+      - [ be32, 0x0020c194, 0x4bfb9421 ]
+      - [ be32, 0x0020c198, 0xe8410028 ]
+      - [ be32, 0x0020c19c, 0x38210080 ]
+      - [ be32, 0x0020c1a0, 0xe8010010 ]
+      - [ be32, 0x0020c1a4, 0x7c0803a6 ]
+      - [ be32, 0x0020c1a8, 0x4e800020 ]
+      - [ be32, 0x0020c1e8, 0x2f646576 ]
+      - [ be32, 0x0020c1ec, 0x5f686464 ]
+      - [ be32, 0x0020c1f0, 0x302f6761 ]
+      - [ be32, 0x0020c1f4, 0x6d652f54 ]
+      - [ be32, 0x0020c1f8, 0x36425230 ]
+      - [ be32, 0x0020c1fc, 0x30303030 ]
+      - [ be32, 0x0020c200, 0x2f555352 ]
+      - [ be32, 0x0020c204, 0x4449522f ]
+      - [ be32, 0x0020c208, 0x45424f4f ]
+      - [ be32, 0x0020c20c, 0x542e4249 ]
+      - [ byte, 0x0020c210, 0x4e ]
+      - [ byte, 0x0020c211, 0x00 ]
+
+PPU-c83cd614439bcf49c4b2da5eab236de9ce2bba4c:
+  "cAmSX3: L3 = Coin, Back = TEST (romset 3.0)":
+    Games:
+      "Tekken Tag Tournament 2":
+        TTT2A0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Coin and TEST on the same buttons as every other game."
+    Patch Version: 1.0
+    Patch:
+      - [ be16, 0x01009c1e, 0x0200 ]
+      - [ be16, 0x01009c3e, 0x0100 ]
+
+PPU-9e631a703acbba371a3c4639d71086bd9cb7fb82:
+  "cAmSX3: L3 = Coin, Back = TEST (romset 3.0)":
+    Games:
+      "Tekken Tag Tournament 2 Unlimited":
+        TTT2U0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Coin and TEST on the same buttons as every other game."
+    Patch Version: 1.0
+    Patch:
+      - [ be16, 0x01021c1e, 0x0200 ]
+      - [ be16, 0x01021c3e, 0x0100 ]
+# --- end of cAm romset 3.0 ---
