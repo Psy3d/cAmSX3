@@ -489,7 +489,7 @@ val EN: Map<String, String> = mapOf(
     "app.libraryMusic.current" to "Playing: %s",
     "app.libraryMusic.default" to "Playing the built-in track.",
     "app.libraryMusic.track" to "Menu Track",
-    "app.libraryMusic.track.all" to "All, one after another",
+    "app.libraryMusic.track.all" to "Shuffle",
     "app.libraryMusic.desc" to "Play ambient music on the game library screen, like a console dashboard. Stops automatically when a game starts, and stays quiet if something else is already playing audio.",
     "app.pauseMusic" to "In-Game Pause Music",
     "app.pauseMusic.volume" to "Pause Music Volume",

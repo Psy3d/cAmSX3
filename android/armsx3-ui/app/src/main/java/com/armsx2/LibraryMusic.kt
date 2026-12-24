@@ -53,30 +53,56 @@ object LibraryMusic {
         Bundled("rooftop_lights", "Rooftop Lights", "menu_music/rooftop_lights.m4a"),
         Bundled("rain_check", "Rain Check", "menu_music/rain_check.m4a"),
     )
-    /** [bundledChoice] when the tracks take turns. */
+    /** [bundledChoice] for Shuffle: every track once in random order, then a new order. */
     const val ALL_TRACKS = "all"
     private const val BundledChoiceKey = "camsx3.menuMusic.track"
-    private const val BundledTurnKey = "camsx3.menuMusic.turn"
+    private const val ShuffleNowKey = "camsx3.menuMusic.shuffleNow"
+    private const val ShuffleLeftKey = "camsx3.menuMusic.shuffleLeft"
 
     /** The bundled track that plays: an id from [BUNDLED], or [ALL_TRACKS]. */
     val bundledChoice = mutableStateOf(BUNDLED.first().id)
 
-    /** Whose turn it is with [ALL_TRACKS]. */
-    private var bundledTurn = 0
+    /** With [ALL_TRACKS]: the track playing, and the ones still to come in this round. */
+    private var shuffleNow: String? = null
+    private var shuffleLeft: List<String> = emptyList()
     private var playingBundled = false
 
     private fun bundledTrack(): Bundled =
-        if (bundledChoice.value == ALL_TRACKS) BUNDLED[bundledTurn.mod(BUNDLED.size)]
-        else BUNDLED.firstOrNull { it.id == bundledChoice.value } ?: BUNDLED.first()
+        (if (bundledChoice.value == ALL_TRACKS) shuffleNow else bundledChoice.value)
+            .let { id -> BUNDLED.firstOrNull { it.id == id } } ?: BUNDLED.first()
+
+    /**
+     * One shuffle step: the next track and what is left of the round. An empty [left] starts a new
+     * round, which never opens with [last], the track just heard.
+     */
+    internal fun draw(
+        all: List<String>, left: List<String>, last: String?, random: kotlin.random.Random = kotlin.random.Random,
+    ): Pair<String, List<String>> {
+        var round = left.filter { it in all }
+        if (round.isEmpty()) round = all.shuffled(random)
+        // The track just heard goes to the back, if there is anything else.
+        if (round.first() == last) round = round.drop(1) + last
+        return round.first() to round.drop(1)
+    }
 
     private fun nextTurn() {
-        bundledTurn = (bundledTurn + 1).mod(BUNDLED.size)
-        MainActivityRuntime.prefs.edit { putInt(BundledTurnKey, bundledTurn) }
+        val (now, left) = draw(BUNDLED.map { it.id }, shuffleLeft, shuffleNow)
+        shuffleNow = now
+        shuffleLeft = left
+        MainActivityRuntime.prefs.edit {
+            putString(ShuffleNowKey, now)
+            putString(ShuffleLeftKey, left.joinToString(","))
+        }
     }
 
     /** Pick the bundled track, and hear it now if no music of the player's own is set. */
     fun setBundled(context: Context, choice: String) {
         if (bundledChoice.value == choice) return
+        // Shuffle opens on something other than the track that was on.
+        if (choice == ALL_TRACKS) {
+            shuffleNow = bundledChoice.value
+            nextTurn()
+        }
         bundledChoice.value = choice
         MainActivityRuntime.prefs.edit { putString(BundledChoiceKey, choice) }
         if (enabled.value && customName.value == null && queue.value.isEmpty()) restart(context)
@@ -208,8 +234,9 @@ object LibraryMusic {
         enabled.value = MainActivityRuntime.prefs.getBoolean(EnabledKey, true)
         bundledChoice.value = MainActivityRuntime.prefs.getString(BundledChoiceKey, null)
             ?.takeIf { c -> c == ALL_TRACKS || BUNDLED.any { it.id == c } } ?: BUNDLED.first().id
-        bundledTurn = MainActivityRuntime.prefs.getInt(BundledTurnKey, 0)
-        // Each launch opens on the next one.
+        shuffleNow = MainActivityRuntime.prefs.getString(ShuffleNowKey, null)
+        shuffleLeft = MainActivityRuntime.prefs.getString(ShuffleLeftKey, "").orEmpty().split(',').filter { it.isNotEmpty() }
+        // Each launch opens on the next one of the shuffle.
         if (bundledChoice.value == ALL_TRACKS) nextTurn()
         volumePercent.value = MainActivityRuntime.prefs.getInt(VolumeKey, DefaultVolumePercent)
         customName.value = MainActivityRuntime.prefs.getString(CustomNameKey, null)
@@ -408,7 +435,7 @@ object LibraryMusic {
     // one-song playlist on Repeat and Repeat One go round.
     private fun applyLooping(p: MediaPlayer) {
         if (playingBundled) {
-            // The app's own: the one picked goes round, or they take turns.
+            // The app's own: the one picked goes round, or they are shuffled.
             val turns = bundledChoice.value == ALL_TRACKS
             p.isLooping = !turns
             p.setOnCompletionListener(if (!turns) null else MediaPlayer.OnCompletionListener { app?.let { nextTurn(); restart(it) } })
