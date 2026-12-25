@@ -102,4 +102,28 @@ class CardNameCheck {
             assertTrue(!patch(id, Romset.V2).isFile && !patch(id, Romset.V3).isFile)
         }
     }
+
+    /** The first 3.0 Gundam program replaced by the fixed one, with an older file date: the name stays.
+     *  CAMSX3_GUNDAM_OLD = the first program. */
+    @Test
+    fun nameFollowsTheFixedGundam() {
+        val old = File(System.getenv("CAMSX3_GUNDAM_OLD").orEmpty())
+        assumeTrue(old.isFile)
+        val id = "EXVSFB000"
+        val root = File(context.cacheDir, "gundam")
+        val program = File(root, "$id/${files.getValue(id)}").apply { parentFile!!.mkdirs() }
+        old.copyTo(program, overwrite = true)
+        PlayerName.write(context, game(root, id), "CAM").getOrThrow()
+        val first = PlayerName.patches(context).second.single { it.second == id }.first
+        File(art3, "$id/${files.getValue(id)}").copyTo(program, overwrite = true)
+        program.setLastModified(1_000_000_000_000)
+        val games = listOf(game(root, id))
+        kotlinx.coroutines.runBlocking { Romset.read(games) }
+        assertEquals(Romset.V3, Romset.labels[games[0].uri.toString()])
+        PlayerName.refresh(context, games)
+        val second = PlayerName.patches(context).second.single { it.second == id }.first
+        assertTrue(first != second)
+        assertEquals("CAM", PlayerName.savedName(context, id))
+        root.deleteRecursively()
+    }
 }

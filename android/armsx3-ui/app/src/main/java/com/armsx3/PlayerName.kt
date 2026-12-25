@@ -257,6 +257,8 @@ object PlayerName {
             for (set in r[id].orEmpty()) {
                 val f = patchFile(context, id, set.romset)
                 val text = (if (f.isFile) runCatching { f.readText() }.getOrNull() else null) ?: continue
+                // Gundam has two programs in each romset (the second leaves TEST properly) but one patch file
+                if ("${set.ppuHash}:" !in text) continue
                 yaml.append('\n').append(text)
                 enable += Triple(set.ppuHash, id, PATCH_NAME)
             }
@@ -282,7 +284,12 @@ object PlayerName {
             val id = ArcadeGames.id(game)?.takeIf(::supports) ?: continue
             val romset = Romset.labels[game.uri.toString()] ?: continue
             val name = savedName(context, id)
-            if (name != DEFAULT && !patchFile(context, id, romset).isFile) save(context, game, name, keepOthers = true)
+            if (name == DEFAULT) continue
+            val patch = patchFile(context, id, romset)
+            // Two programs in one romset (Gundam): the patch must be for the one that is there now
+            val sets = load(context)[id].orEmpty().filter { it.romset == romset }
+            val fits = patch.isFile && (sets.size < 2 || runCatching { "${shipped(sets, game).first.ppuHash}:" in patch.readText() }.getOrDefault(true))
+            if (!fits) save(context, game, name, keepOthers = true)
         }
     }
 
