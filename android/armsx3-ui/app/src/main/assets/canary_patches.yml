@@ -1447,3 +1447,233 @@ PPU-9e631a703acbba371a3c4639d71086bd9cb7fb82:
       - [ be16, 0x01021c1e, 0x0200 ]
       - [ be16, 0x01021c3e, 0x0100 ]
 # --- end of cAm romset 3.0 ---
+
+# --- Sailor Zombie (gen_szakb_patches.py) ---
+# 2.0 EBOOT
+PPU-c96ab67147fe37d736bc1c08b11f2a5cdd37bb5a:
+  "cAmSX3: idle SPUs sleep (job queues without busy waiting)":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Less heat: SPUs with nothing to do sleep."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00018834, 0x38800000 ]
+      - [ be32, 0x00018e3c, 0x38800000 ]
+      - [ be32, 0x0004c85c, 0x38800000 ]
+      - [ be32, 0x0004cd94, 0x38800000 ]
+  "cAmSX3: the game's own 30 fps with Frame Limit Auto":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Switched by the app: on, unless Frame Limit is PS3 Native."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00c989f8, 0x3f19999a ]
+
+# 2.0 EBOOT_CrosshairHoldHack
+PPU-e580c9109fa424baba6c92c2fcba0d364ee1fcde:
+  "cAmSX3: idle SPUs sleep (job queues without busy waiting)":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Less heat: SPUs with nothing to do sleep."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00018834, 0x38800000 ]
+      - [ be32, 0x00018e3c, 0x38800000 ]
+      - [ be32, 0x0004c85c, 0x38800000 ]
+      - [ be32, 0x0004cd94, 0x38800000 ]
+  "cAmSX3: the game's own 30 fps with Frame Limit Auto":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Switched by the app: on, unless Frame Limit is PS3 Native."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00c989f8, 0x3f19999a ]
+
+# 3.0 EBOOT, before 2026-12-25
+PPU-6430e85aa719a293fdac47a8fbcb38ed878d961b:
+  "cAmSX3: idle SPUs sleep (job queues without busy waiting)":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Less heat: SPUs with nothing to do sleep."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00018834, 0x38800000 ]
+      - [ be32, 0x00018e3c, 0x38800000 ]
+      - [ be32, 0x0004c85c, 0x38800000 ]
+      - [ be32, 0x0004cd94, 0x38800000 ]
+  "cAmSX3: the game's own 30 fps with Frame Limit Auto":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Switched by the app: on, unless Frame Limit is PS3 Native."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00c989f8, 0x3f19999a ]
+
+# 3.0 EBOOT_1P_Mouse_2P_Pad, before 2026-12-25
+PPU-af53d92c66b78a7819a5c67d664be5fa6deb3cc7:
+  "cAmSX3: idle SPUs sleep (job queues without busy waiting)":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Less heat: SPUs with nothing to do sleep."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00018834, 0x38800000 ]
+      - [ be32, 0x00018e3c, 0x38800000 ]
+      - [ be32, 0x0004c85c, 0x38800000 ]
+      - [ be32, 0x0004cd94, 0x38800000 ]
+  "cAmSX3: the game's own 30 fps with Frame Limit Auto":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Switched by the app: on, unless Frame Limit is PS3 Native."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00c989f8, 0x3f19999a ]
+
+# 3.0 EBOOT_2P_2Pads, before 2026-12-25
+PPU-b0754e4d6eb34d3b09504e1e90355e7dd0859e9c:
+  "cAmSX3: idle SPUs sleep (job queues without busy waiting)":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Less heat: SPUs with nothing to do sleep."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00018834, 0x38800000 ]
+      - [ be32, 0x00018e3c, 0x38800000 ]
+      - [ be32, 0x0004c85c, 0x38800000 ]
+      - [ be32, 0x0004cd94, 0x38800000 ]
+  "cAmSX3: the game's own 30 fps with Frame Limit Auto":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Switched by the app: on, unless Frame Limit is PS3 Native."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00c989f8, 0x3f19999a ]
+
+# 3.0 EBOOT_2P_Mouse, before 2026-12-25
+PPU-739736da6156a7f702795ab860fc782f06b4bfae:
+  "cAmSX3: idle SPUs sleep (job queues without busy waiting)":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Less heat: SPUs with nothing to do sleep."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00018834, 0x38800000 ]
+      - [ be32, 0x00018e3c, 0x38800000 ]
+      - [ be32, 0x0004c85c, 0x38800000 ]
+      - [ be32, 0x0004cd94, 0x38800000 ]
+  "cAmSX3: the game's own 30 fps with Frame Limit Auto":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Switched by the app: on, unless Frame Limit is PS3 Native."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00c989f8, 0x3f19999a ]
+
+# 3.0 EBOOT_NoCrosshairResetHack, before 2026-12-25
+PPU-f408ade54655854ea1da7ccc78708543bfcfa139:
+  "cAmSX3: idle SPUs sleep (job queues without busy waiting)":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Less heat: SPUs with nothing to do sleep."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00018834, 0x38800000 ]
+      - [ be32, 0x00018e3c, 0x38800000 ]
+      - [ be32, 0x0004c85c, 0x38800000 ]
+      - [ be32, 0x0004cd94, 0x38800000 ]
+  "cAmSX3: the game's own 30 fps with Frame Limit Auto":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Switched by the app: on, unless Frame Limit is PS3 Native."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00c989f8, 0x3f19999a ]
+
+# 3.0 EBOOT
+PPU-9c9c39c7393fc42af35ab2b6a5aa0952da00d327:
+  "cAmSX3: the game's own 30 fps with PS3 Native":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Switched by the app: off, unless Frame Limit is PS3 Native."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00c989f8, 0x3fc00000 ]
+
+# 3.0 EBOOT_1P_Mouse_2P_Pad
+PPU-1f40d543cdd3257dfd537f828646c0a850259aea:
+  "cAmSX3: the game's own 30 fps with PS3 Native":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Switched by the app: off, unless Frame Limit is PS3 Native."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00c989f8, 0x3fc00000 ]
+
+# 3.0 EBOOT_2P_2Pads
+PPU-3a06abcc6f4cf99f1c9b63007daa6e04325152a1:
+  "cAmSX3: the game's own 30 fps with PS3 Native":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Switched by the app: off, unless Frame Limit is PS3 Native."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00c989f8, 0x3fc00000 ]
+
+# 3.0 EBOOT_2P_Mouse
+PPU-e11a0f4455f926e95ab3efc69d2facdd84471f6b:
+  "cAmSX3: the game's own 30 fps with PS3 Native":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Switched by the app: off, unless Frame Limit is PS3 Native."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00c989f8, 0x3fc00000 ]
+
+# 3.0 EBOOT_NoCrosshairResetHack
+PPU-c7e731bc7f9ff9562d50dafab318f5f87b1242b5:
+  "cAmSX3: the game's own 30 fps with PS3 Native":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Switched by the app: off, unless Frame Limit is PS3 Native."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00c989f8, 0x3fc00000 ]
+# --- end of Sailor Zombie ---

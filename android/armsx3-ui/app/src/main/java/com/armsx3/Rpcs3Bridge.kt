@@ -422,6 +422,8 @@ object Rpcs3Bridge {
         // Cheap after the first success -- it is a single preference read once the
         // bundled revision matches.
         appContext?.let { com.armsx2.Ps3PatchRepo.ensureBundledPatches(it) }
+        // cAmSX3: Sailor Zombie's 30 fps depends on the Frame Limit.
+        appContext?.let { SailorZombiePace.beforeBoot(it, File(ARMSX3.rootDirectory, "config"), target) }
         // cAmSX3: each arcade game keeps its own I/O board backup (service-menu settings).
         appContext?.let { ArcadePack.prepareBoardBackup(it, File(ARMSX3.rootDirectory, "config"), target) }
         // cAmSX3: the player's Arcade Controls over the shipped button layout (usio_<ID>.yml).

@@ -989,7 +989,7 @@ object Ps3PatchRepo {
             appVersion = "All",
             sinceRevision = 35,
         ),
-    ) + tlouBundled() + romset3Bundled()
+    ) + tlouBundled() + romset3Bundled() + sailorZombieBundled()
 
     /**
      * cAm romset 3.0 has the controls inside the programs, and its four Tekkens have Coin and TEST the
@@ -1008,6 +1008,15 @@ object Ps3PatchRepo {
             Triple("PPU-c83cd614439bcf49c4b2da5eab236de9ce2bba4c", "TTT2A0000", listOf(buttons)),
             Triple("PPU-9e631a703acbba371a3c4639d71086bd9cb7fb82", "TTT2U0000", listOf(buttons)),
         ).flatMap { (hash, serial, names) -> names.map { Bundled(hash, it, serial, "All", 36) } }
+    }
+
+    /**
+     * Sailor Zombie creates its SPU job queues with busy waiting on, which keeps idle SPUs polling: free on a
+     * PS3, a CPU core's work here. Its frame rate patches are switched by com.armsx3.SailorZombiePace, not here.
+     * Made by tools/camsx3/gen_szakb_patches.py.
+     */
+    private fun sailorZombieBundled(): List<Bundled> = com.armsx3.SailorZombiePace.old.map {
+        Bundled(it, com.armsx3.SailorZombiePace.QUEUES, com.armsx3.SailorZombiePace.ID, "All", 37)
     }
 
     /**
@@ -1056,7 +1065,7 @@ object Ps3PatchRepo {
      * install re-imports and enables the new ones. Not a timestamp: it has to be
      * something a diff of this file makes obvious.
      */
-    private const val BUNDLED_REVISION = 36
+    private const val BUNDLED_REVISION = 37
 
     private const val PREFS_NAME = "ARMSX2"
     private const val KEY_BUNDLED_REVISION = "ps3_bundled_patch_revision"
