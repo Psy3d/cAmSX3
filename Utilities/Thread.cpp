@@ -5361,8 +5361,9 @@ bool thread_ctrl::has_slow_cores()
 
 // Compiling runs a core flat out for a minute or more, and on the fastest core that is what makes a handheld hot: a
 // Snapdragon 8 Gen 2 (12-23) reached 90-95 C in 12-20 s of a first launch, always on its one X3 core. The others do the same
-// work with less heat, and in play the fastest core stays free for the game. Only on chips with slow cores until it is tested
-// on others; CAMSX3_COMPILE_COOL=1/0 (driver_env.txt) forces it on or off.
+// work with less heat, and in play the fastest core stays free for the game. On the Snapdragon 8 Elite (Odin 3, 12-25, Sailor
+// Zombie's 102 modules, 4 at a time): 95 C and stopped after 64 s on all cores, 73.6 C and done in 117 s without the two primes.
+// CAMSX3_COMPILE_COOL=0 (driver_env.txt) turns it off.
 u64 thread_ctrl::get_compile_mask()
 {
 #if defined(__ANDROID__) && defined(ARCH_ARM64)
@@ -5370,7 +5371,7 @@ u64 thread_ctrl::get_compile_mask()
 	{
 		const char* v = std::getenv("CAMSX3_COMPILE_COOL");
 
-		if (v && *v ? *v == '0' : !has_slow_cores())
+		if (v && *v == '0')
 		{
 			return 0;
 		}
