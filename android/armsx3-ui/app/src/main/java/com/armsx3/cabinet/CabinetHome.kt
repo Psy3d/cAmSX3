@@ -746,7 +746,7 @@ private fun NoGamesScreen(
     }
 
     Box(Modifier.fillMaxSize().background(Ink)) {
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = 0.45f }) { CamScreensaver() }
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = 0.45f }) { CamScreensaver(attract = false) }
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(0f to Ink.copy(alpha = 0.35f), 1f to Ink.copy(alpha = 0.9f)),

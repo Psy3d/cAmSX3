@@ -626,7 +626,7 @@ val EN: Map<String, String> = mapOf(
     "app.bgDimming" to "Background Dimming",
     "app.bgDimming.desc" to "How much the library darkens its background to keep text readable. 0% shows it as it is.",
     "app.screensaver" to "Library Screensaver",
-    "app.screensaver.desc" to "When the library sits with no input for a while, its background fills the screen. Any touch or button brings the library back. It never starts during a game.",
+    "app.screensaver.desc" to "When the library sits with no input for a while, your games light up on an LED wall. Any touch or button brings the library back. It never starts during a game.",
     "app.screensaver.delay" to "Screensaver Delay",
     "app.screensaver.delay.desc" to "How long with no input before the screensaver starts.",
     "app.screensaver.minutes" to "%d min",

@@ -165,7 +165,7 @@ object LibraryScreensaver {
             }
         }
         if (active && showing.value) {
-            // cAmSX3: our own black-and-red wave instead of ARMSX3's library backdrop (the XMB wave).
+            // cAmSX3: our own attract mode on the LED wall instead of ARMSX3's library backdrop (the XMB wave).
             Box(Modifier.fillMaxSize().background(Color.Black)) {
                 com.armsx3.cabinet.CamScreensaver()
             }

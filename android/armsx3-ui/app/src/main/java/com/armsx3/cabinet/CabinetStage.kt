@@ -147,7 +147,7 @@ half4 main(float2 p) {
 }
 """
 
-private class Panel(bmp: Bitmap) {
+internal class Panel(bmp: Bitmap) {
     val shader = BitmapShader(bmp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
     val width = bmp.width.toFloat()
     val height = bmp.height.toFloat()

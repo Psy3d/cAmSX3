@@ -123,6 +123,33 @@ class CabinetShots {
     @Config(qualifiers = "w640dp-h480dp-land-320dpi")
     fun splashCompact() = splash("splash-4x3", 1.2f, 1f, 1f, 0.35f, true)
 
+    /** The screensaver: the wordmark, a game, the sweep between two games, and no games at all. */
+    private fun saver(name: String, from: String?, to: String?, front: Float, t: Float) = shot(name) {
+        val context = androidx.compose.ui.platform.LocalContext.current
+        fun panel(id: String?) = Panel(
+            when (id) {
+                null -> android.graphics.Bitmap.createBitmap(2, 2, android.graphics.Bitmap.Config.ARGB_8888)
+                "mark" -> wordmark(context)
+                else -> android.graphics.BitmapFactory.decodeFile(DiscIcons.fileFor(id).path)
+            },
+        )
+        SaverPicture(panel(from), panel(to), { front }, { t })
+    }
+
+    @Test fun saverMark() = saver("saver-1-mark", null, "mark", 1.2f, 4f)
+
+    @Test fun saverGame() = saver("saver-2-t6br", null, "T6BR00000", 1.2f, 20f)
+
+    @Test fun saverSweep() = saver("saver-3-sweep", "T6BR00000", "DPSE00000", 0.52f, 31f)
+
+    @Test fun saverGundam() = saver("saver-4-gundam", null, "EXVSFB000", 1.2f, 66f)
+
+    @Test fun saverEmpty() = saver("saver-5-nogames", null, null, 1.2f, 12f)
+
+    @Test
+    @Config(qualifiers = "w640dp-h480dp-land-320dpi")
+    fun saverCompact() = saver("saver-4x3", null, "TTT2U0000", 1.2f, 40f)
+
     @Test
     fun menu() {
         com.armsx2.ui.common.PadInput.active.value = true
