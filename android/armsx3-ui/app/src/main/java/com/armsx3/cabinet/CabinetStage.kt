@@ -305,8 +305,14 @@ internal fun StageTitle(game: GameInfo, position: Int, count: Int, dir: Int, com
             )
             com.armsx3.Romset.labels[g.uri.toString()]?.let {
                 Text(
-                    "cAm romset $it",
-                    color = CamOrange,
+                    // Only the number has a colour: 2.0 red, 3.0 orange (user).
+                    androidx.compose.ui.text.buildAnnotatedString {
+                        append("cAm romset ")
+                        pushStyle(androidx.compose.ui.text.SpanStyle(color = if (it == com.armsx3.Romset.V2) CamRed else CamOrange))
+                        append(it)
+                        pop()
+                    },
+                    color = Color.White.copy(alpha = 0.75f),
                     fontSize = if (compact) 11.sp else 13.sp,
                     lineHeight = if (compact) 14.sp else 16.sp,
                     fontFamily = CamDisplay,

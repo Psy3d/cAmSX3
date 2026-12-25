@@ -55,7 +55,7 @@ import com.armsx2.ui.home.HomeViewModel
 
 /** cAmSX3 red, from the icon. */
 val CamRed = Color(0xFFED1C24) // Namco red
-/** Only for the cAm romset number on the home screen. */
+/** Only for the number of cAm romset 3.0 on the home screen; 2.0 is [CamRed]. */
 val CamOrange = Color(0xFFFF7F00) // Namco orange
 private val Ink = Color(0xFF0A0A0B)
 
