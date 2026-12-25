@@ -18,13 +18,15 @@ Supported games
 | Sailor Zombie | SZAKB0000 |
 | Razing Storm | RZST00000 |
 
+Both cAm romsets work, 2.0 and 3.0. The home screen shows which set each game is from.
+
 Setup
 -----
 
 1. Install the APK and open it. The app downloads the PS3 firmware from Sony on first run.
 2. Copy each **whole** game folder (`<TITLE ID>/` with `PARAM.SFO`, `USRDIR/` and
-   `DONGLE/`) to your device and add the folder from the app's library.
-3. Keep each game's `DONGLE/` folder: the game's USB key is read from there.
+   `DONGLE/`, which only romset 2.0 has) to your device and add the folder from the app's library.
+3. Romset 2.0: keep each game's `DONGLE/` folder, the game's USB key is read from there.
 4. Press Y on the home screen to rescan after copying games.
 
 The first boot of each game compiles for a few minutes and the screen may stay black.
@@ -34,6 +36,8 @@ Controls (Xbox button names)
 ----------------------------
 
 - All games: Back = Test, LS click = Coin, RS click = Service (not in the gun games).
+- Outside the Tekkens, TEST can work like a switch. If EXIT brings you back into the TEST menu,
+  press Back once more and choose EXIT again.
 - Tekken: D-pad, X/Y/A/B = 1/2/3/4, RB = 5, Start.
 - Dragon Ball: D-pad, X/Y/A/B/RB = 1-5, LB = card, Start.
 - Taiko: X / A = Don, LB / RB = Ka, Start, D-pad for menus.
