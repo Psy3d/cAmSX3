@@ -10,7 +10,6 @@ import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -100,12 +99,15 @@ private const val STEP_MS = 32L
 /**
  * cAmSX3's idle screensaver: a cabinet's attract mode. The player's own games light up on the LED
  * wall one after another, with the wordmark in between. The picture keeps drifting and nothing is lit
- * for long (the reason a screensaver exists: OLED). With [attract] off only the ribbons run, which is
- * the background of the "No games found" screen.
+ * for long (the reason a screensaver exists: OLED). Each start picks this or the older red waves
+ * ([CamWaves]) at random. With [attract] off only the ribbons run, which is the background of the
+ * "No games found" screen.
  */
 @Composable
 fun CamScreensaver(attract: Boolean = true) {
-    if (Build.VERSION.SDK_INT >= 33) Saver33(attract) else Box(Modifier.fillMaxSize().background(Color.Black))
+    val waves = remember { attract && kotlin.random.Random.nextBoolean() }
+    // Before Android 13 there are no runtime shaders for the wall, so it is always the waves.
+    if (Build.VERSION.SDK_INT >= 33 && !waves) Saver33(attract) else CamWaves()
 }
 
 @RequiresApi(33)

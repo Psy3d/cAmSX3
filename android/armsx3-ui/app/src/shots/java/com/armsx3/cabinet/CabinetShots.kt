@@ -144,6 +144,8 @@ class CabinetShots {
 
     @Test fun saverGundam() = saver("saver-4-gundam", null, "EXVSFB000", 1.2f, 66f)
 
+    @Test fun saverWaves() = shot("saver-6-waves") { WavesPicture { 20f } }
+
     @Test fun saverEmpty() = saver("saver-5-nogames", null, null, 1.2f, 12f)
 
     @Test
