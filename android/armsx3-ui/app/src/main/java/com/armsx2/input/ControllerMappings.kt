@@ -331,6 +331,7 @@ object ControllerMappings {
 			// Keep the cache consistent with whichever tier was just written.
 			cachedFor = runtimeSerial()
 		}
+		fun forget() { cacheL = Float.NaN; cacheR = Float.NaN; cachedFor = "\u0000unset" }
 		fun reset(edit: android.content.SharedPreferences.Editor) {
 			edit.remove(baseKey).remove(key(true)).remove(key(false))
 			runtimeSerial()?.let { edit.remove(gameKey(it, key(true))).remove(gameKey(it, key(false))) }
@@ -854,7 +855,7 @@ object ControllerMappings {
             .getOrDefault(JSONObject())
 
     private fun padFileNameFor(name: String): String =
-        name.replace(Regex("[^A-Za-z0-9 _.-]"), "_") + PAD_PROFILE_FILE_SUFFIX
+        ProfileFiles.nameFor(name, PAD_PROFILE_FILE_SUFFIX)
 
     /** Mirror prefs to `<DataRoot>/inputprofiles/<name>.pad.json`, dropping orphans.
      *  Same portable-folder contract as the touch profiles, different suffix, so the
@@ -871,7 +872,9 @@ object ControllerMappings {
             }
             for ((fn, body) in want) File(dir, fn).writeText(body.toString())
             dir.listFiles { f -> f.name.endsWith(PAD_PROFILE_FILE_SUFFIX) }?.forEach { f ->
-                if (f.name !in want) runCatching { f.delete() }
+                // A file that is no profile we can read is not ours to delete.
+                if (f.name !in want && runCatching { JSONObject(f.readText()).has("name") }.getOrDefault(false))
+                    runCatching { f.delete() }
             }
         }
     }
@@ -903,6 +906,9 @@ object ControllerMappings {
         importPadProfileFolder(store)
         return store.keys().asSequence().toList().sortedBy { it.lowercase() }
     }
+
+    /** True when a profile called [name] is already saved, so saving under it would replace it. */
+    fun hasProfile(name: String): Boolean = name.trim() in listProfiles()
 
     /** Snapshot [player]'s mapping at [serial]'s tier under [name], overwriting a
      *  same-named profile. Returns false if the name is blank — the caller reports
@@ -1066,6 +1072,11 @@ object ControllerMappings {
         // Turns Turbo off and on for every button marked with it, without opening Button Mapping.
         // The marks themselves are kept. Appended last for the persisted-by-ordinal reason above.
         TURBO_TOGGLE("pad.turbotoggle.keycode", "Turbo Buttons (toggle)", labelKey = "hotkeys.turbo.label"),
+        // Close Game and Close Game & Quit without their question, for players who want to leave at
+        // once. The two above keep asking: a stray press of a button bound to one would lose unsaved
+        // progress. Appended last for the persisted-by-ordinal reason above.
+        CLOSE_GAME_NOW("pad.closegamenow.keycode", "Close Game (no confirm)", labelKey = "hotkeys.closeNow.label"),
+        QUIT_APP_NOW("pad.quitappnow.keycode", "Close Game & Quit (no confirm)", labelKey = "hotkeys.quitNow.label"),
         ;
 
         val label: String get() = labelKey?.let { com.armsx2.i18n.I18n.get(it) } ?: englishLabel
@@ -1074,11 +1085,17 @@ object ControllerMappings {
     /**
      * The hotkeys in the order the screens list them. The enum's order is persisted (ordinals,
      * append only), so a later addition lands at the end even when it belongs beside an older
-     * one: the Pressure Modifier toggle sat far below the hold binding it pairs with.
+     * one: the Pressure Modifier toggle beside the hold binding, each no-confirm close beside the
+     * close that asks.
      */
     val hotkeysInDisplayOrder: List<SysHotkey> by lazy {
-        val out = SysHotkey.entries.filter { it != SysHotkey.PRESSURE_MOD_TOGGLE }.toMutableList()
-        out.add(out.indexOf(SysHotkey.PRESSURE_MOD) + 1, SysHotkey.PRESSURE_MOD_TOGGLE)
+        val placed = listOf(
+            SysHotkey.PRESSURE_MOD to SysHotkey.PRESSURE_MOD_TOGGLE,
+            SysHotkey.CLOSE_GAME to SysHotkey.CLOSE_GAME_NOW,
+            SysHotkey.QUIT_APP to SysHotkey.QUIT_APP_NOW,
+        )
+        val out = SysHotkey.entries.filter { hk -> placed.none { it.second == hk } }.toMutableList()
+        for ((after, hk) in placed) out.add(out.indexOf(after) + 1, hk)
         out
     }
 
@@ -1152,6 +1169,12 @@ object ControllerMappings {
             runtimeBindingsCache?.takeIf { it.serial == serial }
                 ?: buildRuntimeBindings(serial).also { runtimeBindingsCache = it }
         }
+    }
+
+    /** Controls were written to the preferences by something else (an import): read them again. */
+    fun onStoredElsewhere() {
+        for (p in listOf(prefStickSens, prefStickAccel, prefStickCurve, prefStickDz, prefStickOuter, prefStickAntiDz)) p.forget()
+        invalidateRuntimeCaches()
     }
 
     fun invalidateRuntimeCaches() {
@@ -1381,6 +1404,11 @@ object ControllerMappings {
         captureKeys.clear()
         captureHotkey.value = null
         hotkeyBindTick.value++
+    }
+
+    /** Stop waiting for a button with nothing bound: the screen that asked for it is gone. */
+    fun cancelHotkeyCapture() {
+        if (captureHotkey.value != null) endHotkeyCapture()
     }
 
     /** Bumped after a (re)bind so observing UI recomposes. */

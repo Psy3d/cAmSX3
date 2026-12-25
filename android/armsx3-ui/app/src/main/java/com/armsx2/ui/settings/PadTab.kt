@@ -214,6 +214,29 @@ fun PadTab(state: MutableState<Settings>) {
             )
         }
         SettingsDivider()
+        // The controller, live. XMB mode has it in its own list of controls (xmbControllerMappingNode).
+        if (com.armsx2.ui.xmb.LocalXmbCollector.current == null) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(rowAura())
+                    .clickable(onClick = com.armsx2.ui.controls.ControllerPreview::open)
+                    .controllerFocusable(
+                        controllerId = "pad-preview",
+                        onConfirm = com.armsx2.ui.controls.ControllerPreview::open,
+                    )
+                    .padding(horizontal = 6.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text(
+                    str("pad.preview.title"),
+                    color = Colors.pasx2_blue, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                )
+            }
+            SettingsDivider()
+        }
         // Loose state reads kept at the top of the grouped area so they always
         // recompose the tab regardless of which sections are collapsed.
         @Suppress("UNUSED_EXPRESSION") TouchControls.macroBindTick.value
@@ -764,7 +787,9 @@ fun PadTab(state: MutableState<Settings>) {
                 val label = str("pad.padProfiles.namePlaceholder")
                 com.armsx2.ui.xmb.XmbCollected(c, com.armsx2.ui.xmb.XmbNode.Action("pad.profile.save", str("pad.padProfiles.saveAs"), c.icon, str("pad.padProfiles.saveNewLabel")) {
                     com.armsx2.ui.xmb.XmbKeyboard.ask(label) { typed ->
-                        if (typed.isNotBlank()) ControllerMappings.saveProfile(typed.trim(), editPlayer.intValue, liveEditSerial())
+                        if (typed.isNotBlank()) com.armsx2.ui.common.askBeforeReplacing(typed, ControllerMappings.hasProfile(typed)) {
+                            ControllerMappings.saveProfile(typed.trim(), editPlayer.intValue, liveEditSerial())
+                        }
                     }
                 })
                 return@CollapsibleSection
@@ -787,8 +812,10 @@ fun PadTab(state: MutableState<Settings>) {
                     modifier = Modifier.weight(1f),
                 )
                 val save: () -> Unit = {
-                    if (ControllerMappings.saveProfile(newName.value, editPlayer.intValue, liveEditSerial()))
-                        newName.value = ""
+                    val name = newName.value
+                    com.armsx2.ui.common.askBeforeReplacing(name, ControllerMappings.hasProfile(name)) {
+                        if (ControllerMappings.saveProfile(name, editPlayer.intValue, liveEditSerial())) newName.value = ""
+                    }
                 }
                 Box(
                     Modifier
@@ -832,6 +859,15 @@ fun PadTab(state: MutableState<Settings>) {
                     }
                 },
                 onChange = { TouchControls.setVisibilityMode(it) },
+            )
+            SettingsDivider()
+            LaunchedEffect(Unit) { TouchControls.loadDirections() }
+            SegmentedRow(
+                label = str("touch.directions.label"),
+                description = str("touch.directions.description"),
+                options = listOf(str("touch.directions.layout"), str("touch.directions.dpad"), str("touch.directions.stick")),
+                selectedIndex = TouchControls.directions.intValue,
+                onChange = { TouchControls.setDirections(it) },
             )
             SettingsDivider()
             // Touch Haptics (#247): vibrate on on-screen button presses.

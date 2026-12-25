@@ -89,6 +89,7 @@ object TouchControls {
     private const val KEY_ANALOG_EXTRA_DIST = "touch.analogExtraDist"
     private const val KEY_ANALOG_EXTRA_ANGLE = "touch.analogExtraAngle"
     private const val KEY_GRID_SNAP = "touch.gridSnap"
+    private const val KEY_DIRECTIONS = "touch.directions"
     private const val KEY_VIS_MODE = "touch.visibilityMode"
     // One-shot 2.4.7 defaults migration for EXISTING users (saved prefs/layouts
     // predate the default changes, so the new defaults wouldn't otherwise apply).
@@ -1044,6 +1045,41 @@ object TouchControls {
         syncFolder()
     }
 
+    /**
+     * Which direction controls are on screen: [DIRECTIONS_LAYOUT] as the layout has them, or the
+     * D-pad or the left stick alone, whatever the layout says of the two. Chosen in a game it is
+     * that game's own; chosen outside one it is what every other game starts from.
+     */
+    val directions = mutableIntStateOf(DIRECTIONS_LAYOUT)
+    const val DIRECTIONS_LAYOUT = 0
+    const val DIRECTIONS_DPAD = 1
+    const val DIRECTIONS_STICK = 2
+
+    private fun directionsKey(serial: String?) = if (serial == null) KEY_DIRECTIONS else "game.$serial.$KEY_DIRECTIONS"
+
+    fun setDirections(value: Int) {
+        directions.intValue = value
+        MainActivityRuntime.prefs.edit { putInt(directionsKey(if (gameIsRunning()) runningSerial() else null), value) }
+        interactionTick.intValue++
+    }
+
+    /** Read [directions] again for [serial], or for the game running now. */
+    fun loadDirections(serial: String? = if (gameIsRunning()) runningSerial() else null) {
+        val prefs = MainActivityRuntime.prefs
+        directions.intValue = prefs.getInt(directionsKey(serial), prefs.getInt(KEY_DIRECTIONS, DIRECTIONS_LAYOUT))
+    }
+
+    /** [layout] as it plays, with [directions] taken into account. */
+    fun withDirections(layout: TouchLayout, directions: Int): TouchLayout =
+        if (directions == DIRECTIONS_LAYOUT) layout
+        else TouchLayout(layout.buttons.map {
+            when (it.id) {
+                TouchButtonId.DPAD -> it.copy(enabled = directions == DIRECTIONS_DPAD)
+                TouchButtonId.L_STICK -> it.copy(enabled = directions == DIRECTIONS_STICK)
+                else -> it
+            }
+        })
+
     /** Set the on-screen controls visibility mode (see [visibilityMode]). */
     fun setVisibilityMode(mode: Int) {
         visibilityMode.intValue = mode.coerceIn(0, VISIBILITY_ALWAYS)
@@ -1128,6 +1164,9 @@ object TouchControls {
         }
         selectedButton.value = null
     }
+
+    /** True when a touch profile called [name] is already saved. */
+    fun hasProfile(name: String): Boolean = name.trim().let { n -> profiles.any { it.name == n } }
 
     /** Persist the live edit state under a new profile name. If the name
      *  collides, the existing profile is overwritten. Switches to the new
@@ -1227,6 +1266,7 @@ object TouchControls {
         // null/empty (filename had no serial token) so a per-serial layout still
         // re-applies regardless of launch path.
         val effSerial = serial?.takeIf { it.isNotEmpty() } ?: coreSerial()
+        loadDirections(effSerial)
         if (effSerial == null) {
             // No serial — try the per-disc CRC layout key used by the in-game save
             // safety net before giving up.
@@ -1302,7 +1342,8 @@ object TouchControls {
         val prefs = MainActivityRuntime.prefs
         return prefs.contains(KEY_LAYOUT_GAME_PREFIX + serial) ||
             prefs.contains(KEY_LAYOUT_GAME_PREFIX + serial + ".portrait") ||
-            prefs.contains(KEY_ACTIVE_GAME_PREFIX + serial)
+            prefs.contains(KEY_ACTIVE_GAME_PREFIX + serial) ||
+            prefs.contains(directionsKey(serial))
     }
 
     /** Drop [serial]'s own layout and profile choice, so it follows the global profile again
@@ -1310,7 +1351,7 @@ object TouchControls {
     fun forgetGame(serial: String?) {
         if (serial.isNullOrEmpty()) return
         clearGameLayout(serial)
-        MainActivityRuntime.prefs.edit { remove(KEY_ACTIVE_GAME_PREFIX + serial) }
+        MainActivityRuntime.prefs.edit { remove(KEY_ACTIVE_GAME_PREFIX + serial).remove(directionsKey(serial)) }
     }
 
     /** Reset chip: only clear the running game's per-serial layout when a VM is
@@ -1328,7 +1369,7 @@ object TouchControls {
     private fun profilesDir(): File? = MainActivityRuntime.inputProfilesDir()
 
     private fun fileNameFor(name: String): String =
-        name.replace(Regex("[^A-Za-z0-9 _.-]"), "_") + PROFILE_FILE_SUFFIX
+        com.armsx2.input.ProfileFiles.nameFor(name, PROFILE_FILE_SUFFIX)
 
     /** Mirror the in-memory profiles to the portable folder: write each one and
      *  delete orphaned files (covers delete/rename). Best-effort. */
@@ -1339,7 +1380,9 @@ object TouchControls {
             for (p in profiles) want[fileNameFor(p.name)] = p
             for ((fn, p) in want) File(dir, fn).writeText(p.toJson().toString())
             dir.listFiles { f -> f.name.endsWith(PROFILE_FILE_SUFFIX) }?.forEach { f ->
-                if (f.name !in want) runCatching { f.delete() }
+                // A file that is no profile we can read is not ours to delete.
+                if (f.name !in want && runCatching { JSONObject(f.readText()).has("name") }.getOrDefault(false))
+                    runCatching { f.delete() }
             }
         }
     }

@@ -250,7 +250,11 @@ fun TouchControlsOverlay() {
         LaunchedEffect(widthPx, heightPx, density.density) {
             OverlayDims.last = OverlayDims.Dims(widthPx, heightPx, density.density)
         }
-        val layout = TouchControls.activeLayout.value
+        val saved = TouchControls.activeLayout.value
+        val directions = TouchControls.directions.intValue
+        // The editor shows the layout itself, both direction controls included.
+        val layout = if (TouchControls.editMode.value) saved
+        else remember(saved, directions) { TouchControls.withDirections(saved, directions) }
         val tight = tightShoulderFactors()
         // Buttons the single UnifiedTouchLayer currently holds down (face + shoulder +
         // menu digital buttons). The covered widgets read this to paint their pressed
@@ -627,7 +631,9 @@ fun RemotePlayTouchControls() {
         LaunchedEffect(widthPx, heightPx, density.density) {
             OverlayDims.last = OverlayDims.Dims(widthPx, heightPx, density.density)
         }
-        val full = TouchControls.activeLayout.value
+        val saved = TouchControls.activeLayout.value
+        val directions = TouchControls.directions.intValue
+        val full = remember(saved, directions) { TouchControls.withDirections(saved, directions) }
         val layout = remember(full) { TouchLayout(full.buttons.filter { isRemotePlayKind(it.id.kind) }) }
         val tight = tightShoulderFactors()
         var unifiedPressed by remember { mutableStateOf<Set<TouchButtonId>>(emptySet()) }
@@ -749,7 +755,7 @@ private fun ButtonWidget(
 
 /** True if the asset ships a separate pressed variant. CIRCLE and
  *  SQUARE only have the resting sprite. */
-private fun hasPressedSprite(id: TouchButtonId): Boolean = when (id) {
+internal fun hasPressedSprite(id: TouchButtonId): Boolean = when (id) {
     TouchButtonId.CIRCLE, TouchButtonId.SQUARE -> false
     else -> true
 }
@@ -761,7 +767,7 @@ private fun hasPressedSprite(id: TouchButtonId): Boolean = when (id) {
  *  "analog_base"), or null to fall back to the built-in drawable. Decode is cached
  *  in [ControllerSkinStore]; a skin's held-down art is [skinPressedPainter]. */
 @Composable
-private fun skinPainter(key: String?): Painter? {
+internal fun skinPainter(key: String?): Painter? {
     if (key == null) return null
     val active = ControllerSkinStore.activeSkinId.value ?: return null
     val ctx = LocalContext.current
@@ -813,7 +819,7 @@ private fun tightShoulderFactors(): Map<TouchButtonId, Float> {
 }
 
 /** Logical skin key for a button, or null for buttons with no skin slot. */
-private fun skinKeyFor(id: TouchButtonId): String? = when (id) {
+internal fun skinKeyFor(id: TouchButtonId): String? = when (id) {
     TouchButtonId.CROSS -> "cross"
     TouchButtonId.CIRCLE -> "circle"
     TouchButtonId.SQUARE -> "square"
@@ -835,7 +841,7 @@ private fun skinKeyFor(id: TouchButtonId): String? = when (id) {
     else -> null
 }
 
-private fun drawableFor(id: TouchButtonId, pressed: Boolean): Int = when (id) {
+internal fun drawableFor(id: TouchButtonId, pressed: Boolean): Int = when (id) {
     TouchButtonId.CROSS    -> if (pressed) R.drawable.pad_cross_pressed    else R.drawable.pad_cross
     TouchButtonId.CIRCLE   -> R.drawable.pad_circle
     TouchButtonId.SQUARE   -> R.drawable.pad_square
@@ -2993,8 +2999,11 @@ private fun ProfilePicker(onDismiss: () -> Unit) {
                         .clip(RoundedCornerShape(6.dp))
                         .background(Colors.pasx2_blue)
                         .clickable(enabled = newName.isNotBlank()) {
-                            TouchControls.saveAsNewProfile(newName)
-                            newName = ""
+                            val name = newName
+                            com.armsx2.ui.common.askBeforeReplacing(name, TouchControls.hasProfile(name)) {
+                                TouchControls.saveAsNewProfile(name)
+                                newName = ""
+                            }
                         }
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                 ) {

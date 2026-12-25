@@ -539,6 +539,64 @@ open class MainActivityRuntime : ComponentActivity() {
             stop(saveAutosave = saveAutosave)
         }
 
+        /** What a hotkey that ends the game asks before doing it. */
+        enum class HotkeyQuestion { CLOSE, QUIT, RESTART }
+
+        /**
+         * The Close Game, Close Game & Quit and Reset Game hotkeys ask first: a hotkey is easy to
+         * press by mistake, and all three lose whatever the game has not saved. The game holds
+         * paused while the question is up; Cancel is selected, and Cancel, B or Back goes back to
+         * the game. The question has the pad to itself, so pressing the hotkey twice answers nothing.
+         */
+        fun askHotkey(question: HotkeyQuestion) {
+            if (com.armsx2.ui.common.GlobalConfirm.pending.value != null || vmStopInProgress) return
+            val i18n = com.armsx2.i18n.I18n
+            val title = i18n.get(
+                when (question) {
+                    HotkeyQuestion.CLOSE -> "hotkeys.confirmClose.title"
+                    HotkeyQuestion.QUIT -> "hotkeys.confirmQuit.title"
+                    HotkeyQuestion.RESTART -> "xmb.restart.ask"
+                },
+            )
+            val message = i18n.get("hotkeys.confirmClose.message")
+            val act = {
+                when (question) {
+                    HotkeyQuestion.CLOSE -> closeGame()
+                    HotkeyQuestion.QUIT -> exitApp()
+                    HotkeyQuestion.RESTART -> restart()
+                }
+            }
+            com.armsx3.Rpcs3Bridge.releaseAllButtons()
+            if (com.armsx2.ui.xmb.XmbMode.active.value) {
+                // As the console asks: the XMB over the paused game, with the question on it.
+                InGameOverlay.open()
+                val xmb = com.armsx2.ui.xmb.XmbInGame.controllerFor(currentGame.value?.uri?.toString())
+                xmb.closeAll()
+                com.armsx2.ui.xmb.XmbDialogs.ask(
+                    xmb, title, message, i18n.get("xmb.yes"), i18n.get("xmb.no"),
+                    onConfirm = act,
+                    onDismiss = { if (WindowImpl.overlayVisible.value) InGameOverlay.toggle() },
+                )
+                return
+            }
+            pauseForOverlay()
+            com.armsx2.ui.common.GlobalConfirm.ask(
+                title = title,
+                message = message,
+                confirmLabel = i18n.get(
+                    when (question) {
+                        HotkeyQuestion.CLOSE -> "action.close"
+                        HotkeyQuestion.QUIT -> "games.toolbar.exit"
+                        HotkeyQuestion.RESTART -> "memcard.restart"
+                    },
+                ),
+                destructive = true,
+                onDismiss = ::resume,
+                overGame = true,
+                onConfirm = act,
+            )
+        }
+
         /** Fully exit the app (the library Exit button and hold-back gesture route
          *  here). VM-safe: if a game is running, flush it first (quitAfterStop +
          *  async stop(), which finishes once the VM unwinds via the STOPPED branch);
@@ -698,6 +756,7 @@ open class MainActivityRuntime : ComponentActivity() {
 
             invoke {
                 try {
+                    com.armsx3.Rpcs3Bridge.clearPause()
                     eState.value = EmuState.RUNNING
                     println("@@ANDROID_START_VM@@ kind=game path=${m_szGamefile.take(240)}")
                     // Nothing in this core ever called onVmRunning, so a game launched without a
@@ -840,6 +899,8 @@ open class MainActivityRuntime : ComponentActivity() {
                     // actually unwound, so users can't launch the next game
                     // while the previous VM is still tearing down.
                     eState.value = EmuState.STOPPED
+                    // A hotkey's question about a game that ended by itself.
+                    com.armsx2.ui.common.GlobalConfirm.dropOverGame()
                     // The game's RPCN session goes with it (see onStart).
                     com.armsx2.online.OnlineSession.release(com.armsx2.Pasx2Application.appContext)
                     val restartNow = synchronized(vmLifecycleLock) {
@@ -905,11 +966,11 @@ open class MainActivityRuntime : ComponentActivity() {
                 val isPad = (s and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD ||
                     (s and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
                 if (!isPad) continue
-                // Nintendo Joy-Cons (vendor 0x057E) enumerate as two InputDevices per pair
-                // but are combined onto ONE PS2 port (see PadRouter.portForDevice), so count
-                // ALL Nintendo pads as a SINGLE logical controller — a lone pair must not
-                // auto-enable PS2 port 2. Every other vendor is still counted per device.
-                if (dev.vendorId == 0x057E) { sawJoyCon = true; continue }
+                // Joy-Cons enumerate as two InputDevices per pair but are combined onto ONE
+                // port (see PadRouter.portForDevice), so count them as a SINGLE logical
+                // controller — a lone pair must not auto-enable port 2. Every other
+                // controller is counted per device.
+                if (com.armsx2.input.PadRouter.isJoyConHalf(dev.vendorId, dev.productId)) { sawJoyCon = true; continue }
                 n++
             }
             return n + (if (sawJoyCon) 1 else 0)
@@ -1306,6 +1367,7 @@ open class MainActivityRuntime : ComponentActivity() {
             }
             invoke {
                 try {
+                    com.armsx3.Rpcs3Bridge.clearPause()
                     eState.value = EmuState.RUNNING
                     println("@@ANDROID_START_VM@@ kind=bios path=<empty>")
                     com.armsx2.input.PadRouter.reset()
@@ -1391,6 +1453,14 @@ open class MainActivityRuntime : ComponentActivity() {
             NativeApp.pause()
         }
 
+        /** Rpcs3Bridge.boot() calls this when a game it was asked to pause as it started now runs. */
+        fun applyPendingPause() {
+            vmControl.execute {
+                if (!vmStopInProgress)
+                    com.armsx3.Rpcs3Bridge.applyPendingPause()
+            }
+        }
+
         fun resume() {
             if (vmStopInProgress)
                 return
@@ -1436,6 +1506,7 @@ open class MainActivityRuntime : ComponentActivity() {
 
             WindowImpl.overlayVisible.value = false
             WindowImpl.showLibrary.value = false
+            com.armsx2.ui.common.GlobalConfirm.dropOverGame()
             // ONLY an explicit Save State & Exit writes a state on the way out.
             //
             // The automatic variants (on-exit, on-boot, and an every-N-minutes interval) are
@@ -3335,6 +3406,27 @@ open class MainActivityRuntime : ComponentActivity() {
                 KeyEvent.ACTION_UP -> heldKeys.remove(kc)
             }
         }
+        // Controller Preview has the pad to itself, the PS button too: nothing pressed there may
+        // move a menu, act as a hotkey or reach the game.
+        if (com.armsx2.input.PadPreview.onKey(event, kc)) return true
+        // So does a question over the game (Close Game's hotkey), whose menus and hotkeys must not
+        // act behind it. The phone's volume keys stay the system's.
+        if (com.armsx2.ui.common.GlobalConfirm.overGame) {
+            if (isVolumeKey(kc)) return false
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                val nav = com.armsx2.ui.settings.SettingsControllerNav
+                when (kc) {
+                    KeyEvent.KEYCODE_DPAD_LEFT -> nav.moveSpatial(-1, 0)
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> nav.moveSpatial(1, 0)
+                    KeyEvent.KEYCODE_DPAD_UP -> nav.moveSpatial(0, -1)
+                    KeyEvent.KEYCODE_DPAD_DOWN -> nav.moveSpatial(0, 1)
+                    KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER,
+                    KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> nav.confirm()
+                    KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> com.armsx2.ui.common.GlobalConfirm.decline()
+                }
+            }
+            return true
+        }
         // The PS (or guide) button in a game: a tap opens the quick menu, so a player on the couch
         // never needs the handheld; a hold sends the PS3's own PS button. Unless the player bound the
         // PS button itself to a hotkey, which then keeps doing what they chose.
@@ -3918,7 +4010,13 @@ open class MainActivityRuntime : ComponentActivity() {
             // re-add it for the match (FAST_FORWARD needs to recognise its own
             // release). heldKeys still carries the modifier either way.
             val matchKeys = if (down) heldKeys else heldKeys + kc
-            when (ControllerMappings.matchHotkey(kc, matchKeys)) {
+            val hotkey = ControllerMappings.matchHotkey(kc, matchKeys)
+            // One press, one action. Android repeats a held button's press many times a second, and
+            // Screenshot, the save slot, the resolution and others acted on every repeat.
+            if (hotkey != null && hotkey != ControllerMappings.SysHotkey.PRESSURE_MOD &&
+                down && event.repeatCount > 0
+            ) return true
+            when (hotkey) {
                 // Pressure modifier is a hold, handled (and consumed) earlier in
                 // dispatchKeyEvent; it never reaches this one-shot action switch.
                 ControllerMappings.SysHotkey.PRESSURE_MOD -> {}
@@ -4004,14 +4102,19 @@ open class MainActivityRuntime : ComponentActivity() {
                 }
                 // ACHIEVEMENTS hotkey removed: no PS3 RetroAchievements.
                 ControllerMappings.SysHotkey.CLOSE_GAME -> {
-                    if (down) closeGame()
+                    if (down) askHotkey(HotkeyQuestion.CLOSE)
                     return true
                 }
                 ControllerMappings.SysHotkey.QUIT_APP -> {
-                    // Stop the VM (flushes memcards/savestate), then finish the app once
-                    // the VM has fully unwound — never finish inline (stop() is async).
-                    if (down) { quitAfterStop = true; stop()
-                    }
+                    if (down) askHotkey(HotkeyQuestion.QUIT)
+                    return true
+                }
+                ControllerMappings.SysHotkey.CLOSE_GAME_NOW -> {
+                    if (down) closeGame()
+                    return true
+                }
+                ControllerMappings.SysHotkey.QUIT_APP_NOW -> {
+                    if (down) exitApp()
                     return true
                 }
                 ControllerMappings.SysHotkey.SAVE_AND_EXIT -> {
@@ -4022,7 +4125,7 @@ open class MainActivityRuntime : ComponentActivity() {
                     return true
                 }
                 ControllerMappings.SysHotkey.RESET_GAME -> {
-                    if (down) restart()
+                    if (down) askHotkey(HotkeyQuestion.RESTART)
                     return true
                 }
                 null -> {}
@@ -4331,12 +4434,11 @@ open class MainActivityRuntime : ComponentActivity() {
         android.widget.Toast.makeText(this, "Save slot $next", android.widget.Toast.LENGTH_SHORT).show()
     }
 
-    /** Step the internal resolution multiplier up/down (1x..5x), apply live, and
+    /** Step the internal resolution up/down ([com.armsx2.config.ResolutionSteps]), apply live, and
      *  persist to the running game's tier — per-game when it has a serial — so it
      *  survives a reboot without bleeding into other titles. */
     private fun stepResolution(dir: Int) {
-        val next = (upscale.value.toInt() + dir).coerceIn(1, 8)
-        val nf = next.toFloat()
+        val nf = com.armsx2.config.ResolutionSteps.next(upscale.value, dir)
         upscale.value = nf
         runCatching { NativeApp.renderUpscalemultiplier(nf) }
         runCatching {
@@ -4349,7 +4451,11 @@ open class MainActivityRuntime : ComponentActivity() {
                 resolved.copy(upscaleFloat = nf),
             )
         }
-        android.widget.Toast.makeText(this, "Resolution ${next}x", android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(
+            this,
+            com.armsx2.i18n.I18n.get("renderer.upscale.label") + ": " + com.armsx2.config.ResolutionSteps.label(nf),
+            android.widget.Toast.LENGTH_SHORT,
+        ).show()
     }
 
     // Corrects the Samsung QHD on-screen-touch offset before the event is dispatched (a strict no-op
@@ -4617,6 +4723,23 @@ open class MainActivityRuntime : ComponentActivity() {
         // gameplay path would drop. Pure logging — no behaviour change.
         logControllerDeviceOnce(ev.deviceId)
         logControllerMotion(ev)
+        // Controller Preview has the sticks and triggers too. Only a pad's: a mouse or a stylus would
+        // otherwise become the controller shown.
+        if (com.armsx2.input.PadPreview.active &&
+            (ev.isFromSource(InputDevice.SOURCE_JOYSTICK) || ev.isFromSource(InputDevice.SOURCE_GAMEPAD))
+        ) {
+            // A direction held as the preview opened would go on moving the menu under it.
+            stopNavRepeat()
+            libraryAxisX = 0
+            libraryAxisY = 0
+            overlayAxisX = 0
+            overlayAxisY = 0
+            val (rightX, rightY) = rightStickAxes(ev.deviceId)
+            com.armsx2.input.PadPreview.onMotion(
+                ev, isDeliberateControllerMotion(ev), rightX, rightY, triggerTravel(ev, left = true), triggerTravel(ev, left = false),
+            )
+            return true
+        }
         // While (re)binding a pad button or a hotkey, the physical D-pad on many
         // handhelds (AYN Odin 3, RP6, etc.) arrives HERE as a HAT *axis*, never as
         // a key in dispatchKeyEvent — so the capture (which only listens for key
@@ -4940,6 +5063,7 @@ open class MainActivityRuntime : ComponentActivity() {
     // reached from the drawer), so the pad drives it unconditionally.
     private fun controllerDrivesFrontend(): Boolean =
         WindowImpl.overlayVisible.value ||
+            com.armsx2.ui.common.GlobalConfirm.overGame ||
             WindowImpl.inGameScreen.value != null ||
             WindowImpl.showLibrary.value ||
             com.armsx2.ui.MemoryCardManager.visible.value ||
@@ -5001,6 +5125,9 @@ open class MainActivityRuntime : ComponentActivity() {
             // key path holds the pad the same way). The held direction's repeat stops as usual on
             // release, since the motion itself is still read.
             com.armsx2.ui.xmb.XmbShutdown.running.value -> {}
+            // A question over the game, before any menu.
+            com.armsx2.ui.common.GlobalConfirm.overGame ->
+                com.armsx2.ui.settings.SettingsControllerNav.moveSpatial(dx, dy)
             com.armsx2.ui.home.LibraryKeyboard.visible.value -> {
                 // Controller search keyboard owns the stick/HAT/D-pad while it's up
                 // (this is the RP6 path — its D-pad arrives here as a HAT axis).
@@ -5665,11 +5792,12 @@ open class MainActivityRuntime : ComponentActivity() {
             ControllerMappings.SysHotkey.RES_UP -> stepResolution(1)
             ControllerMappings.SysHotkey.RES_DOWN -> stepResolution(-1)
                 // ACHIEVEMENTS hotkey removed: no PS3 RetroAchievements.
-            ControllerMappings.SysHotkey.CLOSE_GAME -> closeGame()
-            ControllerMappings.SysHotkey.QUIT_APP -> { quitAfterStop = true; stop()
-            }
+            ControllerMappings.SysHotkey.CLOSE_GAME -> askHotkey(HotkeyQuestion.CLOSE)
+            ControllerMappings.SysHotkey.QUIT_APP -> askHotkey(HotkeyQuestion.QUIT)
+            ControllerMappings.SysHotkey.CLOSE_GAME_NOW -> closeGame()
+            ControllerMappings.SysHotkey.QUIT_APP_NOW -> exitApp()
             ControllerMappings.SysHotkey.SAVE_AND_EXIT -> closeGame(saveAutosave = true)
-            ControllerMappings.SysHotkey.RESET_GAME -> restart()
+            ControllerMappings.SysHotkey.RESET_GAME -> askHotkey(HotkeyQuestion.RESTART)
             ControllerMappings.SysHotkey.TOGGLE_OSD -> hotkeyToast(InGameOverlay.cycleOsd())
             ControllerMappings.SysHotkey.TOGGLE_KEYBOARD -> toggleSoftKeyboard()
             // Hold-type hotkeys have no one-shot stick-edge meaning, and the speed actions
@@ -5955,6 +6083,7 @@ open class MainActivityRuntime : ComponentActivity() {
         override fun onInputDeviceRemoved(deviceId: Int) {
             com.armsx2.input.SonyPadLayout.forget(deviceId, removed = true)
             com.armsx2.input.PadRouter.forgetDevice(deviceId)
+            com.armsx2.input.PadPreview.onRemoved(deviceId)
         }
     }
 

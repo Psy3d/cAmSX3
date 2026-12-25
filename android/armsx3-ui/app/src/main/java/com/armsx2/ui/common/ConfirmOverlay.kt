@@ -1,5 +1,7 @@
 package com.armsx2.ui.common
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -60,6 +62,8 @@ fun ConfirmOverlay(
     /** Whether the confirm button does anything yet. Off while the action it starts is running,
      *  so a second press cannot start it twice. */
     confirmEnabled: Boolean = true,
+    /** A second thing the question can be answered with, between Cancel and Confirm. */
+    alternative: Pair<String, () -> Unit>? = null,
     /** Drawn between the message and the buttons. Anything focusable in here must register with
      *  SettingsControllerNav under the layer this overlay is given, or the pad will skip it. */
     extra: (@Composable (layer: String) -> Unit)? = null,
@@ -71,7 +75,7 @@ fun ConfirmOverlay(
         val xmb = com.armsx2.ui.xmb.XmbDialogs.target()
         if (xmb != null) {
             androidx.compose.runtime.LaunchedEffect(Unit) {
-                com.armsx2.ui.xmb.XmbDialogs.ask(xmb, title, message, confirmLabel, dismissLabel, onConfirm, onDismiss)
+                com.armsx2.ui.xmb.XmbDialogs.ask(xmb, title, message, confirmLabel, dismissLabel, onConfirm, onDismiss, alternative)
             }
             return
         }
@@ -139,6 +143,8 @@ fun ConfirmOverlay(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     message,
+                    // A long one scrolls, so the buttons stay on a short screen.
+                    modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -160,6 +166,15 @@ fun ConfirmOverlay(
                         onClick = onDismiss,
                     )
                     Spacer(Modifier.width(10.dp))
+                    alternative?.let { (label, onClick) ->
+                        ConfirmButton(
+                            label = label,
+                            id = "$layer.alternative",
+                            layer = layer,
+                            onClick = { if (confirmEnabled) onClick() },
+                        )
+                        Spacer(Modifier.width(10.dp))
+                    }
                     ConfirmButton(
                         label = confirmLabel,
                         id = "$layer.confirm",
@@ -199,9 +214,15 @@ object GlobalConfirm {
         /** Drawn between the message and the buttons, as [ConfirmOverlay]'s `extra`: a list to pick
          *  from, say. Anything focusable in it registers under the layer it is given. */
         val extra: (@Composable (layer: String) -> Unit)? = null,
+        val alternative: Pair<String, () -> Unit>? = null,
+        val onDismiss: (() -> Unit)? = null,
+        val overGame: Boolean = false,
     )
 
     val pending = mutableStateOf<Request?>(null)
+
+    /** A question asked over the game itself, with no menu up: it has the pad to itself. */
+    val overGame: Boolean get() = pending.value?.overGame == true
 
     fun ask(
         title: String,
@@ -209,13 +230,32 @@ object GlobalConfirm {
         confirmLabel: String? = null,
         destructive: Boolean = false,
         extra: (@Composable (layer: String) -> Unit)? = null,
+        /** A second answer, as [ConfirmOverlay]'s. */
+        alternative: Pair<String, () -> Unit>? = null,
+        /** Runs when it is answered no: Cancel, B, Back or a tap outside. */
+        onDismiss: (() -> Unit)? = null,
+        /** Asked over the running game, see [GlobalConfirm.overGame]. */
+        overGame: Boolean = false,
         onConfirm: () -> Unit,
     ) {
-        pending.value = Request(title, message, confirmLabel, destructive, onConfirm, extra)
+        val second = alternative?.let { (label, onPick) -> label to { pending.value = null; onPick() } }
+        pending.value = Request(title, message, confirmLabel, destructive, onConfirm, extra, second, onDismiss, overGame)
     }
 
     fun dismiss() {
         pending.value = null
+    }
+
+    /** Answer it no. */
+    fun decline() {
+        val request = pending.value ?: return
+        pending.value = null
+        request.onDismiss?.invoke()
+    }
+
+    /** Take a question over the game away unanswered: a menu is taking its place, or the game ended. */
+    fun dropOverGame() {
+        if (overGame) pending.value = null
     }
 
     @Composable
@@ -233,7 +273,8 @@ object GlobalConfirm {
                         pending.value = null
                         request.onConfirm()
                     },
-                    onDismiss = { pending.value = null },
+                    onDismiss = ::decline,
+                    alternative = request.alternative,
                 )
             }
             return
@@ -250,10 +291,26 @@ object GlobalConfirm {
                 pending.value = null
                 request.onConfirm()
             },
-            onDismiss = { pending.value = null },
+            onDismiss = ::decline,
             extra = request.extra,
+            alternative = request.alternative,
         )
     }
+}
+
+/**
+ * Runs [save] straight away, or after a question when something is [taken] under [name] already:
+ * saving a profile under a name in use replaces what it held.
+ */
+internal fun askBeforeReplacing(name: String, taken: Boolean, save: () -> Unit) {
+    if (!taken) return save()
+    GlobalConfirm.ask(
+        title = com.armsx2.i18n.I18n.get("save.replace.title").replace("%s", name.trim()),
+        message = com.armsx2.i18n.I18n.get("save.replace.body"),
+        confirmLabel = com.armsx2.i18n.I18n.get("action.replace"),
+        destructive = true,
+        onConfirm = save,
+    )
 }
 
 @Composable

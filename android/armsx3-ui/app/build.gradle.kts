@@ -35,7 +35,7 @@ android {
         // agree -- an APK that installs below its core's target is a dlopen failure at boot.
         minSdk = (project.findProperty("armsx3.minSdk") as String?)?.toInt() ?: 33
         targetSdk = 37
-        // cAmSX3 0.0.4 (2026-12-22), based on ARMSX3 1.9.9 (versionCode 136).
+        // cAmSX3 0.0.4 (2026-12-22), based on ARMSX3 1.9.10 (versionCode 137).
         versionCode = 4
         versionName = "0.0.4"
 
@@ -329,6 +329,8 @@ dependencies {
     implementation(libs.streamWebrtc)
 
     testImplementation(libs.junit)
+    // The real org.json for unit tests: the one in the mockable android.jar only throws.
+    testImplementation("org.json:json:20240303")
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     debugImplementation(libs.androidx.compose.ui.tooling)

@@ -296,6 +296,10 @@ object Ps3PatchRepo {
         }
     }.getOrDefault(emptyList())
 
+    /** The patches the app switches on by itself in [serial], as hash to name. */
+    fun bundledFor(serial: String): Set<Pair<String, String>> =
+        BUNDLED.filter { it.serial == serial }.map { it.hash to it.name }.toSet()
+
     fun setEnabled(patch: Patch, serial: String, enabled: Boolean): Boolean =
         runCatching {
             ARMSX3.instance.patchSetEnabled(
@@ -989,7 +993,7 @@ object Ps3PatchRepo {
             appVersion = "All",
             sinceRevision = 35,
         ),
-    ) + tlouBundled() + romset3Bundled() + sailorZombieBundled()
+    ) + tlouBundled() + unchartedBundled() + romset3Bundled() + sailorZombieBundled()
 
     /**
      * cAm romset 3.0 has the controls inside the programs, and its four Tekkens have Coin and TEST the
@@ -1058,6 +1062,50 @@ object Ps3PatchRepo {
         return disc + update
     }
 
+    /**
+     * UNCHARTED 1, 2 and 3 -- the patches RPCS3's wiki recommends for speed ("decent performance
+     * on a good CPU, especially if you use the game's patches"), and the fixes that come with
+     * them. Lighting moves from the SPUs to the GPU (2 and 3), Uncharted 3's own MLAA is off, the
+     * games' mesh trimming is off so that resolution scaling draws right, and Uncharted 2 has its
+     * quit to menu crash fixed. The first game's Disable Dynamic Shadows drops the sunlight shadows
+     * the SPUs draw, the one picture change here, taken for the speed.
+     *
+     * Names, hashes, serials and versions as in RPCS3's database of 12-24. An executable that is
+     * not listed (the first game's 01.00 and PSN releases, for one) has none of these patches.
+     */
+    private fun unchartedBundled(): List<Bundled> {
+        fun group(hash: String, version: String, serials: String, vararg names: String) =
+            serials.split(' ').flatMap { serial -> names.map { Bundled(hash, it, serial, version, 38) } }
+
+        val lighting = "Enable GPU Lighting"
+        val shadows = "Disable Dynamic Shadows"
+        val mesh = "Disable Mesh Trimming"
+        val mlaa = "Disable in-built MLAA"
+        val quit = "Bug Fix: Quit to Menu Crash"
+        return listOf(
+            group("PPU-8363904e0b8fc276380a8f0e158dd81d7a9cefc5", "01.10", "BCUS98103", shadows, "Disable mesh trimming"),
+            group("PPU-8363904e0b8fc276380a8f0e158dd81d7a9cefc5", "01.01", "BCES00065 BCJS30015", shadows, "Disable mesh trimming"),
+            group("PPU-4a5f4c5ae98f1b8b01294a267790adfa5e8b4501", "01.01", "BCAS20024", shadows),
+
+            group("PPU-7b8a70c24456205b776915643a2acacb6ef6ea56", "01.00",
+                "BCES00509 BCES00727 BCES00757 BCJS30035 BCAS20097", lighting, mesh, quit),
+            group("PPU-9fe364d48b610e4b0a1c41d526bec9b1b2039c07", "01.00", "BCUS98123", lighting, mesh),
+            group("PPU-a3a5789c12711291dfe16a7d5d81c906d2b4c0c2", "01.09",
+                "BCES00509 BCES00727 BCES00757 BCUS98123 BCJS30035 BCAS20097", lighting, mesh, quit),
+            group("PPU-599461c6c88935ff0ed26ef20e649c8c38b7be9c", "01.10",
+                "NPEA00364 NPEA00365 NPUA80698 NPHA80194", lighting, mesh),
+
+            group("PPU-49c96996b6f3c0b32422375978c41e0c7ed95183", "01.00",
+                "BCES01175 BCES01176 BCES01692 BCUS98233", lighting, mesh, mlaa),
+            group("PPU-48fa849dfeaef2f36ec042a576f29bda19ec1de0", "01.00", "BCJS37004", lighting, mesh, mlaa),
+            group("PPU-664fb0e4a94c62c15a6474841c202fb2bf80ce16", "01.10", "BCES01670 BCAS25014", lighting, mesh, mlaa),
+            group("PPU-02a88c3c6cd415b0bb81f1606bc743835881a4ba", "01.19",
+                "BCES01175 BCES01176 BCES01670 BCES01692 BCUS98233 NPEA00422 NPUA80858 BCUS99086 BCAS25014 BCAS25009",
+                lighting, mesh, mlaa),
+            group("PPU-02a88c3c6cd415b0bb81f1606bc743835881a4ba", "02.17", "BCJS37004", lighting, mesh, mlaa),
+        ).flatten()
+    }
+
     private const val BUNDLED_ASSET = "canary_patches.yml"
 
     /**
@@ -1065,7 +1113,7 @@ object Ps3PatchRepo {
      * install re-imports and enables the new ones. Not a timestamp: it has to be
      * something a diff of this file makes obvious.
      */
-    private const val BUNDLED_REVISION = 37
+    private const val BUNDLED_REVISION = 38
 
     private const val PREFS_NAME = "ARMSX2"
     private const val KEY_BUNDLED_REVISION = "ps3_bundled_patch_revision"

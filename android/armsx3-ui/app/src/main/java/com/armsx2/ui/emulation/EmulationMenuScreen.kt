@@ -1516,9 +1516,21 @@ private fun ControlsPane(state: EmulationMenuUiState, viewModel: EmulationMenuVi
     Spacer(Modifier.height(6.dp))
     com.armsx2.ui.xmb.LocalXmbCollector.current?.let { c ->
         com.armsx2.ui.xmb.XmbCollected(c, com.armsx2.ui.xmb.xmbControllerMappingNode())
-    } ?: CompactAction(str("pad.controllerMapping"), "⌁", Modifier.fillMaxWidth(), viewModel::openControlsManager)
+    } ?: run {
+        CompactAction(str("pad.controllerMapping"), "⌁", Modifier.fillMaxWidth(), viewModel::openControlsManager)
+        Spacer(Modifier.height(6.dp))
+        // Over this menu, so leaving it is back here. XMB mode has it inside Controller mapping.
+        CompactAction(str("pad.preview.title"), "◉", Modifier.fillMaxWidth(), com.armsx2.ui.controls.ControllerPreview::open)
+    }
     Spacer(Modifier.height(6.dp))
     CompactAction(str("pad.editTouchLayout"), "✥", Modifier.fillMaxWidth(), viewModel::editTouchControls)
+    Spacer(Modifier.height(6.dp))
+    HorizontalOptions(
+        title = str("touch.directions.label"),
+        options = listOf("layout", "dpad", "stick").mapIndexed { i, key -> i to str("touch.directions.$key") },
+        selected = com.armsx2.ui.touch.TouchControls.directions.intValue,
+        onSelect = { com.armsx2.ui.touch.TouchControls.setDirections(it) },
+    )
     Spacer(Modifier.height(6.dp))
     // Sits with the touch layout because it's the same job: what the on-screen pad LOOKS
     // like, right after where it's laid out. Full-screen like Controller mapping.

@@ -681,6 +681,8 @@ namespace armsx3::bridge::title_config
 		{"NPUB30828", "Core:\n  SPU Block Size: Mega\n"},
 		{"NPEB01054", "Core:\n  SPU Block Size: Mega\n"},
 
+		// Uncharted 3, the US PSN release (missing from RPCS3's database).
+		{"NPUA80858", "Core:\n  Accurate RSX reservation access: true\nVideo:\n  Handle RSX Memory Tiling: true\n  Read Color Buffers: true\n  Write Color Buffers: true\n  Write Depth Buffer: true\n  Accurate ZCULL stats: true\n  Relaxed ZCULL Sync: false\n"},
 		// A PPU trap skips 20 instructions instead of stopping the game; MRTC00003 is the US disc's title ID.
 		{"MRTC00003", "Core:\n  SPU Block Size: Mega\n  Stub PPU Traps: 20\n"},
 		{"BLUS30416", "Core:\n  SPU Block Size: Mega\n  Stub PPU Traps: 20\n"},
@@ -1108,6 +1110,29 @@ namespace armsx3::bridge::title_config
 			}
 			return out;
 		}
+	}
+
+	// Fat Princess (PSN: US, EU, Asia, JP) hosts 32 players through this community DNS server, 4 without it.
+	inline constexpr std::string_view k_stock_dns = "8.8.8.8";
+	inline constexpr std::string_view k_fat_princess_dns = "185.194.142.4";
+	inline constexpr std::string_view k_fat_princess_serials[] = {"NPUA80139", "NPEA00111", "NPHA80066", "NPJA00048"};
+
+	// The title's community DNS server while the player is on the stock one; a server the player picked stays.
+	inline std::string with_title_dns(std::string_view user_dns, std::string_view serial)
+	{
+		const std::string_view own = detail::trim(user_dns);
+		if (own.empty() || own == k_stock_dns)
+		{
+			const std::string wanted = detail::ascii_lower(detail::trim(serial));
+			for (const std::string_view s : k_fat_princess_serials)
+			{
+				if (detail::ascii_lower(s) == wanted)
+				{
+					return std::string(k_fat_princess_dns);
+				}
+			}
+		}
+		return std::string(user_dns);
 	}
 
 	// The player's entries come first, so the player's address wins per host; an unknown serial returns the list unchanged.

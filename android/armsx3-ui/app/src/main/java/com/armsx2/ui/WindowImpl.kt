@@ -60,7 +60,8 @@ object WindowImpl {
             // The shader editor can be opened from the pause menu, which CLOSES as it
             // opens — without this the game would take focus back mid-edit and eat the
             // D-pad the editor runs on.
-            com.armsx2.ui.common.ShaderParamsEditor.visible
+            com.armsx2.ui.common.ShaderParamsEditor.visible ||
+            com.armsx2.ui.common.GlobalConfirm.overGame
 
     fun openInGameScreen(screen: InGameScreen) {
         overlayVisible.value = false
@@ -292,6 +293,9 @@ object WindowImpl {
 
                 // "Compiling PPU modules" while a game compiles code during play (CompileBanner.kt).
                 com.armsx2.ui.CompileBannerOverlay(this)
+
+                // Controller Preview, over the screen or menu that opened it.
+                com.armsx2.ui.controls.ControllerPreview.Host()
 
                 // App-wide confirmation prompts. Hosted last so the scrim covers everything,
                 // and here rather than at the call site because a prompt raised from inside a
