@@ -67,7 +67,8 @@ private val FactGap = 6.dp
 /**
  * cAmSX3 About: built for a 16:9 landscape handheld. Left, the app icon, name, version and
  * credit; right, the system facts in two columns and the project links in a 2x2 grid. It fits
- * one screen on the Odin 3 (about 830x470 dp) and scrolls on anything shorter.
+ * one screen on the Odin 3 (about 830x470 dp) and scrolls on anything shorter. The identity panel must
+ * stay the shorter side: taller, it stretches the right column and pushes the last links off the screen.
  */
 @Composable
 fun AboutScreen(
@@ -166,6 +167,8 @@ fun AboutScreen(
                         IdentityPanel(state.appVersion, Modifier.weight(0.78f).fillMaxHeight())
                         details(Modifier.weight(1.22f).fillMaxHeight())
                     }
+                } else if (!oneFactColumn) {
+                    CompactAbout(state, context, onOpenLicenses)
                 } else {
                     IdentityBanner(state.appVersion, Modifier.fillMaxWidth())
                     Spacer(Modifier.height(12.dp))
@@ -185,20 +188,76 @@ private fun IdentityPanel(version: String, modifier: Modifier) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            AppIcon(104.dp)
-            Spacer(Modifier.height(14.dp))
-            AppName(version, TextAlign.Center)
+            AppIcon(88.dp)
             Spacer(Modifier.height(10.dp))
+            AppName(version, TextAlign.Center)
+            Spacer(Modifier.height(8.dp))
             Tagline(TextAlign.Center)
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
             Box(Modifier.width(36.dp).height(2.dp).background(NamcoRed))
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
             Credits(Alignment.CenterHorizontally)
         }
     }
 }
 
-/** The identity panel laid flat for a 4:3 or narrow screen: icon left, text beside it. */
+/** A 4:3 handheld (640x480 dp): identity and links side by side, the facts in two columns under them, all on one screen. */
+@Composable
+private fun CompactAbout(state: AboutUiState, context: android.content.Context, onOpenLicenses: () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AppIcon(56.dp)
+                Spacer(Modifier.width(12.dp))
+                Column { AppName(state.appVersion, TextAlign.Start) }
+            }
+            Spacer(Modifier.height(8.dp))
+            Tagline(TextAlign.Start)
+            Spacer(Modifier.height(8.dp))
+            Box(Modifier.width(36.dp).height(2.dp).background(NamcoRed))
+            Spacer(Modifier.height(6.dp))
+            Credits(Alignment.Start)
+        }
+        Column(Modifier.weight(1f)) {
+            SectionLabel("Projects")
+            Spacer(Modifier.height(6.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val w = Modifier.fillMaxWidth()
+                LinkTile("cAmSX3", "Psy3d/cAmSX3", w, accent = true, pad = 3.dp) { openExternalUrl(context, RepositoryUrl) }
+                LinkTile("ARMSX3", "ARMSX2/ARMSX3", w, pad = 3.dp) { openExternalUrl(context, Armsx3RepositoryUrl) }
+                LinkTile("RPCS3", "RPCS3/rpcs3", w, pad = 3.dp) { openExternalUrl(context, Rpcs3RepositoryUrl) }
+                LinkTile(str("about.licenses.title"), "GPL-2.0 · BSD · MIT · Apache-2.0", w, trailing = "›", pad = 3.dp, onOpen = onOpenLicenses)
+            }
+        }
+    }
+    Spacer(Modifier.height(10.dp))
+    SectionLabel("System")
+    Spacer(Modifier.height(5.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        FactColumn(
+            listOf(
+                str("about.coreVersion") to state.coreVersion,
+                str("about.appVersion") to state.appVersion,
+                str("about.device") to state.device,
+                str("about.androidVersion") to state.androidVersion,
+                str("about.gpu") to state.gpu,
+            ),
+            Modifier.weight(1f), labelWidth = LeftLabelWidth, wrap = true, gap = 3.dp,
+        )
+        FactColumn(
+            listOf(
+                str("about.soc") to state.soc,
+                str("about.cpuCores") to state.cpu,
+                str("about.memory") to state.memory,
+                str("about.display") to state.display,
+                str("about.architecture") to state.architecture,
+            ),
+            Modifier.weight(1f), labelWidth = RightLabelWidth, wrap = true, gap = 3.dp,
+        )
+    }
+}
+
+/** The identity panel laid flat for a narrow screen: icon left, text beside it. */
 @Composable
 private fun IdentityBanner(version: String, modifier: Modifier) {
     Panel(modifier) {
@@ -243,6 +302,7 @@ private fun AppName(version: String, align: TextAlign) {
     Text(
         if (version.isBlank()) "" else "Version $version",
         fontSize = 12.sp,
+        lineHeight = 16.sp,
         color = Dim,
         textAlign = align,
     )
@@ -268,6 +328,7 @@ private fun Credits(align: Alignment.Horizontal) {
                 withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Bold)) { append("PsyEd") }
             },
             fontSize = 15.sp,
+            lineHeight = 20.sp,
         )
         Spacer(Modifier.height(2.dp))
         Text(
@@ -277,9 +338,10 @@ private fun Credits(align: Alignment.Horizontal) {
                 withStyle(SpanStyle(color = ClaudeOrange, fontWeight = FontWeight.Bold)) { append("Claude") }
             },
             fontSize = 13.sp,
+            lineHeight = 18.sp,
         )
-        Spacer(Modifier.height(10.dp))
-        Text("Built on ARMSX3 and RPCS3", fontSize = 11.sp, color = Faint)
+        Spacer(Modifier.height(8.dp))
+        Text("Built on ARMSX3 and RPCS3", fontSize = 11.sp, lineHeight = 16.sp, color = Faint)
         // User's wish (2026-12-12): jpolo1224 (ARMSX3) reworked the card name editor so no game
         // code ships in the APK.
         Text(
@@ -289,8 +351,9 @@ private fun Credits(align: Alignment.Horizontal) {
                 withStyle(SpanStyle(color = Faint)) { append(" (ARMSX3)") }
             },
             fontSize = 11.sp,
+            lineHeight = 16.sp,
         )
-        Text("Free software · GPL-2.0", fontSize = 11.sp, color = Faint)
+        Text("Free software · GPL-2.0", fontSize = 11.sp, lineHeight = 16.sp, color = Faint)
     }
 }
 
@@ -307,8 +370,9 @@ private fun FactColumn(
     modifier: Modifier,
     labelWidth: androidx.compose.ui.unit.Dp,
     wrap: Boolean = false,
+    gap: androidx.compose.ui.unit.Dp = FactGap,
 ) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(FactGap)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(gap)) {
         facts.forEach { (label, value) ->
             // Baseline alignment: label (12 sp) and value (13 sp) sit on one line. Top alignment
             // left the values visibly higher than their labels.
@@ -344,6 +408,7 @@ private fun LinkTile(
     modifier: Modifier = Modifier,
     accent: Boolean = false,
     trailing: String = "↗",
+    pad: androidx.compose.ui.unit.Dp = 9.dp,
     onOpen: () -> Unit,
 ) {
     val id = "about.link.$title"
@@ -355,7 +420,7 @@ private fun LinkTile(
         color = if (lit) Color.Transparent else Color(0xFF17171A),
     ) {
         Row(
-            Modifier.padding(start = 20.dp, end = 18.dp, top = 9.dp, bottom = 9.dp),
+            Modifier.padding(start = 20.dp, end = 18.dp, top = pad, bottom = pad),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {

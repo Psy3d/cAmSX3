@@ -98,6 +98,20 @@ class CabinetShots {
         shot("home-razing-remapped") { Home("RZST00000") }
     }
 
+    @Composable
+    private fun About() = com.armsx2.ui.theme.Armsx2Theme { com.armsx2.ui.about.AboutScreen({}, {}) }
+
+    /** About fits one screen: the Odin 3's size, and the default one, which is a little shorter. */
+    @Test
+    @Config(qualifiers = "w832dp-h468dp-land-369dpi")
+    fun about() = shot("about") { About() }
+
+    @Test fun aboutShorter() = shot("about-813x457") { About() }
+
+    @Test
+    @Config(qualifiers = "w640dp-h480dp-land-320dpi")
+    fun aboutCompact() = shot("about-4x3") { About() }
+
     @Test
     @Config(qualifiers = "w640dp-h480dp-land-320dpi")
     fun compact() = shot("home-4x3-deadstorm") { Home("DPSE00000") }

@@ -68,25 +68,11 @@ object ThemePreferences {
         val stored = prefs.getString(PreferenceKey, ThemeMode.Cabinet.name)
         mode.value = ThemeMode.entries.firstOrNull { it.name == stored } ?: ThemeMode.Cabinet
         loadCustomColor()
-        loadOledBase()
     }
 
     fun set(value: ThemeMode) {
         mode.value = value
         MainActivityRuntime.prefs.edit { putString(PreferenceKey, value.name) }
-    }
-
-    /** "OLED black" as a MODIFIER on whatever theme is selected, rather than its own theme.
-     *  Requested so users can have e.g. OLED + purple or OLED + yellow; as a modifier it also
-     *  composes with Custom and the animated RGB mode, and needs no enum entry per hue. */
-    private const val OledBaseKey = "ui.theme.oledBase"
-    val oledBase = mutableStateOf(false)
-
-    fun loadOledBase() { oledBase.value = MainActivityRuntime.prefs.getBoolean(OledBaseKey, false) }
-
-    fun setOledBase(on: Boolean) {
-        oledBase.value = on
-        MainActivityRuntime.prefs.edit { putBoolean(OledBaseKey, on) }
     }
 
     /** Accent for [ThemeMode.Custom], as packed ARGB. Defaults to the Cyan accent. */
@@ -641,14 +627,12 @@ fun Armsx2Theme(content: @Composable () -> Unit) {
         }
     }
     MaterialTheme(
-        // OLED base is a modifier over the resolved scheme, so it applies to every mode above —
+        // cAmSX3: OLED black is always on (it was a switch). It works over the resolved scheme, so it applies to every mode above —
         // including MaterialYou, Custom and the animated Rgb one. Light themes are left alone;
         // forcing black surfaces under light-theme text would be unreadable.
         // Remembered: a new ColorScheme on every theme rebuild tells every colour reader in the
         // app to redraw, even when nothing changed.
-        colorScheme = ThemePreferences.oledBase.value.let { oled ->
-            remember(scheme, oled) { if (oled && scheme.isDarkScheme()) scheme.withOledBase() else scheme }
-        },
+        colorScheme = remember(scheme) { if (scheme.isDarkScheme()) scheme.withOledBase() else scheme },
         typography = ArmsTypography,
     ) {
         Armsx2LayoutDirection(content)

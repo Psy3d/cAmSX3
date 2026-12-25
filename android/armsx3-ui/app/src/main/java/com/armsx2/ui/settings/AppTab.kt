@@ -336,26 +336,6 @@ private fun LibraryLookRows() {
                 }
             }
 
-            // OLED black is a MODIFIER on whichever theme is chosen above, not a theme of its own,
-            // so "OLED + purple" / "OLED + yellow" are possible (the standalone OLED chip stays as
-            // the neutral blue-accent preset). A chip rather than a ToggleRow so it lives with the
-            // theme chips and keeps the controllerFocusable registration pad navigation needs.
-            Spacer(Modifier.height(10.dp))
-            run {
-                val toggleOled = { ThemePreferences.setOledBase(!ThemePreferences.oledBase.value) }
-                FilterChip(
-                    selected = ThemePreferences.oledBase.value,
-                    onClick = toggleOled,
-                    label = { Text(str("app.theme.oledBase")) },
-                    shape = RoundedCornerShape(11.dp),
-                    modifier = Modifier.controllerFocusable(
-                        "app.theme.oledBase",
-                        RoundedCornerShape(11.dp),
-                        onConfirm = toggleOled,
-                    ),
-                )
-            }
-
             // RGB picker, only while Custom is the active theme. The scheme is derived from
             // this colour's hue with saturation/brightness clamped (see customScheme), so the
             // accent stays recognisably what was picked without any channel combination being
