@@ -8,6 +8,7 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -19,6 +20,9 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -37,6 +41,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,6 +78,8 @@ import coil.request.ImageRequest
 import coil.request.SuccessResult
 import com.armsx2.GameInfo
 import com.armsx2.ui.common.GameCoverArt
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -107,6 +115,7 @@ uniform float front;
 uniform float dir;
 uniform float sweep;
 uniform float header;
+uniform float lean;
 uniform shader fromArt;
 uniform shader toArt;
 
@@ -120,7 +129,9 @@ half4 main(float2 p) {
     float3 a = float3(fromArt.eval(fromP).rgb);
     float3 b = float3(toArt.eval(toP).rgb);
 
-    float across = (c.x + c.y * 0.17) / (size.x + size.y * 0.17);
+    // Leaning left starts from the bottom corner, so both ways run 0..1 over the wall.
+    float back = max(-lean, 0.0) * size.y;
+    float across = (c.x + c.y * lean + back) / (size.x + size.y * abs(lean));
     float d = dir > 0.0 ? 1.0 - across : across;
     float3 col = mix(a, b, step(d, front)) * inside;
 
@@ -139,7 +150,7 @@ half4 main(float2 p) {
     float edge = exp(-abs(d - front) * 42.0) * moving;
     lit += float3(0.93, 0.11, 0.14) * edge * (1.0 - smoothstep(0.30, 0.48, r));
 
-    float left = smoothstep(0.10, 0.78, (p.x + p.y * 0.17) / size.x);
+    float left = smoothstep(0.10, 0.78, (p.x + p.y * lean + back) / size.x);
     float low = 1.0 - smoothstep(0.44, 0.62, p.y / size.y);
     float top = 0.10 + 0.90 * smoothstep(header * 0.85, header * 1.55, p.y / size.y);
     lit *= (0.10 + 0.90 * left) * (0.05 + 0.95 * low) * top;
@@ -153,15 +164,15 @@ internal class Panel(bmp: Bitmap) {
     val height = bmp.height.toFloat()
 }
 
-/** [header] is the share of the height the tabs take: the wall goes dark behind them. */
+/** [header] is the share of the height the tabs take: the wall goes dark behind them. [lean]: see [CabinetSection]. */
 @Composable
-internal fun LedWall(game: GameInfo?, dir: Int, header: Float, modifier: Modifier = Modifier) {
-    if (Build.VERSION.SDK_INT >= 33) LedWall33(game, dir, header, modifier) else PlainWall(game, modifier)
+internal fun LedWall(game: GameInfo?, dir: Int, header: Float, lean: Float, modifier: Modifier = Modifier) {
+    if (Build.VERSION.SDK_INT >= 33) LedWall33(game, dir, header, lean, modifier) else PlainWall(game, modifier)
 }
 
 @RequiresApi(33)
 @Composable
-private fun LedWall33(game: GameInfo?, dir: Int, header: Float, modifier: Modifier) {
+private fun LedWall33(game: GameInfo?, dir: Int, header: Float, lean: Float, modifier: Modifier) {
     val context = LocalContext.current
     val dark = remember { Panel(Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)) }
     var from by remember { mutableStateOf(dark) }
@@ -205,6 +216,7 @@ private fun LedWall33(game: GameInfo?, dir: Int, header: Float, modifier: Modifi
             led.setFloatUniform("dir", if (dir >= 0) 1f else -1f)
             led.setFloatUniform("sweep", sweep.value)
             led.setFloatUniform("header", header)
+            led.setFloatUniform("lean", lean)
             led.setInputShader("fromArt", from.shader)
             led.setInputShader("toArt", to.shader)
             drawRect(ShaderBrush(led))
@@ -230,18 +242,18 @@ private fun PlainWall(game: GameInfo?, modifier: Modifier) {
 
 /** The selected game's name, as large as it fits, with its place in the list and its kind. */
 @Composable
-internal fun StageTitle(game: GameInfo, position: Int, count: Int, dir: Int, compact: Boolean, modifier: Modifier = Modifier) {
+internal fun StageTitle(game: GameInfo, position: Int, count: Int, dir: Int, compact: Boolean, lean: Float, modifier: Modifier = Modifier) {
     val info = CamGames.info(game)
     val tint = if (info != null) CamRed else Ps3Blue
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            // Three slashes at the blades' angle.
+            // Three slashes leaning the way the blades do.
             Box(
                 Modifier.width(42.dp).height(12.dp).drawBehind {
-                    val lean = size.height * 0.45f
+                    val slash = size.height * 0.45f * (lean / LEAN)
                     val bar = 5.dp.toPx()
                     for (i in 0..2) {
-                        drawPath(slab(i * (bar + 5.dp.toPx()), 0f, bar + lean, size.height, lean), tint.copy(alpha = 1f - i * 0.3f))
+                        drawPath(slab(i * (bar + 5.dp.toPx()), 0f, bar + abs(slash), size.height, slash), tint.copy(alpha = 1f - i * 0.3f))
                     }
                 },
             )
@@ -267,16 +279,18 @@ internal fun StageTitle(game: GameInfo, position: Int, count: Int, dir: Int, com
         }
         Spacer(Modifier.height(if (compact) 6.dp else 8.dp))
         AnimatedContent(
-            targetState = game,
-            contentKey = { it.uri },
+            // With its lean, so a title on its way out keeps the one it had.
+            targetState = game to lean,
+            contentKey = { (g, l) -> g.uri to l },
             transitionSpec = {
                 val way = if (dir >= 0) 1 else -1
                 (slideInHorizontally(spring(dampingRatio = 0.78f, stiffness = 420f)) { way * it / 5 } + fadeIn(tween(140)))
                     .togetherWith(slideOutHorizontally(tween(130)) { -way * it / 10 } + fadeOut(tween(100)))
             },
             label = "stage-title",
-        ) { g ->
+        ) { (g, titleLean) ->
             val name = g.displayTitle(false)
+            val style = Leaning.copy(textGeometricTransform = TextGeometricTransform(skewX = -titleLean))
             // Short names go bigger; two lines at most.
             val base = when {
                 name.length <= 14 -> 68
@@ -286,10 +300,10 @@ internal fun StageTitle(game: GameInfo, position: Int, count: Int, dir: Int, com
             BoxWithConstraints {
             // A name that needs a third line at that size is set smaller until it fits, never cut.
             val measurer = androidx.compose.ui.text.rememberTextMeasurer()
-            val room = with(LocalDensity.current) { (maxWidth - 12.dp).roundToPx() }
+            val room = with(LocalDensity.current) { (maxWidth - if (titleLean < 0f) 22.dp else 12.dp).roundToPx() }
             val fs = remember(name, room, compact) {
                 var size = if (compact) base * 0.72f else base.toFloat()
-                while (size > 20f && measurer.measure(name, Leaning.copy(fontSize = size.sp), constraints = Constraints(maxWidth = room.coerceAtLeast(1))).lineCount > 2) size *= 0.94f
+                while (size > 20f && measurer.measure(name, style.copy(fontSize = size.sp), constraints = Constraints(maxWidth = room.coerceAtLeast(1))).lineCount > 2) size *= 0.94f
                 size
             }
             Column {
@@ -300,8 +314,12 @@ internal fun StageTitle(game: GameInfo, position: Int, count: Int, dir: Int, com
                 lineHeight = (fs * 1.02f).sp,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                style = Leaning.copy(shadow = Shadow(Color.Black.copy(alpha = 0.85f), Offset(0f, 6f), 28f)),
-                modifier = Modifier.fillMaxWidth().padding(end = 12.dp),
+                style = style.copy(shadow = Shadow(Color.Black.copy(alpha = 0.85f), Offset(0f, 6f), 28f)),
+                // Leaning left, the tops of the letters reach out past the margin: moved in by that much.
+                modifier = Modifier.fillMaxWidth().padding(
+                    start = with(LocalDensity.current) { (fs.sp.toPx() * 0.7f * (-titleLean).coerceAtLeast(0f)).toDp() },
+                    end = 12.dp,
+                ),
             )
             com.armsx3.Romset.labels[g.uri.toString()]?.let {
                 Text(
@@ -327,17 +345,54 @@ internal fun StageTitle(game: GameInfo, position: Int, count: Int, dir: Int, com
     }
 }
 
-/** A slab leaning right: [w] wide in all, [lean] of it taken by the slant. */
+/** A slab [w] wide in all, [lean] of it taken by the slant: above 0 leans right, below 0 left, 0 is a box. */
 internal fun slab(x: Float, y: Float, w: Float, h: Float, lean: Float) = Path().apply {
-    moveTo(x + lean, y)
-    lineTo(x + w, y)
-    lineTo(x + w - lean, y + h)
-    lineTo(x, y + h)
+    val right = lean.coerceAtLeast(0f)
+    val left = (-lean).coerceAtLeast(0f)
+    moveTo(x + right, y)
+    lineTo(x + w - left, y)
+    lineTo(x + w - right, y + h)
+    lineTo(x + left, y + h)
     close()
 }
 
-private val SlabShape = androidx.compose.foundation.shape.GenericShape { size, _ ->
-    addPath(slab(0f, 0f, size.width, size.height, size.height * LEAN))
+/** How far a finger travels for one game. */
+private val SWIPE_STEP = 52.dp
+
+/** Where a swipe of [px] from game [start] lands: to the left is on to the next games. */
+internal fun swipeTarget(start: Int, px: Float, step: Float, count: Int): Int =
+    (start - px / step).roundToInt().coerceIn(0, (count - 1).coerceAtLeast(0))
+
+/**
+ * Moves through the games with a finger. The selection steps along under it, a flick carries on, and
+ * [pull] is how far the rack gives towards the finger: it springs back when the finger lifts.
+ */
+@Composable
+internal fun Modifier.swipeGames(index: Int, count: Int, pull: Animatable<Float, AnimationVector1D>, onMove: (Int) -> Unit): Modifier {
+    val step = with(LocalDensity.current) { SWIPE_STEP.toPx() }
+    val now by rememberUpdatedState(index)
+    val games by rememberUpdatedState(count)
+    val move by rememberUpdatedState(onMove)
+    val scope = rememberCoroutineScope()
+    val drag = remember { floatArrayOf(0f, 0f) } // the game it started on, the distance so far
+    return draggable(
+        state = rememberDraggableState { dx ->
+            drag[1] += dx
+            val target = swipeTarget(drag[0].toInt(), drag[1], step, games)
+            if (target != now) move(target)
+            // Gives less the further it is pulled, never more than one step.
+            scope.launch { pull.snapTo(step * drag[1] / (abs(drag[1]) + step * 2f)) }
+        },
+        orientation = Orientation.Horizontal,
+        enabled = count > 1,
+        onDragStarted = { drag[0] = now.toFloat(); drag[1] = 0f },
+        onDragStopped = { velocity ->
+            // A flick goes as far as the finger would have in another 0.15 s.
+            val target = swipeTarget(drag[0].toInt(), drag[1] + velocity * 0.15f, step, games)
+            if (target != now) move(target)
+            scope.launch { pull.animateTo(0f, spring(dampingRatio = 0.70f, stiffness = 420f)) }
+        },
+    )
 }
 
 /** Blades kept composed on each side of the selection; a PS3 library can hold hundreds. */
@@ -353,6 +408,8 @@ internal fun Blades(
     games: List<GameInfo>,
     selectedIndex: Int,
     height: Dp,
+    pull: Animatable<Float, AnimationVector1D>,
+    onSwipe: (Int) -> Unit,
     onTap: (Int) -> Unit,
     onLongPress: (Int) -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -362,7 +419,8 @@ internal fun Blades(
     val side = with(density) { 28.dp.toPx() }
     val gap = with(density) { 5.dp.toPx() }
     val h = with(density) { height.toPx() }
-    val lean = h * LEAN
+    // The width the slant takes, whichever way it goes.
+    val lean = h * abs(section.lean)
     val room = constraints.maxWidth - side * 2
     // Widths without the slant, which the neighbours share.
     val open = h * (320f / 176f) - lean
@@ -383,7 +441,7 @@ internal fun Blades(
         val total = n * step - gap + (open - slice) + lean
         val scroll = (focus * step + open / 2f - room / 2f).coerceIn(0f, (total - room).coerceAtLeast(0f))
         Layout(
-            modifier = Modifier.fillMaxWidth().height(height + lift),
+            modifier = Modifier.fillMaxWidth().height(height + lift).swipeGames(selectedIndex, n, pull, onSwipe),
             content = {
                 for (i in from..to) key(games[i].uri.toString()) {
                     Blade(
@@ -391,6 +449,7 @@ internal fun Blades(
                         openness = openness.getValue(i),
                         artWidth = with(density) { (open + lean).toDp() },
                         height = height,
+                        lean = section.lean,
                         modifier = Modifier.layoutId(i).tap(onLongPress = { onLongPress(i) }) { onTap(i) },
                     )
                 }
@@ -403,7 +462,7 @@ internal fun Blades(
                 Triple(i, openness.getValue(i), m.measure(Constraints.fixed(w, h.roundToInt())))
             }
             layout(c.maxWidth, (height + lift).roundToPx()) {
-                var x = side - scroll + from * step
+                var x = side - scroll + from * step + pull.value
                 for ((_, o, p) in placed) {
                     p.place(x.roundToInt(), ((1f - o) * lift.toPx()).roundToInt(), zIndex = o)
                     x += slice + (open - slice) * o + gap
@@ -414,20 +473,23 @@ internal fun Blades(
 }
 
 @Composable
-private fun Blade(game: GameInfo, openness: Float, artWidth: Dp, height: Dp, modifier: Modifier) {
+private fun Blade(game: GameInfo, openness: Float, artWidth: Dp, height: Dp, lean: Float, modifier: Modifier) {
     val o = openness.coerceIn(0f, 1f)
+    val shape = remember(lean) {
+        androidx.compose.foundation.shape.GenericShape { size, _ -> addPath(slab(0f, 0f, size.width, size.height, size.height * lean)) }
+    }
     Box(
         modifier
             .drawWithContent {
                 drawContent()
                 // The slice's edge is a hairline; the selection's is Namco red.
                 drawPath(
-                    slab(0f, 0f, size.width, size.height, size.height * LEAN),
+                    slab(0f, 0f, size.width, size.height, size.height * lean),
                     if (o > 0.5f) CamRed else Color.White.copy(alpha = 0.16f),
                     style = Stroke(width = (1f + 2f * o).dp.toPx()),
                 )
             }
-            .clip(SlabShape)
+            .clip(shape)
             .background(Color(0xFF151517)),
         contentAlignment = Alignment.Center,
     ) {

@@ -59,9 +59,12 @@ val CamRed = Color(0xFFED1C24) // Namco red
 val CamOrange = Color(0xFFFF7F00) // Namco orange
 private val Ink = Color(0xFF0A0A0B)
 
-/** Top to bottom; Up/Down walk this order. Recent and PS3 only show when they have games. */
-enum class CabinetSection(val label: String) {
-    Recent("Recently Played"), Arcade("Namco System 3xx"), Ps3("PlayStation 3"),
+/**
+ * Top to bottom; Up/Down walk this order. Recent and PS3 only show when they have games.
+ * [lean] is which way its blades, title and wall lean (user): right, straight, left.
+ */
+enum class CabinetSection(val label: String, val lean: Float) {
+    Recent("Recently Played", LEAN), Arcade("Namco System 3xx", 0f), Ps3("PlayStation 3", -LEAN),
 }
 
 /** How many games Recently Played keeps on the cabinet. */
@@ -157,6 +160,13 @@ object CabinetState {
         val n = games().size
         if (n == 0) return
         indexState().intValue = i.coerceIn(0, n - 1)
+    }
+
+    /** A finger swiped to game [i]. */
+    fun swipeTo(i: Int) {
+        val before = indexState().intValue
+        select(i)
+        if (indexState().intValue != before) com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.NAV)
     }
 
     fun move(dx: Int, dy: Int): Boolean {
@@ -365,20 +375,24 @@ internal fun CabinetScreen(
     last[0] = index
     last[2] = section.ordinal
     val dir = last[1]
+    // How far a swiping finger has the rack pulled; the title area and the rack share it.
+    val pull = remember { androidx.compose.animation.core.Animatable(0f) }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Ink)) {
         val h = maxHeight
         // 4:3-ish screens (640x480 dp): a two-row header, a smaller title and lower blades.
         val compact = maxWidth / maxHeight < 1.6f
-        LedWall(selected, dir, header = if (compact) 0.20f else 0.13f, Modifier.fillMaxSize())
+        LedWall(selected, dir, header = if (compact) 0.20f else 0.13f, section.lean, Modifier.fillMaxSize())
         Column(Modifier.fillMaxSize()) {
             if (compact) TopBarCompact(section, sections) else TopBar(section, sections)
             Box(
-                Modifier.fillMaxWidth().weight(1f).padding(horizontal = 28.dp).tap { selected?.let(CabinetState::play) },
+                Modifier.fillMaxWidth().weight(1f)
+                    .swipeGames(index, games.size, pull, CabinetState::swipeTo)
+                    .padding(horizontal = 28.dp).tap { selected?.let(CabinetState::play) },
                 contentAlignment = Alignment.BottomStart,
             ) {
                 if (selected != null) {
-                    StageTitle(selected, index, games.size, dir, compact, Modifier.fillMaxWidth(if (compact) 0.92f else 0.74f))
+                    StageTitle(selected, index, games.size, dir, compact, section.lean, Modifier.fillMaxWidth(if (compact) 0.92f else 0.74f))
                 } else {
                     EmptyCabinet(scanning = scanning || !initialized)
                 }
@@ -389,6 +403,8 @@ internal fun CabinetScreen(
                 games = games,
                 selectedIndex = index,
                 height = h * (if (compact) 0.25f else 0.31f),
+                pull = pull,
+                onSwipe = CabinetState::swipeTo,
                 onTap = { i -> if (i == index) games.getOrNull(i)?.let(CabinetState::play) else CabinetState.select(i) },
                 onLongPress = { i -> games.getOrNull(i)?.let(onOpenGameSettings) },
             )

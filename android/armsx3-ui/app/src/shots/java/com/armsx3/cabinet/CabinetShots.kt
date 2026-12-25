@@ -2,6 +2,7 @@ package com.armsx3.cabinet
 
 import android.content.Context
 import android.net.Uri
+import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -68,8 +69,8 @@ class CabinetShots {
         captureRoboImage(File(out, "$name.png").path) { Box(Modifier.fillMaxSize()) { content() } }
 
     @Composable
-    private fun Home(id: String) = CabinetScreen(
-        section = CabinetSection.Arcade,
+    private fun Home(id: String, section: CabinetSection = CabinetSection.Arcade) = CabinetScreen(
+        section = section,
         sections = CabinetSection.entries,
         games = games,
         index = games.indexOfFirst { it.serial == id },
@@ -83,6 +84,69 @@ class CabinetShots {
     @Test fun tekken() = shot("home-tekken") { Home("TTT2U0000") }
 
     @Test fun gundam() = shot("home-gundam") { Home("EXVSFB000") }
+
+    /** Each section leans its own way. The arcade set stands in for PS3 games. */
+    @Test fun leanRecent() = shot("lean-1-recent") { Home("T6BR00000", CabinetSection.Recent) }
+
+    @Test fun leanArcade() = shot("lean-2-arcade") { Home("T6BR00000", CabinetSection.Arcade) }
+
+    @Test fun leanPs3() = shot("lean-3-ps3") { Home("T6BR00000", CabinetSection.Ps3) }
+
+    @Test
+    @Config(qualifiers = "w640dp-h480dp-land-320dpi")
+    fun leanPs3Compact() = shot("lean-4x3-ps3") { Home("TTT2U0000", CabinetSection.Ps3) }
+
+    /** Real touches on the running home screen: finger left = next games, right = back, a tap still selects. */
+    @Test
+    fun swipe() {
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        org.robolectric.Shadows.shadowOf(app.packageManager)
+            .addActivityIfNotPresent(android.content.ComponentName(app, androidx.activity.ComponentActivity::class.java))
+        val looper = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+        fun settle(ms: Long) = looper.idleFor(java.time.Duration.ofMillis(ms))
+        CabinetState.arcade = games
+        CabinetState.section.value = CabinetSection.Arcade
+        CabinetState.arcadeIndex.intValue = 3
+        val activity = org.robolectric.Robolectric.buildActivity(androidx.activity.ComponentActivity::class.java).setup().get()
+        activity.setContent {
+            CabinetScreen(CabinetSection.Arcade, CabinetSection.entries, games, CabinetState.arcadeIndex.intValue, false, true) {}
+        }
+        settle(1500)
+        val view = activity.window.decorView
+        val dp = activity.resources.displayMetrics.density
+        var down = 0L
+        fun touch(action: Int, x: Float, y: Float) {
+            val e = android.view.MotionEvent.obtain(down, android.os.SystemClock.uptimeMillis(), action, x, y, 0)
+            view.dispatchTouchEvent(e)
+            e.recycle()
+        }
+        // Slow, with a rest at the end, so no flick is added.
+        fun drag(x: Float, y: Float, by: Float) {
+            down = android.os.SystemClock.uptimeMillis()
+            touch(android.view.MotionEvent.ACTION_DOWN, x, y)
+            for (i in 1..20) { settle(16); touch(android.view.MotionEvent.ACTION_MOVE, x + by * i / 20, y) }
+            repeat(12) { settle(16); touch(android.view.MotionEvent.ACTION_MOVE, x + by, y) }
+            touch(android.view.MotionEvent.ACTION_UP, x + by, y)
+            settle(1000)
+        }
+        val rack = view.height * 0.77f
+        val at = { CabinetState.arcadeIndex.intValue }
+        val moves = StringBuilder("start ${at()}")
+        drag(500 * dp, rack, -180 * dp); val left = at(); moves.append(", rack left $left")
+        drag(200 * dp, rack, 180 * dp); val back = at(); moves.append(", rack right $back")
+        drag(500 * dp, view.height * 0.4f, -180 * dp); val title = at(); moves.append(", title left $title")
+        drag(100 * dp, rack, 650 * dp); val first = at(); moves.append(", far right $first")
+        down = android.os.SystemClock.uptimeMillis()
+        touch(android.view.MotionEvent.ACTION_DOWN, 760 * dp, rack); settle(40)
+        touch(android.view.MotionEvent.ACTION_UP, 760 * dp, rack); settle(1000)
+        moves.append(", tap on the last ${at()}")
+        println(moves)
+        org.junit.Assert.assertTrue("$moves", left in 6..7)
+        org.junit.Assert.assertTrue("$moves", back in 2..4)
+        org.junit.Assert.assertTrue("$moves", title > back)
+        org.junit.Assert.assertEquals("$moves", 0, first)
+        org.junit.Assert.assertEquals("$moves", games.size - 1, at())
+    }
 
     /** The name the game's own files give it. */
     @Test
