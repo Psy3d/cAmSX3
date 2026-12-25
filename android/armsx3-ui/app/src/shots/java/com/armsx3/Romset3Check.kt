@@ -92,6 +92,26 @@ class Romset3Check {
         assertTrue(File(config, "usio_T6BR00000.yml").readText().contains("Tekken Button 1: R2"))
     }
 
+    /** A game in a ROM folder boots as its bare folder, with no slash after the ID (12-26: all of these did nothing). */
+    @Test
+    fun bareFolderIsTheGameToo() {
+        ArcadeGames.names.keys.forEach { id ->
+            listOf("/games/$id", "/games/$id/", "/games/$id/USRDIR/EBOOT.BIN", "/games/${id.lowercase()}")
+                .forEach { assertEquals(it, id, ArcadeGames.idInPath(it)) }
+        }
+        listOf("", "/games/BLUS30160", "/games/DE4D00000_old", "/games/xDE4D00000")
+            .forEach { assertEquals(it, null, ArcadeGames.idInPath(it)) }
+
+        val live = File(config, "dev_hdd1/caches/usiobackup.bin").apply { parentFile!!.mkdirs() }
+        ArcadePack.prepareBoardBackup(context, config, "/games/T6BR00000")
+        live.writeText("tekken")
+        ArcadePack.prepareBoardBackup(context, config, "/games/DE4D00000")
+        val shipped = context.assets.open("arcade/backups/DE4D00000.bin").use { it.readBytes() }
+        assertTrue(live.readBytes().contentEquals(shipped))                  // 3D VIEW off
+        ArcadePack.prepareBoardBackup(context, config, "/games/T6BR00000")
+        assertEquals("tekken", live.readText())                              // Tekken's settings are back
+    }
+
     @Test
     fun emptyFolders() {
         val game = File(context.cacheDir, "EXVSFB000").apply { deleteRecursively() }
