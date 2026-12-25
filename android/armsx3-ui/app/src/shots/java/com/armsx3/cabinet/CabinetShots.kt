@@ -106,6 +106,23 @@ class CabinetShots {
     @Config(qualifiers = "w640dp-h480dp-land-320dpi")
     fun compactGundam() = shot("home-4x3-gundam") { Home("EXVSFB000") }
 
+    /** The boot splash: the wall lighting up, the wordmark arriving, the finished picture. */
+    private fun splash(name: String, front: Float, mark: Float, bar: Float, sweep: Float, santa: Boolean) = shot(name) {
+        SplashPicture({ 1f }, { front }, { mark }, { bar }, { sweep }, { if (mark == 1f) 1f else 0f }, santa)
+    }
+
+    @Test fun splash1() = splash("splash-1", 0.45f, 0.25f, 0f, -0.5f, false)
+
+    @Test fun splash2() = splash("splash-2", 1.2f, 1f, 0.6f, -0.5f, false)
+
+    @Test fun splash3() = splash("splash-3", 1.2f, 1f, 1f, 0.6f, false)
+
+    @Test fun splashSanta() = splash("splash-santa", 1.2f, 1f, 1f, 0.35f, true)
+
+    @Test
+    @Config(qualifiers = "w640dp-h480dp-land-320dpi")
+    fun splashCompact() = splash("splash-4x3", 1.2f, 1f, 1f, 0.35f, true)
+
     @Test
     fun menu() {
         com.armsx2.ui.common.PadInput.active.value = true

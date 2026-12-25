@@ -40,15 +40,16 @@ object SantaHat {
 
     /**
      * Draws the hat over character [index] of [layout] (the wordmark's "3"), font size [emPx].
-     * [drop] runs 0 -> 1 (a spring may overshoot): the hat falls from above and lands on the 3.
+     * [lean] is the text's skew. [drop] runs 0 -> 1 (a spring may overshoot): the hat falls from above and lands on the 3.
      */
-    fun DrawScope.drawOn(layout: TextLayoutResult, index: Int, emPx: Float, drop: Float = 1f) {
+    fun DrawScope.drawOn(layout: TextLayoutResult, index: Int, emPx: Float, drop: Float = 1f, lean: Float = 0f) {
         if (index >= layout.layoutInput.text.length || drop <= 0f) return
         val box = layout.getBoundingBox(index)
         val baseline = layout.getLineBaseline(layout.getLineForOffset(index))
         val width = box.width * 1.12f
         val height = width * 100f / 120f
-        val left = box.left + box.width * 0.04f
+        // Leaning letters carry their top to the right by the lean over the cap height.
+        val left = box.left + box.width * 0.04f + lean * 0.70f * emPx
         // The fur rim (row 79 of the grid) rests on the top of the 3: Russo One digits are
         // cap height, 0.70 em above the baseline. As in the sample, the rim sits on the 3.
         val rest = baseline - 0.70f * emPx - 0.79f * height
