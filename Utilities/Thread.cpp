@@ -5441,10 +5441,50 @@ u64 thread_ctrl::get_shader_load_mask()
 #endif
 }
 
+// Where every core is nearly as fast as the prime cores, the game's threads do without the primes: the same speed with less
+// heat. Snapdragon 8 Elite (Odin 3, 12-25), T6BR fights at 60 fps: 71-74 C on all cores, 62-65 C on cores 0-5. 0 on chips with
+// slow cores (Snapdragon 8 Gen 2), where moving threads off the fast cores cost speed, and with fewer than 6 cores left.
+static u64 get_cool_cores()
+{
+#if defined(__ANDROID__) && defined(ARCH_ARM64)
+	static const u64 s_mask = []() -> u64
+	{
+		if (thread_ctrl::has_slow_cores())
+		{
+			return 0;
+		}
+
+		const auto& caps = get_arm_core_capacities();
+		const u32 highest = *std::max_element(caps.begin(), caps.end());
+		u64 mask = 0;
+
+		for (u32 core = 0; core < 64u; core++)
+		{
+			if (caps[core] && caps[core] < highest)
+			{
+				mask |= u64{1} << core;
+			}
+		}
+
+		if (std::popcount(mask) < 6)
+		{
+			return 0;
+		}
+
+		sig_log.notice("Game threads stay off the prime cores: cores 0x%x", mask);
+		return mask;
+	}();
+
+	return s_mask;
+#else
+	return 0;
+#endif
+}
+
 // Test switches (driver_env.txt), hex masks of the cores the game's threads may use:
 //   CAMSX3_CORES       PPU, SPU, RSX and RSX offloader threads
 //   CAMSX3_SPU_CORES   SPU threads only (wins over CAMSX3_CORES)
-// 0 = not set. Made for chips where every core reads as fast, such as the Odin 3's: cores 6-7 there are the prime cores.
+// Not set = get_cool_cores(); CAMSX3_CORES=0 = the usual placement, for an A/B.
 u64 thread_ctrl::get_core_override(thread_class group)
 {
 	const auto read = [](const char* name) -> u64
@@ -5460,7 +5500,7 @@ u64 thread_ctrl::get_core_override(thread_class group)
 		return mask;
 	};
 
-	static const u64 s_all = read("CAMSX3_CORES");
+	static const u64 s_all = std::getenv("CAMSX3_CORES") ? read("CAMSX3_CORES") : get_cool_cores();
 	static const u64 s_spu = read("CAMSX3_SPU_CORES");
 
 	return group == thread_class::spu && s_spu ? s_spu : s_all;
