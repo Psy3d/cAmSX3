@@ -1,65 +1,120 @@
-# cAmSX3
+<p align="center">
+  <img src="screenshots/banner.jpg" alt="cAmSX3" width="100%" />
+</p>
 
-[![License: GPL-2.0](https://img.shields.io/badge/License-GPL--2.0-ED1C24.svg)](LICENSE)
-[![Android 13+](https://img.shields.io/badge/Android-13%2B-3DDC84.svg?logo=android&logoColor=white)](#requirements)
-[![Release](https://img.shields.io/github/v/release/Psy3d/cAmSX3?include_prereleases&color=ED1C24)](https://github.com/Psy3d/cAmSX3/releases)
+<p align="center">
+  <a href="https://github.com/Psy3d/cAmSX3/releases/latest"><img src="https://img.shields.io/github/v/release/Psy3d/cAmSX3?label=Download&style=for-the-badge&color=ED1C24" alt="Download" /></a>
+  <a href="#requirements"><img src="https://img.shields.io/badge/Android-13%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android 13+" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--2.0-555555?style=for-the-badge" alt="License: GPL-2.0" /></a>
+</p>
 
-A custom ARMSX3 fork to play Namco System 3xx modified cAm romsets by PsyEd, Az and Mr C.
-
-Solely maintained by PsyEd with the help of ![Claude](https://img.shields.io/badge/Claude-D97757)
+<p align="center">
+  A custom ARMSX3 fork to play Namco System 3xx modified cAm romsets by PsyEd, Az and Mr C.<br />
+  Solely maintained by PsyEd with the help of <img src="https://img.shields.io/badge/Claude-D97757" alt="Claude" align="center" />
+</p>
 
 > [!NOTE]
 > cAmSX3 is free. The only official download is the [releases page](https://github.com/Psy3d/cAmSX3/releases).
 > If you paid for it, you were scammed.
 
-## What it is
+## Tekken at 60
+
+**A lot of work went into tuning all four Tekkens on the AYN Odin 3.**
+The result: Tekken 6: Bloodline Rebellion went from 55-59 fps in 0.0.3 to **60 fps in 0.0.4,** in live fights on an AYN Odin 3 Ultra.
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="screenshots/tekken-6-br.jpg" alt="Tekken 6: Bloodline Rebellion" /><br /><b>Tekken 6: Bloodline Rebellion</b></td>
+    <td width="50%" align="center"><img src="screenshots/tekken-tag-2-unlimited.jpg" alt="Tekken Tag Tournament 2 Unlimited" /><br /><b>Tekken Tag Tournament 2 Unlimited</b></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="screenshots/tekken-tag-2.jpg" alt="Tekken Tag Tournament 2" /><br /><b>Tekken Tag Tournament 2</b></td>
+    <td align="center"><img src="screenshots/tekken-6.jpg" alt="Tekken 6" /><br /><b>Tekken 6</b></td>
+  </tr>
+</table>
 
 cAmSX3 does one thing: it plays the Namco System 357 and 369 modded cAm romset games, and it is set up for every one of them.
-Getting those games to run their best comes before anything else, and that work is done for Snapdragon chips only.
-For everything else on PS3, use [ARMSX3](https://github.com/ARMSX2/ARMSX3), the project cAmSX3 is built on.
+**All versions of the cAm romset are supported.**
+
+## Custom tuned for these games
+
+- **Its own settings.** cAmSX3 is tuned by hand for the cAm romsets. It follows its own path on settings, separate from ARMSX3, and will keep doing so. What suits a whole PS3 library is not always what suits these 11 games.
+- **Tuned on the AYN Odin 3.** Some of the performance tuning targets that hardware. It should run well on the Odin 3 Pro and Ultra, and on similar dedicated handhelds with the same chipset.
+- **Tuned on the system driver.** Other GPU drivers may do better or worse on your device.
+- **Yours to improve.** Feel free to experiment, and build on it with your own tuning.
+
+<h2><img src="screenshots/head-games.jpg" alt="The 11 games" width="100%" /></h2>
+
+Four Tekkens, and seven more: mechs, Saiyans, drums, pirates and plenty of things to shoot.
+
+<table>
+  <tr>
+    <td width="33%" align="center"><img src="screenshots/gundam.jpg" alt="Gundam Extreme Vs. Full Boost" /><br />Gundam Extreme Vs. Full Boost</td>
+    <td width="33%" align="center"><img src="screenshots/dragon-ball.jpg" alt="Dragon Ball Zenkai Battle Royale" /><br />Dragon Ball Zenkai Battle Royale</td>
+    <td width="33%" align="center"><img src="screenshots/taiko.jpg" alt="Taiko no Tatsujin" /><br />Taiko no Tatsujin</td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td width="25%" align="center"><img src="screenshots/razing-storm.jpg" alt="Razing Storm" /><br />Razing Storm</td>
+    <td width="25%" align="center"><img src="screenshots/deadstorm-pirates.jpg" alt="Deadstorm Pirates Special Edition" /><br />Deadstorm Pirates SE</td>
+    <td width="25%" align="center"><img src="screenshots/dark-escape.jpg" alt="Dark Escape 4D" /><br />Dark Escape 4D</td>
+    <td width="25%" align="center"><img src="screenshots/sailor-zombie.jpg" alt="Sailor Zombie" /><br />Sailor Zombie</td>
+  </tr>
+</table>
+
+<sub>Real play on an AYN Odin 3 Ultra, standard mode, with ClusterTune's mild underclock. The counter in each picture is the real one, small dips included. Dragon Ball, Dark Escape and Sailor Zombie run at 30 fps by design. The rest aim for 60.</sub>
+
+<h2><img src="screenshots/head-cabinet.jpg" alt="An arcade cabinet in your hands" width="100%" /></h2>
+
+<p align="center"><img src="screenshots/home.jpg" alt="Home screen" width="100%" /><br /><b>Your games light up the LED wall</b></p>
+
+<table>
+  <tr>
+    <td width="33%" align="center"><img src="screenshots/menu.jpg" alt="Side menu" /><br />Menus made for a controller</td>
+    <td width="33%" align="center"><img src="screenshots/screensaver.jpg" alt="Screensaver" /><br />Attract mode when you leave it alone</td>
+    <td width="33%" align="center"><img src="screenshots/pause.jpg" alt="In-game menu" /><br />Everything within reach mid-game</td>
+  </tr>
+</table>
+
+<h2><img src="screenshots/head-features.jpg" alt="Built for playing" width="100%" /></h2>
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><b>Same buttons everywhere</b><br />Left stick click is Coin and Back is TEST, in every game.</td>
+    <td width="50%" valign="top"><b>Make them yours</b><br />Your own button for every action, per game.</td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Bring a friend</b><br />Two players with two controllers.</td>
+    <td valign="top"><b>Gun games that kick</b><br />Rumble and Auto Fire.</td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Your name on the card</b><br />Card name editor for Dragon Ball and Gundam. Your game files are never changed.</td>
+    <td valign="top"><b>Arcade atmosphere</b><br />Menu music, boot sounds and two screensavers. Pick one or shuffle.</td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Built for Snapdragon</b><br />Getting these games to run their best comes before anything else, and that work is done for Snapdragon chips only.</td>
+    <td valign="top"><b>Nothing copyrighted inside</b><br />The PS3 firmware downloads straight from Sony. You bring your own games.</td>
+  </tr>
+</table>
+
 **Still alpha: only the brave and the bold should use it.**
+For everything else on PS3, use [ARMSX3](https://github.com/ARMSX2/ARMSX3), the project cAmSX3 is built on.
+## Get started
 
-## Screenshots
+1. Install the APK from the [latest release](https://github.com/Psy3d/cAmSX3/releases/latest) and open it. It downloads the PS3 firmware from Sony.
+2. Copy your whole game folders to the device and add the folder in the app.
+3. Pick a game and press A. The first boot takes a few minutes and the screen may stay black. Let it finish.
 
-<p align="center">
-  <img src="screenshots/01.jpg" width="49%" />
-  <img src="screenshots/02.jpg" width="49%" />
-</p>
-<p align="center">
-  <img src="screenshots/03.jpg" width="49%" />
-  <img src="screenshots/04.jpg" width="49%" />
-</p>
-<p align="center">
-  <img src="screenshots/05.jpg" width="49%" />
-  <img src="screenshots/06.jpg" width="49%" />
-</p>
-<p align="center">
-  <img src="screenshots/07.jpg" width="49%" />
-  <img src="screenshots/08.jpg" width="49%" />
-</p>
-<p align="center">
-  <img src="screenshots/09.jpg" width="49%" />
-  <img src="screenshots/10.jpg" width="49%" />
-</p>
-
-## Features
-
-- All 11 cAm games ([list and controls](docs/GUIDE.md)), on an arcade cabinet home screen built for a controller.
-- cAm romsets 2.0 and 3.0. The home screen shows which set each game is from.
-- The same Coin and TEST buttons in every game, on both sets.
-- Your own button for every action, per game.
-- Two players with two controllers.
-- Gun games: rumble, Auto Fire, and Deadstorm's wheel on the stick (romset 2.0).
-- Card name editor for Dragon Ball and Gundam. Your game files are never changed.
-- Menu music, boot sounds and an arcade attract mode as the screensaver.
-- Firmware downloads straight from Sony. Nothing copyrighted is included.
+Controls and setup for every game are in the [guide](docs/GUIDE.md).
 
 ## Requirements
 
 - Android 13+, arm64.
 - A high-end Snapdragon device: Adreno 740 and above.
 - Mali: not a focus. A recent high-end Mali may work with the [MaliSX2](https://github.com/bmdhacks/malisx2/releases) driver by bmdhacks, which the emulator's GPU driver menu offers for download.
-- Your own cAm romsets, 2.0 or 3.0.
+- Your own cAm romsets, any version.
 
 ## Credits
 
