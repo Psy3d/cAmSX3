@@ -17,6 +17,10 @@
 > cAmSX3 is free. The only official download is the [releases page](https://github.com/Psy3d/cAmSX3/releases).
 > If you paid for it, you were scammed.
 
+> [!IMPORTANT]
+> **No games are included.** You bring your own cAm romsets.
+> cAmSX3 also plays PS3 games, and you bring your own there too.
+
 ## Tekken at 60
 
 **A lot of work went into tuning all four Tekkens on the AYN Odin 3.**
@@ -33,7 +37,8 @@ The result: Tekken 6: Bloodline Rebellion went from 55-59 fps in 0.0.3 to **60 f
   </tr>
 </table>
 
-cAmSX3 does one thing: it plays the Namco System 357 and 369 modded cAm romset games, and it is set up for every one of them.
+cAmSX3 is made for one thing: playing the Namco System 357 and 369 modded cAm romset games, and it is set up for every one of them.
+The focus is always on better performance on the stock GPU driver for the winning 11 Namco System 3xx games.
 **All versions of the cAm romset are supported.**
 
 ## Custom tuned for these games
@@ -100,7 +105,7 @@ Four Tekkens, and seven more: mechs, Saiyans, drums, pirates and plenty of thing
 </table>
 
 **Still alpha: only the brave and the bold should use it.**
-For everything else on PS3, use [ARMSX3](https://github.com/ARMSX2/ARMSX3), the project cAmSX3 is built on.
+PS3 games are not the focus here. For those, [ARMSX3](https://github.com/ARMSX2/ARMSX3), the project cAmSX3 is built on, is the place to go.
 ## Get started
 
 1. Install the APK from the [latest release](https://github.com/Psy3d/cAmSX3/releases/latest) and open it. It downloads the PS3 firmware from Sony.

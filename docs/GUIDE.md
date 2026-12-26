@@ -18,7 +18,7 @@ Supported games
 | Sailor Zombie | SZAKB0000 |
 | Razing Storm | RZST00000 |
 
-All versions of the cAm romset are supported.
+All versions of the cAm romset are supported. No games are included: you bring your own.
 
 Setup
 -----
