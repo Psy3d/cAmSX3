@@ -732,6 +732,32 @@ private fun AppTabRest() {
             onChange = { com.armsx2.BatteryWatcher.set(it) },
         )
 
+        // cAmSX3: the cabinet home has no library menu, where these used to be.
+        val saver = com.armsx2.ui.home.LibraryScreensaver
+        ToggleRow(
+            label = str("app.screensaver"),
+            value = saver.enabled.value,
+            description = str("app.screensaver.desc"),
+            onChange = { saver.setEnabled(it) },
+        )
+        if (saver.enabled.value) {
+            val minutesText = str("app.screensaver.minutes")
+            IntSliderRow(
+                label = str("app.screensaver.delay"),
+                value = saver.minutes.value,
+                min = saver.MIN_MINUTES,
+                max = saver.MAX_MINUTES,
+                valueFormatter = { minutesText.format(it) },
+                onChange = { saver.setMinutes(it) },
+            )
+            SegmentedRow(
+                label = str("app.screensaver.style"),
+                options = com.armsx2.ui.home.ScreensaverStyle.ALL.map { str("app.screensaver.style.$it") },
+                selectedIndex = com.armsx2.ui.home.ScreensaverStyle.ALL.indexOf(saver.style.value).coerceAtLeast(0),
+                onChange = { saver.setStyle(com.armsx2.ui.home.ScreensaverStyle.ALL[it]) },
+            )
+        }
+
         ToggleRow(
             label = str("app.libraryMusic"),
             value = com.armsx2.LibraryMusic.enabled.value,

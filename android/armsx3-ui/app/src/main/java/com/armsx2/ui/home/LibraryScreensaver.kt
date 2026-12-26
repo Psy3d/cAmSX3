@@ -18,6 +18,23 @@ import com.armsx2.runtime.MainActivityRuntime
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 
+/** cAmSX3: our two screensavers, and Shuffle for a random one each time. */
+object ScreensaverStyle {
+    const val LED_WALL = "wall"
+    const val RED_WAVES = "waves"
+    const val SHUFFLE = "shuffle"
+
+    /** In the order App settings shows them. */
+    val ALL = listOf(LED_WALL, RED_WAVES, SHUFFLE)
+
+    /** Whether the red waves come on this time, not the LED wall. */
+    fun drawsWaves(style: String, random: kotlin.random.Random = kotlin.random.Random): Boolean = when (style) {
+        LED_WALL -> false
+        RED_WAVES -> true
+        else -> random.nextBoolean()
+    }
+}
+
 /**
  * The Library Screensaver: after a stretch with no input (5 minutes unless App Settings says
  * otherwise, 1 to 60), the library background fills the screen as View background shows it, until
@@ -37,6 +54,9 @@ object LibraryScreensaver {
     const val MIN_MINUTES = 1
     const val MAX_MINUTES = 60
     private const val DEFAULT_MINUTES = 5
+
+    // cAmSX3: which of our two screensavers comes on (App settings, like the menu track).
+    private const val StyleKey = "camsx3.screensaver"
     private const val CHECK_MS = 1000L
 
     /** Past this, a stick or trigger counts as pushed: resting sticks drift and some pads report it. */
@@ -44,6 +64,7 @@ object LibraryScreensaver {
 
     val enabled = mutableStateOf(true)
     val minutes = mutableStateOf(DEFAULT_MINUTES)
+    val style = mutableStateOf(ScreensaverStyle.SHUFFLE)
 
     /** Whether it is on screen now. */
     val showing = mutableStateOf(false)
@@ -58,6 +79,12 @@ object LibraryScreensaver {
     fun load() {
         enabled.value = MainActivityRuntime.prefs.getBoolean(EnabledKey, true)
         minutes.value = MainActivityRuntime.prefs.getInt(MinutesKey, DEFAULT_MINUTES).coerceIn(MIN_MINUTES, MAX_MINUTES)
+        style.value = MainActivityRuntime.prefs.getString(StyleKey, null)?.takeIf { it in ScreensaverStyle.ALL } ?: ScreensaverStyle.SHUFFLE
+    }
+
+    fun setStyle(value: String) {
+        style.value = value
+        MainActivityRuntime.prefs.edit { putString(StyleKey, value) }
     }
 
     fun setEnabled(value: Boolean) {
