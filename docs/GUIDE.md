@@ -28,6 +28,8 @@ Setup
    the folder from the app's library.
 3. If your game folder has a `DONGLE/` folder, keep it. The game's USB key is read from there.
 4. Press Y on the home screen to rescan after copying games.
+5. After the first setup, let the PS3 firmware finish compiling (a few minutes). Until then the
+   games show no images. If they still don't show after that, restart cAmSX3.
 
 The first boot of each game compiles for a few minutes and the screen may stay black.
 Later boots are fast.

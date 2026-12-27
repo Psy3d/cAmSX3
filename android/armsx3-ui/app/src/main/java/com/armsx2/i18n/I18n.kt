@@ -522,6 +522,8 @@ val EN: Map<String, String> = mapOf(
     "app.credits.music" to "Music: \"Calm Ambient 1 (Synthwave 4k)\" by The Cynic Project / cynicmusic.com / pixelsphere.org (CC0)",
     "app.credits.sfx" to "Menu sounds: \"Interface SFX Pack 1\" by obsydianx.itch.io (CC0)",
     "app.language" to "Language",
+    "setup.firmwareNote.title" to "Game images come last",
+    "setup.firmwareNote.body" to "Please let the PS3 firmware finish compiling, which takes a few minutes the first time. If the game images still don't show after that, restart cAmSX3.",
     "setup.configDb.title" to "Recommended game settings",
     "setup.configDb.body" to "Some games need a specific setting before they will boot at all. RPCS3 keeps a list of those, one entry per game, and cAmSX3 can apply them for you. Downloading it takes a moment and needs the internet once. Your own settings always win over it, and you can turn this off later under App settings.",
     "storage.volume.internal" to "Internal storage",

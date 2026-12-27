@@ -2681,6 +2681,8 @@ open class MainActivityRuntime : ComponentActivity() {
         com.armsx2.MenuSfx.load(applicationContext)
         com.armsx2.PadDeviceClass.load()
         com.armsx2.ControllerSkinStore.load(applicationContext)
+        // Here, on the main thread, before a game's start thread can be the first to touch it.
+        com.armsx3.cabinet.Hud.create()
         // Low-battery / high-temperature banners. Registers for the sticky battery broadcast, so
         // there is no polling; the toggle lives in App settings.
         com.armsx2.OverlayRepo.load()

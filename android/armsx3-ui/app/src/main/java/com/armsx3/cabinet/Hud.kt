@@ -89,6 +89,20 @@ object Hud {
 
     private var loaded = false
 
+    /**
+     * Creates this object, called on the main thread at app start (MainActivityRuntime.onCreate).
+     *
+     * The first thing to touch it used to be the thread that starts a game (driverLabel), at the
+     * same moment the screen first drew the HUD. States created on that thread after the drawing
+     * pass had begun do not exist for that pass, so load() threw "Reading a state that was created
+     * after the snapshot was taken" and closed the app at the first game start (seen 2026-12-27).
+     *
+     * It writes a field so that R8 cannot drop the call as empty.
+     */
+    fun create() {
+        driverLabel = "System driver"
+    }
+
     fun load() {
         if (loaded) return
         loaded = true

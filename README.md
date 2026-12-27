@@ -109,7 +109,7 @@ PS3 games are not the focus here. For those, [ARMSX3](https://github.com/ARMSX2/
 ## Get started
 
 1. Install the APK from the [latest release](https://github.com/Psy3d/cAmSX3/releases/latest) and open it. It downloads the PS3 firmware from Sony.
-2. Copy your whole game folders to the device and add the folder in the app.
+2. Copy your whole game folders to the device and add the folder in the app. Let the firmware finish compiling before you play, and restart cAmSX3 if the game images still don't show.
 3. Pick a game and press A. The first boot takes a few minutes and the screen may stay black. Let it finish.
 
 Controls and setup for every game are in the [guide](docs/GUIDE.md).

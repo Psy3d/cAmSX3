@@ -382,10 +382,19 @@ object ControllerSkinStore {
      */
     fun builtinPreview(ctx: Context, skin: BuiltinSkin): ImageBitmap? =
         runCatching {
-            ctx.assets.open("${skin.assetDir}/preview.webp").use {
+            openBundled(ctx, skin, "preview")?.use {
                 android.graphics.BitmapFactory.decodeStream(it)?.asImageBitmap()
             }
         }.getOrNull()
+
+    /**
+     * A bundled skin's image [stem] (no extension), or null when it has none. The packs from ARMSX3
+     * are WebP and cAmSX3's own is PNG. Looking for WebP alone left the default skin selected with
+     * nothing to draw, so 0.0.4 showed the ARMSX2 buttons instead.
+     */
+    private fun openBundled(ctx: Context, skin: BuiltinSkin, stem: String): java.io.InputStream? =
+        runCatching { ctx.assets.open("${skin.assetDir}/$stem.webp") }.getOrNull()
+            ?: runCatching { ctx.assets.open("${skin.assetDir}/$stem.png") }.getOrNull()
 
     fun bitmapForKey(ctx: Context, key: String): ImageBitmap? {
         ensureLoaded(ctx)
@@ -395,13 +404,9 @@ object ControllerSkinStore {
         synchronized(cache) { if (cache.containsKey(ck)) return cache[ck] }
         val builtin = builtinFor(id)
         val bmp = if (builtin != null) {
-            // Bundled skin: decode straight from app assets. Ours are lossless WebP, half the size
-            // of the same PNGs; imported packs stay PNG.
-            val bundled = fname.removeSuffix(".png") + ".webp"
-            decodeDownsampled(
-                { runCatching { ctx.assets.open("${builtin.assetDir}/$bundled") }.getOrNull() },
-                { runCatching { ctx.assets.open("${builtin.assetDir}/$bundled") }.getOrNull() },
-            )
+            // Bundled skin: decode straight from app assets.
+            val stem = fname.removeSuffix(".png")
+            decodeDownsampled({ openBundled(ctx, builtin, stem) }, { openBundled(ctx, builtin, stem) })
         } else {
             val f = File(File(root(ctx), id), fname)
             if (f.isFile)

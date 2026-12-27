@@ -729,6 +729,17 @@ private fun ReadyPage(
             }
         }
 
+        // The first library scan meets the core still compiling the firmware and can read no
+        // names or images until that is done.
+        Spacer(Modifier.height(16.dp))
+        Text(str("setup.firmwareNote.title"), style = MaterialTheme.typography.titleSmall)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            str("setup.firmwareNote.body"),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
         // The one request this app makes on its own initiative, so it is described before it
         // happens rather than explained afterwards.
         Spacer(Modifier.height(16.dp))
