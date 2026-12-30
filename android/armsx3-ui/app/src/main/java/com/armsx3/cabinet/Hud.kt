@@ -201,7 +201,6 @@ private data class HudSample(
     val gpuMhz: Int? = null,
     val battery: Int? = null,
     val batteryTemp: Int? = null,
-    val heat: Int? = null,
     val heatLevel: Int? = null,
 )
 
@@ -251,27 +250,12 @@ private object HwStats {
         return load
     }
 
-    private var heat: Int? = null
-    private var heatAt = 0L
-
-    /** Android's own heat reading in percent: at 100 it slows the device down. Asked every 5 s; more often it answers nothing. */
-    fun heat(context: android.content.Context): Int? {
-        val now = android.os.SystemClock.elapsedRealtime()
-        if (android.os.Build.VERSION.SDK_INT < 30 || (heatAt != 0L && now - heatAt < 5000)) return heat
-        heatAt = now
-        val h = runCatching {
-            (context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager).getThermalHeadroom(0)
-        }.getOrDefault(Float.NaN)
-        heat = if (h.isNaN() || h <= 0f) null else (h * 100).toInt()
-        return heat
-    }
-
     fun batteryTemp(context: android.content.Context): Int? = runCatching {
         context.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
             ?.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, -1)?.takeIf { it > 0 }?.let { it / 10 }
     }.getOrNull()
 
-    /** Android's heat level, 0 (none) to 6, for devices whose heat reading above stays empty (RG 477V). */
+    /** Android's heat level, 0 (none) to 6. Its percentage (getThermalHeadroom) is not usable: the RG 477V gave 8% at 92 C. */
     fun heatLevel(context: android.content.Context): Int? = if (android.os.Build.VERSION.SDK_INT < 29) null else runCatching {
         (context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager).currentThermalStatus
     }.getOrNull()
@@ -370,7 +354,6 @@ fun CamHud() {
                         gpuTemp = HwStats.gpuTemp(),
                         gpuMhz = HwStats.gpuMhz(),
                         batteryTemp = HwStats.batteryTemp(context),
-                        heat = HwStats.heat(context),
                         heatLevel = HwStats.heatLevel(context),
                         battery = runCatching {
                             (context.getSystemService(android.content.Context.BATTERY_SERVICE) as android.os.BatteryManager)
@@ -447,12 +430,10 @@ fun CamHud() {
                 // CPU / GPU / BAT: the small lines.
                 StatLine(small, label, "CPU - ", s.cpuLoad?.let { "$it%" }, s.cpuTemp)
                 StatLine(small, label, "GPU - ", s.gpuLoad?.let { "$it%" } ?: s.gpuMhz?.let { "${it}MHz" }, s.gpuTemp)
-                // Chips that show apps no temperature: Android's heat reading instead.
+                // Chips that show apps no temperature: Android's heat level instead.
                 if (s.cpuTemp == null && s.gpuTemp == null) {
                     val level = s.heatLevel
-                    if (s.heat != null) {
-                        OsdLine(small, "HEAT - " to label, "${s.heat}% of limit" to (if (s.heat < 85) Color.White else if (s.heat < 100) Warn else Bad))
-                    } else if (level != null) {
+                    if (level != null) {
                         val name = listOf("normal", "light", "moderate", "severe", "critical", "emergency", "shutdown").getOrElse(level) { "level $level" }
                         OsdLine(small, "HEAT - " to label, name to (if (level < 2) Color.White else if (level == 2) Warn else Bad))
                     }
