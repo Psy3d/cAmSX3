@@ -128,7 +128,7 @@ namespace rsx
 
 		// cAmSX3: the reads that find the awaited value are plain ones, so on ARM the reads of what the game wrote before
 		// it can still be older. CAMSX3_SEMA_FENCE=1 puts them in order.
-		static void sema_passed()
+		static void sema_passed(context* ctx)
 		{
 			static const bool on = [] { const char* v = std::getenv("CAMSX3_SEMA_FENCE"); return v && *v == '1'; }();
 
@@ -137,6 +137,11 @@ namespace rsx
 			if (on || rsx::test_turn::is('5')) [[unlikely]]
 			{
 				atomic_fence_acquire();
+			}
+
+			if (rsx::test_turn::is('8')) [[unlikely]]
+			{
+				RSX(ctx)->fifo_ctrl->invalidate_cache();
 			}
 		}
 
@@ -159,7 +164,7 @@ namespace rsx
 
 			if (sema == arg)
 			{
-				sema_passed();
+				sema_passed(ctx);
 				rsx::rr7_probe::record(rsx::rr7_probe::kind::acquire_pass, addr, arg);
 
 				// Flip semaphore doesnt need wake-up delay
@@ -425,7 +430,7 @@ namespace rsx
 				}
 			}
 
-			sema_passed();
+			sema_passed(ctx);
 			rsx::rr7_probe::record(rsx::rr7_probe::kind::acquire_done, addr, static_cast<u32>(get_system_time() - start));
 
 			if (early_jump)

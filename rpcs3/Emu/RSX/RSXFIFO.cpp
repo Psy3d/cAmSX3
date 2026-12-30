@@ -937,7 +937,7 @@ namespace rsx
 			// GET is the RSX read pointer, not its execution pointer (RPCS3 #19606, elad335).
 			// With the atomic puller that is the end of the window fetched around the command
 			// being executed; with nothing fetched (the fast puller) it is the position itself.
-			if (m_fifo_pos - m_cache_addr <= m_hit_size)
+			if (m_fifo_pos - m_cache_addr <= m_hit_size && !rsx::test_turn::is('6'))
 			{
 				// Atomic FIFO only path
 				return m_cache_addr + m_hit_size;
@@ -1083,6 +1083,11 @@ namespace rsx
 				}
 
 				m_cache_size = std::min<u32>((put | 0x7f) - m_cache_addr, u32{sizeof(m_cache)} - 1) + 1;
+
+				if (rsx::test_turn::is('7')) [[unlikely]]
+				{
+					m_cache_size = std::min<u32>(m_cache_size, fetch_window_size);
+				}
 
 				if (0x100000 - (m_cache_addr & 0xfffff) < m_cache_size)
 				{

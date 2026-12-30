@@ -11,6 +11,9 @@
 //   0 = as normal                          1 = 200 us wake-up delay when the RSX stops waiting
 //   2 = packets read one by one            3 = offloaded copies finished in thread::sync()
 //   4 = full GPU barrier after each pass   5 = load barrier when a semaphore wait ends
+//   6 = GET says what has run, not what has been fetched
+//   7 = commands fetched 1 KB ahead at most, as upstream (4 KB otherwise)
+//   8 = commands fetched again after every semaphore wait
 namespace rsx::test_turn
 {
 	inline atomic_t<char> g_mode = '0';
