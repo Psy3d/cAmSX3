@@ -261,7 +261,11 @@ vk::vertex_upload_info VKGSRender::upload_vertex_data()
 	// cAmSX3: more vertex data than the console has memory is no real draw but garbage in its indices or its
 	// setup. T6BR asked for 1.8 GB once while loading a fight (RG 477V), which ended the RSX thread on the
 	// view limit below. Leave the draw out, as other malformed vertex setups are, and say what it was.
-	if (u64{required.first} + required.second > 512 * 0x100000ull) [[unlikely]]
+	// The indices were floats (-30000.0 and the like): the index buffer held other data at that moment. The sizes are
+	// 32 bit and wrap with counts like that, so the count is checked too: past 64M vertices none fit in the console.
+	// A view limit under 64 MB (old drivers) still stops with its message, as real draws can need more than that.
+	const u32 draw_limit = std::max<u32>(m_texbuffer_view_size, 64 * 0x100000);
+	if (vertex_count > 0x4000000 || required.first > draw_limit || required.second > draw_limit) [[unlikely]]
 	{
 		static u32 s_reports = 0;
 		if (s_reports++ < 40)
