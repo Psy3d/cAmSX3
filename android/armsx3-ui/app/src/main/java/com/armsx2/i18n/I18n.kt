@@ -601,6 +601,8 @@ val EN: Map<String, String> = mapOf(
     "touch.directions.layout" to "As in the layout",
     "touch.directions.dpad" to "D-pad only",
     "touch.directions.stick" to "Left stick only",
+    "touch.sticks.label" to "Analog sticks on the cAmSX3 buttons",
+    "touch.sticks.description" to "Off by default. Turn them on to aim by touch in the gun games, or for PS3 games. Other skins always follow the layout.",
     "app.backup.export" to "Back up app data",
     "app.backup.export.desc" to "Save data, trophies, licences, save states, controller profiles, patches and all settings into one .zip. Installed games, firmware and BIOS are not included.",
     "app.backup.import" to "Restore app data",

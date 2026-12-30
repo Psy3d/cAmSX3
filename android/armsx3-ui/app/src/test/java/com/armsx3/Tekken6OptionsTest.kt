@@ -42,7 +42,6 @@ class Tekken6OptionsTest {
     fun theBundledFileLeavesDifficultyAndRoundsAlone() = records.forEach { at ->
         assertEquals("options 11, 13, 14 unset", 0, shipped[at + 0x11].toInt() and 0x68)
         assertEquals("checksum", 0, xor(shipped, at))
-        assertEquals("free play stays on", 1, shipped[at + 0x75].toInt())
     }
 
     @Test

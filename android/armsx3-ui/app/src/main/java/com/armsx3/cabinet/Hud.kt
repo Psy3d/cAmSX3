@@ -201,7 +201,6 @@ private data class HudSample(
     val gpuMhz: Int? = null,
     val battery: Int? = null,
     val batteryTemp: Int? = null,
-    val heatLevel: Int? = null,
 )
 
 private object HwStats {
@@ -253,11 +252,6 @@ private object HwStats {
     fun batteryTemp(context: android.content.Context): Int? = runCatching {
         context.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
             ?.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, -1)?.takeIf { it > 0 }?.let { it / 10 }
-    }.getOrNull()
-
-    /** Android's heat level, 0 (none) to 6. Its percentage (getThermalHeadroom) is not usable: the RG 477V gave 8% at 92 C. */
-    fun heatLevel(context: android.content.Context): Int? = if (android.os.Build.VERSION.SDK_INT < 29) null else runCatching {
-        (context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager).currentThermalStatus
     }.getOrNull()
 
     /** Hottest CPU core zone, in degrees. */
@@ -354,7 +348,6 @@ fun CamHud() {
                         gpuTemp = HwStats.gpuTemp(),
                         gpuMhz = HwStats.gpuMhz(),
                         batteryTemp = HwStats.batteryTemp(context),
-                        heatLevel = HwStats.heatLevel(context),
                         battery = runCatching {
                             (context.getSystemService(android.content.Context.BATTERY_SERVICE) as android.os.BatteryManager)
                                 .getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
@@ -430,14 +423,6 @@ fun CamHud() {
                 // CPU / GPU / BAT: the small lines.
                 StatLine(small, label, "CPU - ", s.cpuLoad?.let { "$it%" }, s.cpuTemp)
                 StatLine(small, label, "GPU - ", s.gpuLoad?.let { "$it%" } ?: s.gpuMhz?.let { "${it}MHz" }, s.gpuTemp)
-                // Chips that show apps no temperature: Android's heat level instead.
-                if (s.cpuTemp == null && s.gpuTemp == null) {
-                    val level = s.heatLevel
-                    if (level != null) {
-                        val name = listOf("normal", "light", "moderate", "severe", "critical", "emergency", "shutdown").getOrElse(level) { "level $level" }
-                        OsdLine(small, "HEAT - " to label, name to (if (level < 2) Color.White else if (level == 2) Warn else Bad))
-                    }
-                }
                 StatLine(small, label, "BAT - ", s.battery?.let { "$it%" }, s.batteryTemp)
             }
         }

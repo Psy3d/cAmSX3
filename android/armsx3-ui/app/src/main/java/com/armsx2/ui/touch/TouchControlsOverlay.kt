@@ -252,9 +252,13 @@ fun TouchControlsOverlay() {
         }
         val saved = TouchControls.activeLayout.value
         val directions = TouchControls.directions.intValue
+        // First, so that "Left stick only" still brings the left one back.
+        val noSticks = TouchControls.sticksHidden(ControllerSkinStore.activeSkinId.value)
         // The editor shows the layout itself, both direction controls included.
-        val layout = if (TouchControls.editMode.value) saved
-        else remember(saved, directions) { TouchControls.withDirections(saved, directions) }
+        val layout = if (TouchControls.editMode.value) TouchControls.withoutSticks(saved, noSticks)
+        else remember(saved, directions, noSticks) {
+            TouchControls.withDirections(TouchControls.withoutSticks(saved, noSticks), directions)
+        }
         val tight = tightShoulderFactors()
         // Buttons the single UnifiedTouchLayer currently holds down (face + shoulder +
         // menu digital buttons). The covered widgets read this to paint their pressed
@@ -633,7 +637,10 @@ fun RemotePlayTouchControls() {
         }
         val saved = TouchControls.activeLayout.value
         val directions = TouchControls.directions.intValue
-        val full = remember(saved, directions) { TouchControls.withDirections(saved, directions) }
+        val noSticks = TouchControls.sticksHidden(ControllerSkinStore.activeSkinId.value)
+        val full = remember(saved, directions, noSticks) {
+            TouchControls.withDirections(TouchControls.withoutSticks(saved, noSticks), directions)
+        }
         val layout = remember(full) { TouchLayout(full.buttons.filter { isRemotePlayKind(it.id.kind) }) }
         val tight = tightShoulderFactors()
         var unifiedPressed by remember { mutableStateOf<Set<TouchButtonId>>(emptySet()) }
@@ -2763,8 +2770,12 @@ private fun EditToolbar(modifier: Modifier = Modifier) {
                     fontSize = 11.sp,
                     modifier = Modifier.width(48.dp),
                 )
-                ToolbarChip(if (selectedCfg.enabled) str("touch.editor.hide") else str("touch.editor.show")) {
-                    TouchControls.updateButton(selectedCfg.id) { it.copy(enabled = !it.enabled) }
+                // A stick the cAmSX3 buttons leave out counts as hidden: Show turns the sticks on.
+                val leftOut = selectedCfg.id.kind == TouchButtonId.Kind.STICK &&
+                    TouchControls.sticksHidden(ControllerSkinStore.activeSkinId.value)
+                ToolbarChip(if (selectedCfg.enabled && !leftOut) str("touch.editor.hide") else str("touch.editor.show")) {
+                    if (leftOut) TouchControls.setSticks(true)
+                    TouchControls.updateButton(selectedCfg.id) { it.copy(enabled = leftOut || !it.enabled) }
                 }
                 // Tap-to-hold (latch) only applies to the digital action buttons that
                 // run through pressGestures (face diamond + shoulders) — e.g. hold R1

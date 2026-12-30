@@ -228,6 +228,21 @@ class PadShots : ShotBase() {
     @Test fun draw() {
         com.armsx2.ui.touch.setRemotePlayPadSink { _, _, _ -> }
         pad("pad-rest")
+        // The cAmSX3 buttons leave the sticks out until they are turned on; other skins do not.
+        with(com.armsx2.ui.touch.TouchControls) {
+            val own = com.armsx2.ControllerSkinStore.DEFAULT_SKIN_ID
+            org.junit.Assert.assertTrue(sticksHidden(own))
+            org.junit.Assert.assertFalse(sticksHidden("builtin:armsx1"))
+            org.junit.Assert.assertFalse(sticksHidden(null))
+            val left = withDirections(withoutSticks(activeLayout.value, true), DIRECTIONS_STICK).buttons.filter { it.enabled }.map { it.id }
+            org.junit.Assert.assertTrue(com.armsx2.ui.touch.TouchButtonId.L_STICK in left)
+            org.junit.Assert.assertFalse(com.armsx2.ui.touch.TouchButtonId.R_STICK in left)
+            setSticks(true)
+            org.junit.Assert.assertFalse(sticksHidden(own))
+            pad("pad-sticks-on")
+            setSticks(false)
+            org.junit.Assert.assertTrue(sticksHidden(own))
+        }
         com.armsx2.ui.touch.TouchControls.touchHaptics.value = false // the core's
         val layout = com.armsx2.ui.touch.TouchControls.activeLayout.value.buttons
         fun at(id: com.armsx2.ui.touch.TouchButtonId) = layout.first { it.id == id }.let { it.xFrac to it.yFrac }

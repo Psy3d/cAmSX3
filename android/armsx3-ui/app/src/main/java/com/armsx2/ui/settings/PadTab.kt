@@ -870,6 +870,12 @@ fun PadTab(state: MutableState<Settings>) {
                 onChange = { TouchControls.setDirections(it) },
             )
             SettingsDivider()
+            ToggleRow(
+                str("touch.sticks.label"),
+                TouchControls.sticks.value,
+                description = str("touch.sticks.description"),
+            ) { TouchControls.setSticks(it) }
+            SettingsDivider()
             // Touch Haptics (#247): vibrate on on-screen button presses.
             ToggleRow(
                 str("pad.touchHaptics.label"),

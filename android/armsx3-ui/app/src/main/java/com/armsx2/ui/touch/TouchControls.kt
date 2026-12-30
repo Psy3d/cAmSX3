@@ -90,6 +90,7 @@ object TouchControls {
     private const val KEY_ANALOG_EXTRA_ANGLE = "touch.analogExtraAngle"
     private const val KEY_GRID_SNAP = "touch.gridSnap"
     private const val KEY_DIRECTIONS = "touch.directions"
+    private const val KEY_STICKS = "touch.camsx3Sticks"
     private const val KEY_VIS_MODE = "touch.visibilityMode"
     // One-shot 2.4.7 defaults migration for EXISTING users (saved prefs/layouts
     // predate the default changes, so the new defaults wouldn't otherwise apply).
@@ -929,6 +930,7 @@ object TouchControls {
         analogExtraDistance.floatValue =
             MainActivityRuntime.prefs.getFloat(KEY_ANALOG_EXTRA_DIST, 0.35f).coerceIn(0.1f, 1.5f)
         gridSnap.value = MainActivityRuntime.prefs.getBoolean(KEY_GRID_SNAP, false)
+        sticks.value = MainActivityRuntime.prefs.getBoolean(KEY_STICKS, false)
         visibilityMode.intValue = MainActivityRuntime.prefs.getInt(KEY_VIS_MODE, 11).coerceIn(0, VISIBILITY_ALWAYS)
         if (visibilityMode.intValue == 0) visible.value = false
         // #357: show/hide became tap-to-reveal (inverted). Seed the new pref from the old one so
@@ -1068,6 +1070,27 @@ object TouchControls {
         val prefs = MainActivityRuntime.prefs
         directions.intValue = prefs.getInt(directionsKey(serial), prefs.getInt(KEY_DIRECTIONS, DIRECTIONS_LAYOUT))
     }
+
+    /**
+     * Whether the cAmSX3 buttons come with the two analog sticks. Off by default (user, 2026-12-31):
+     * most of the arcade games have no use for them and they cover the picture. The four gun games
+     * aim with them (left = player 1, right = player 2). Other skins show what the layout says.
+     */
+    val sticks = mutableStateOf(false)
+
+    fun setSticks(on: Boolean) {
+        sticks.value = on
+        MainActivityRuntime.prefs.edit { putBoolean(KEY_STICKS, on) }
+        interactionTick.intValue++
+    }
+
+    /** True while [skin] is the cAmSX3 one and its sticks are off. Half-screen sticks need them on. */
+    fun sticksHidden(skin: String?): Boolean =
+        skin == com.armsx2.ControllerSkinStore.DEFAULT_SKIN_ID && !sticks.value && !fullHalfSticks.value
+
+    /** [layout] without its sticks when they are [hidden]. */
+    fun withoutSticks(layout: TouchLayout, hidden: Boolean): TouchLayout =
+        if (hidden) layout.withoutSticks() else layout
 
     /** [layout] as it plays, with [directions] taken into account. */
     fun withDirections(layout: TouchLayout, directions: Int): TouchLayout =
@@ -1662,6 +1685,10 @@ data class TouchButtonCfg(
 }
 
 data class TouchLayout(val buttons: List<TouchButtonCfg>) {
+    /** The same layout with both analog sticks switched off, where they were. */
+    fun withoutSticks(): TouchLayout =
+        TouchLayout(buttons.map { if (it.id.kind == TouchButtonId.Kind.STICK) it.copy(enabled = false) else it })
+
     fun toJson(): JSONObject = JSONObject().apply {
         val arr = JSONArray()
         for (b in buttons) arr.put(b.toJson())

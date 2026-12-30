@@ -1531,6 +1531,7 @@ private fun ControlsPane(state: EmulationMenuUiState, viewModel: EmulationMenuVi
         selected = com.armsx2.ui.touch.TouchControls.directions.intValue,
         onSelect = { com.armsx2.ui.touch.TouchControls.setDirections(it) },
     )
+    MenuSwitchRow(str("touch.sticks.label"), TouchControls.sticks.value) { TouchControls.setSticks(it) }
     Spacer(Modifier.height(6.dp))
     // Sits with the touch layout because it's the same job: what the on-screen pad LOOKS
     // like, right after where it's laid out. Full-screen like Controller mapping.

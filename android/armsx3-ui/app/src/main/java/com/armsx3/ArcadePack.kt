@@ -61,6 +61,12 @@ object ArcadePack {
             runCatching { Tekken6Options.repairOnce(File(configDir, "dev_hdd1/caches")) }
                 .onSuccess { if (it.isNotEmpty()) log(configDir, "Tekken 6 difficulty and rounds back to its defaults in: ${it.joinToString()}") }
                 .onFailure { log(configDir, "Tekken 6 options repair FAILED: ${it.message}") }
+            runCatching { TekkenFreePlay.turnOffOnce(File(configDir, "dev_hdd1/caches")) }
+                .onSuccess { if (it.isNotEmpty()) log(configDir, "Tekken 6 / Bloodline Rebellion free play switched off in: ${it.joinToString()}") }
+                .onFailure { log(configDir, "Tekken free play change FAILED: ${it.message}") }
+            runCatching { TekkenDefaults.cleanOnce(configDir) }
+                .onSuccess { if (it.isNotEmpty()) log(configDir, "Back on the global settings: ${it.joinToString()}") }
+                .onFailure { log(configDir, "Tekken defaults FAILED: ${it.message}") }
 
             listOf("usio.yml", "usio_RZST00000.yml", "usio_TAIKOGRN0.yml", "custom_configs", "dev_hdd1/caches/usiobackup.bin")
                 .forEach { name ->

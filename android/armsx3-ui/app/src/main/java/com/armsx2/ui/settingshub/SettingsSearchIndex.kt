@@ -122,6 +122,7 @@ internal val SETTINGS_SEARCH_INDEX: List<SettingsSearchEntry> = listOf(
     SettingsSearchEntry("pad.section.onScreenControls", true, SettingsCategory.Controls),
     SettingsSearchEntry("pad.onScreenControls.label", true, SettingsCategory.Controls),
     SettingsSearchEntry("touch.directions.label", true, SettingsCategory.Controls),
+    SettingsSearchEntry("touch.sticks.label", true, SettingsCategory.Controls),
     SettingsSearchEntry("pad.touchHaptics.label", true, SettingsCategory.Controls),
     SettingsSearchEntry("touch.editor.multiTouchOn", true, SettingsCategory.Controls),
     SettingsSearchEntry("pad.stickTravel.label", true, SettingsCategory.Controls),
