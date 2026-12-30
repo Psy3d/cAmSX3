@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "RSXThread.h"
+#include "RSXTestTurn.h"
 #include "Emu/android_app_state.h"
 
 #include "Capture/rsx_capture.h"
@@ -1821,6 +1822,16 @@ namespace rsx
 		// DMA sync; if you need this, don't use MTRSX
 		// g_fxo->get<rsx::dma_manager>().sync();
 
+		// cAmSX3: test switch for Tekken 6 BR's smeared frames: CAMSX3_DMA_SYNC=1 finishes the offloaded vertex copies
+		// before the guest is told that the RSX got here, because it may write over the source after that.
+		static const bool s_dma_sync = [] { const char* v = std::getenv("CAMSX3_DMA_SYNC"); return v && *v == '1'; }();
+		rsx::test_turn::update();
+
+		if (s_dma_sync || rsx::test_turn::is('3')) [[unlikely]]
+		{
+			g_fxo->get<rsx::dma_manager>().sync();
+		}
+
 		//TODO: On sync every sub-unit should finish any pending tasks
 		//Might cause zcull lockup due to zombie 'unclaimed reports' which are not forcefully removed currently
 		//ensure(async_tasks_pending.load() == 0);
@@ -2007,6 +2018,11 @@ namespace rsx
 	{
 		// TODO: Nanoseconds accuracy
 		u64 remaining = g_cfg.video.driver_wakeup_delay;
+
+		if (rsx::test_turn::is('1')) [[unlikely]]
+		{
+			remaining = 200;
+		}
 
 		if (!remaining)
 		{

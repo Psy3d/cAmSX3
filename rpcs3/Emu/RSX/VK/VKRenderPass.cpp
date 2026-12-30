@@ -1,5 +1,7 @@
 #include "stdafx.h"
 #include "Emu/RSX/rsx_profiler.h"
+#include "Emu/RSX/RSXTestTurn.h"
+#include "Emu/Cell/timers.hpp"
 
 #include "Utilities/mutex.h"
 #include "VKRenderPass.h"
@@ -830,6 +832,50 @@ namespace vk
 				0, 1, &barrier, 0, nullptr, 0, nullptr);
 		}
 
+		// cAmSX3: test switch for the garbage blocks in Tekken 6 BR's half-size effects target on Arm's driver.
+		// CAMSX3_PASS_SYNC: 0 = off, 1 = everything after a pass waits for all of it, 2 = only fragment work,
+		// compute and copies wait, and only for what the pass wrote to its attachments. Several digits ("02")
+		// take turns of 10 s each, to compare the speed inside one fight.
+		static const std::string s_sync_modes = []
+		{
+			const char* v = std::getenv("CAMSX3_PASS_SYNC");
+			std::string modes = v ? v : "";
+			std::erase_if(modes, [](char c) { return c < '0' || c > '2'; });
+			return modes;
+		}();
+
+		const bool sync_turn = rsx::test_turn::is('4');
+
+		if (!s_sync_modes.empty() || sync_turn) [[unlikely]]
+		{
+			const usz turn = s_sync_modes.size() <= 1 ? 0 : (get_system_time() / 10'000'000) % s_sync_modes.size();
+			const char mode = sync_turn ? '1' : s_sync_modes[turn];
+
+			static char s_logged = 0;
+			if (mode != s_logged)
+			{
+				s_logged = mode;
+				rsx_log.warning("Pass sync: mode %c", mode);
+			}
+
+			if (mode != '0')
+			{
+				const bool full = mode == '1';
+				VkMemoryBarrier barrier = { .sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER };
+				barrier.srcAccessMask = full ? VK_ACCESS_MEMORY_WRITE_BIT :
+					VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+				barrier.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
+
+				const VkPipelineStageFlags attachment_stages = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
+					VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
+
+				vkCmdPipelineBarrier(cmd,
+					full ? VK_PIPELINE_STAGE_ALL_COMMANDS_BIT : attachment_stages,
+					full ? VK_PIPELINE_STAGE_ALL_COMMANDS_BIT : attachment_stages | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
+						VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
+					0, 1, &barrier, 0, nullptr, 0, nullptr);
+			}
+		}
 		// After the pass ends, so the tile store it triggers is charged to the region.
 		vk::get_gpu_timer().end(cmd, vk::gpu_timer::region::draw);
 

@@ -3,6 +3,8 @@
 #include "util/types.hpp"
 #include "../Common/surface_store.h"
 
+#include <cstdlib>
+
 #include "VKFormats.h"
 #include "VKHelpers.h"
 #include "vkutils/barriers.h"
@@ -269,6 +271,31 @@ namespace vk
 			case driver_vendor::HONEYKRISP:
 			case driver_vendor::PANVK:
 			case driver_vendor::ARM_MALI:
+				// cAmSX3: test switch for the garbage 16x16 blocks in Tekken 6 BR's half-size effects target
+				// (RG 477V, Arm's driver). 16x16 is also the block size of Arm's framebuffer compression, which a
+				// mutable format or storage use turns off. CAMSX3_RT_PLAIN: 1 = mutable format, 2 = storage use too.
+				if (vk::get_driver_vendor() == driver_vendor::ARM_MALI && !vk::get_current_renderer()->get_malisx2())
+				{
+					static const int s_plain = []
+					{
+						const char* v = std::getenv("CAMSX3_RT_PLAIN");
+						const int mode = v && *v >= '1' && *v <= '2' ? *v - '0' : 0;
+						rsx_log.warning("Render targets on Arm's driver: %s", mode == 2 ? "mutable + storage" : mode == 1 ? "mutable" : "default");
+						return mode;
+					}();
+
+					if (s_plain == 2 && !depth &&
+						(vk::get_current_renderer()->get_format_properties(format).optimalTilingFeatures & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT))
+					{
+						usage_flags |= VK_IMAGE_USAGE_STORAGE_BIT;
+					}
+
+					if (s_plain)
+					{
+						return { usage_flags, VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT };
+					}
+				}
+				break;
 			case driver_vendor::ADRENO:
 			case driver_vendor::TURNIP:
 			case driver_vendor::POWERVR:

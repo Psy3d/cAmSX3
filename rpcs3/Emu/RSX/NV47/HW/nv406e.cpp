@@ -4,6 +4,7 @@
 #include "nv47_sync.hpp"
 
 #include "Emu/RSX/RSXThread.h"
+#include "Emu/RSX/RSXTestTurn.h"
 #include "Emu/RSX/RSXParkedJump.h"
 #include "Emu/RSX/RSXRr7Probe.h"
 #include "Emu/RSX/rsx_profiler.h"
@@ -124,6 +125,21 @@ namespace rsx
 			s_why_samples = 0;
 			s_last = now;
 		}
+
+		// cAmSX3: the reads that find the awaited value are plain ones, so on ARM the reads of what the game wrote before
+		// it can still be older. CAMSX3_SEMA_FENCE=1 puts them in order.
+		static void sema_passed()
+		{
+			static const bool on = [] { const char* v = std::getenv("CAMSX3_SEMA_FENCE"); return v && *v == '1'; }();
+
+			rsx::test_turn::update();
+
+			if (on || rsx::test_turn::is('5')) [[unlikely]]
+			{
+				atomic_fence_acquire();
+			}
+		}
+
 		void semaphore_acquire(context* ctx, u32 /*reg*/, u32 arg)
 		{
 			RSX(ctx)->sync_point_request.release(true);
@@ -143,6 +159,7 @@ namespace rsx
 
 			if (sema == arg)
 			{
+				sema_passed();
 				rsx::rr7_probe::record(rsx::rr7_probe::kind::acquire_pass, addr, arg);
 
 				// Flip semaphore doesnt need wake-up delay
@@ -408,6 +425,7 @@ namespace rsx
 				}
 			}
 
+			sema_passed();
 			rsx::rr7_probe::record(rsx::rr7_probe::kind::acquire_done, addr, static_cast<u32>(get_system_time() - start));
 
 			if (early_jump)

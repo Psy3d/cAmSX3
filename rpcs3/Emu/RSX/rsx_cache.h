@@ -10,6 +10,8 @@
 #include "Emu/Memory/vm.h"
 #include "Emu/RSX/Program/RSXVertexProgram.h"
 #include "Emu/RSX/Program/RSXFragmentProgram.h"
+#include <cstdlib>
+#include <cstring>
 #if defined(__APPLE__) || defined(__ANDROID__)
 #include "Emu/RSX/Program/ProgramStateCache.h"
 #endif
@@ -597,6 +599,58 @@ namespace rsx
 			u32 offset_in_heap;
 			u32 data_length;
 			u64 fingerprint;
+			u64 full_hash; // only with vertex_check
+		};
+
+		// cAmSX3: test switch for Tekken 6 BR's blown up characters on the RG 477V. CAMSX3_VERTEX_CHECK:
+		// 1 = only count cached ranges whose data changed behind the first 8 bytes, uploads the game was still
+		// writing, and uploads that are mostly zero; 2 = also upload such changed ranges again.
+		struct vertex_check
+		{
+			static inline u64 hits = 0, stale = 0, uploads = 0, torn = 0, zero = 0;
+
+			static int mode()
+			{
+				static const int s_mode = []
+				{
+					const char* v = std::getenv("CAMSX3_VERTEX_CHECK");
+					return v && *v >= '1' && *v <= '2' ? *v - '0' : 0;
+				}();
+				return s_mode;
+			}
+
+			static u64 hash(const void* data, u32 length)
+			{
+				const u8* p = static_cast<const u8*>(data);
+				u64 h = 0x9E3779B97F4A7C15ull ^ length;
+				for (; length >= 8; length -= 8, p += 8)
+				{
+					u64 v;
+					std::memcpy(&v, p, 8);
+					h = (((h ^ v) << 29) | ((h ^ v) >> 35)) * 0xBF58476D1CE4E5B9ull;
+				}
+				for (; length; length--, p++)
+				{
+					h = (h ^ *p) * 0x100000001B3ull;
+				}
+				return h ^ (h >> 32);
+			}
+
+			// More than a quarter of the vertices start with 12 zero bytes
+			static bool mostly_zero(const void* data, u32 length, u32 stride)
+			{
+				if (stride < 12 || length / stride < 16) return false;
+				const u8* p = static_cast<const u8*>(data);
+				const u32 count = length / stride;
+				u32 zeros = 0;
+				for (u32 i = 0; i < count; i++, p += stride)
+				{
+					u32 v[3];
+					std::memcpy(v, p, 12);
+					zeros += !(v[0] | v[1] | v[2]);
+				}
+				return zeros * 4 > count;
+			}
 		};
 
 		// A weak vertex cache with no data checks or memory range locks
@@ -635,6 +689,20 @@ namespace rsx
 					return nullptr;
 				}
 
+				if (const int check = vertex_check::mode()) [[unlikely]]
+				{
+					vertex_check::hits++;
+					if (vertex_check::hash(vm::get_super_ptr<char>(local_addr), data_length) != found->second.full_hash)
+					{
+						vertex_check::stale++;
+						if (check == 2)
+						{
+							vertex_ranges.erase(key);
+							return nullptr;
+						}
+					}
+				}
+
 				return std::addressof(found->second);
 			}
 
@@ -648,6 +716,11 @@ namespace rsx
 				if (auto sudo_ptr = vm::get_super_ptr<char>(local_addr); data_length >= 8)
 				{
 					v.fingerprint = *utils::bless<u64>(sudo_ptr);
+				}
+
+				if (vertex_check::mode()) [[unlikely]]
+				{
+					v.full_hash = vertex_check::hash(vm::get_super_ptr<char>(local_addr), data_length);
 				}
 
 				const auto key = hash(local_addr, data_length);

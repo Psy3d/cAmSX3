@@ -396,8 +396,12 @@ public:
 	 */
 	atomic_t<u64> m_underruns{0};
 
+	// cAmSX3: callbacks that played silence because the backend's lock was busy. Also a crackle, and not an underrun.
+	atomic_t<u64> m_lock_misses{0};
+
 public:
 	u64 get_underruns() const { return m_underruns; }
+	u64 get_lock_misses() const { return m_lock_misses; }
 
 protected:
 	void setup_channel_layout(u32 input_channel_count, u32 output_channel_count, audio_channel_layout layout, logs::channel& log);

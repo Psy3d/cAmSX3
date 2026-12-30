@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "RSXTestTurn.h"
 
 #include "Emu/System.h"
 #include "RSXFIFO.h"
@@ -1808,7 +1809,7 @@ namespace rsx
 		{
 			const char* v = std::getenv("CAMSX3_FIFO_CHAIN");
 			const bool on = !(v && *v == '0');
-			rsx_log.notice("FIFO: packets are %s", on ? "chained" : "read one by one");
+			rsx_log.notice("FIFO: packets are %s (mode %s)", on ? "chained" : "read one by one", v ? v : "default");
 			return on;
 		}();
 
@@ -2179,7 +2180,7 @@ namespace rsx
 		// rhythm: at a multiple of 64 the packet goes the long way round.
 		const auto chain_next = [&]() -> bool
 		{
-			if (!s_chain || (m_cycles_counter & 63) == 0 || !!state.observe() || external_interrupt_lock.observe() ||
+			if (!s_chain || rsx::test_turn::is('2') || (m_cycles_counter & 63) == 0 || !!state.observe() || external_interrupt_lock.observe() ||
 				sync_point_request.observe() || eng_interrupt_mask || performance_counters.state != FIFO::state::running ||
 				rsx::rr7_probe::g_on || rsx::parked_jump::s_pos == fifo_ctrl->get_pos())
 			{
@@ -2192,6 +2193,21 @@ namespace rsx
 			}
 
 			m_cycles_counter++;
+
+#if defined(ARCH_ARM64)
+			// Tests for Tekken 6 BR's smeared frames, which only come with chaining: CAMSX3_FIFO_CHAIN=2 keeps the memory
+			// order of the long way round, 3 only takes about as long as it.
+			static const char s_mode = [] { const char* v = std::getenv("CAMSX3_FIFO_CHAIN"); return v ? *v : '1'; }();
+
+			if (s_mode == '2') [[unlikely]]
+			{
+				atomic_fence_seq_cst();
+			}
+			else if (s_mode == '3') [[unlikely]]
+			{
+				__asm__ volatile("isb\n\tisb");
+			}
+#endif
 
 			if (rsx::prof::enabled()) [[unlikely]]
 			{

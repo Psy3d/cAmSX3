@@ -450,6 +450,11 @@ long CubebBackend::data_cb(cubeb_stream* stream, void* user_ptr, void const* /* 
 	{
 		// Stream parameters are modified only after stream_destroy. stream_destroy will return
 		// only after this callback returns, so it's safe to access full_sample_size here.
+		if (!lock.owns_lock() && !cubeb->m_reset_req.observe())
+		{
+			cubeb->m_lock_misses++;
+		}
+
 		memset(output_buffer, 0, nframes * cubeb->full_sample_size);
 	}
 

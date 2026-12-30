@@ -335,6 +335,21 @@ vk::vertex_upload_info VKGSRender::upload_vertex_data()
 		volatile_range_base = static_cast<u32>(volatile_offset);
 	}
 
+	// cAmSX3: see rsx::vertex_cache::vertex_check. Only meaningful with Multithreaded RSX off (the copy is done here then).
+	const char* check_src = nullptr;
+	u64 check_hash = 0;
+	static std::vector<char> check_copy;
+	if (rsx::vertex_cache::vertex_check::mode() && required.first && persistent_offset != umax && m_vertex_layout.interleaved_blocks.size() == 1 &&
+		REGS(m_ctx)->current_draw_clause.command != rsx::draw_command::inlined_array) [[unlikely]]
+	{
+		const u32 stride = m_vertex_layout.interleaved_blocks[0]->attribute_stride;
+		check_src = vm::get_super_ptr<char>(m_vertex_layout.interleaved_blocks[0]->real_offset_address + vertex_base * stride);
+		check_hash = rsx::vertex_cache::vertex_check::hash(check_src, required.first);
+		check_copy.assign(check_src, check_src + required.first);
+		rsx::vertex_cache::vertex_check::uploads++;
+		rsx::vertex_cache::vertex_check::zero += rsx::vertex_cache::vertex_check::mostly_zero(check_src, required.first, stride);
+	}
+
 	//Write all the data once if possible
 	if (required.first && required.second && volatile_offset > persistent_offset)
 	{
@@ -361,6 +376,45 @@ vk::vertex_upload_info VKGSRender::upload_vertex_data()
 			void *volatile_mapping = m_attrib_ring_info.map(volatile_offset, required.second);
 			RSX(m_ctx)->draw_processor()->write_vertex_data_to_memory(m_vertex_layout, vertex_base, vertex_count, nullptr, volatile_mapping);
 			m_attrib_ring_info.unmap();
+		}
+	}
+
+	if (rsx::vertex_cache::vertex_check::mode()) [[unlikely]]
+	{
+		using check = rsx::vertex_cache::vertex_check;
+		if (check_src && check::hash(check_src, required.first) != check_hash)
+		{
+			check::torn++;
+
+			// Where in the range it changed, and from what to what
+			const u32 size = required.first;
+			u32 lo = 0, hi = size;
+			while (lo < size && check_copy[lo] == check_src[lo]) lo++;
+			while (hi > lo && check_copy[hi - 1] == check_src[hi - 1]) hi--;
+
+			static u32 s_lines = 0;
+			if (lo < size && s_lines++ < 400)
+			{
+				const u32 at = lo & ~3u;
+				be_t<u32> was[3]{}, now[3]{};
+				std::memcpy(was, check_copy.data() + at, std::min<u32>(12, size - at));
+				std::memcpy(now, check_src + at, std::min<u32>(12, size - at));
+				rsx_log.warning("Vertex check: 0x%x size=0x%x stride=%u changed at 0x%x-0x%x, %08x %08x %08x -> %08x %08x %08x",
+					vm::try_get_addr(check_src).first, size, m_vertex_layout.interleaved_blocks[0]->attribute_stride, lo, hi,
+					+was[0], +was[1], +was[2], +now[0], +now[1], +now[2]);
+			}
+		}
+
+		static u64 s_last = 0;
+		if (const u64 now = get_system_time(); now - s_last >= 1'000'000)
+		{
+			s_last = now;
+			if (check::stale || check::torn || check::zero)
+			{
+				rsx_log.warning("Vertex check, last second or more: %u cached of which %u changed, %u uploads of which %u changed while copying, %u mostly zero",
+					check::hits, check::stale, check::uploads, check::torn, check::zero);
+			}
+			check::hits = check::stale = check::uploads = check::torn = check::zero = 0;
 		}
 	}
 
