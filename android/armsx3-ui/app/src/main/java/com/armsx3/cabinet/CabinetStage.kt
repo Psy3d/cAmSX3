@@ -339,6 +339,25 @@ internal fun StageTitle(game: GameInfo, position: Int, count: Int, dir: Int, com
                     modifier = Modifier.padding(start = 4.dp, top = 2.dp),
                 )
             }
+            // DBZ / Gundam: the name on the built-in card, as the game will show it.
+            com.armsx3.PlayerName.labels[g.uri.toString()]?.let {
+                Text(
+                    androidx.compose.ui.text.buildAnnotatedString {
+                        append("Card name  ")
+                        pushStyle(androidx.compose.ui.text.SpanStyle(color = Color.White))
+                        append(it)
+                        pop()
+                    },
+                    color = Color.White.copy(alpha = 0.75f),
+                    fontSize = if (compact) 15.sp else 18.sp,
+                    lineHeight = if (compact) 19.sp else 22.sp,
+                    fontFamily = CamDisplay,
+                    letterSpacing = 0.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                )
+            }
             }
             }
         }

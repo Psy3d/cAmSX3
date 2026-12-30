@@ -312,8 +312,9 @@ fun CabinetHome(
         }
     }
 
-    LaunchedEffect(arcade) {
-        com.armsx3.Romset.read(arcade)
+    LaunchedEffect(arcade) { com.armsx3.Romset.read(arcade) }
+    // Again after the player saves a name: the other romset's copy of the game gets it too.
+    LaunchedEffect(arcade, com.armsx3.PlayerName.revision.intValue) {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.armsx3.PlayerName.refresh(context.applicationContext, arcade) } }
     }
 

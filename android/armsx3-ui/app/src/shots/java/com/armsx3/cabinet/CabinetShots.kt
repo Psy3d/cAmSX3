@@ -48,7 +48,29 @@ class CabinetShots {
             GameInfo(Uri.fromFile(File(art, id)), name, id, platform = GamePlatform.PS3)
         }.sortedBy { it.title }
         kotlinx.coroutines.runBlocking { com.armsx3.Romset.read(games) }
+        com.armsx3.PlayerName.refresh(context, games)
     }
+
+    /** The card name on the home screen: PLAYER until one is set, then the saved one, in both games. */
+    @Test
+    fun cardNames() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        org.junit.Assume.assumeTrue(com.armsx3.PlayerName.labels.isNotEmpty())
+        for ((id, name) in listOf("DBZBR0000" to "GOKU", "EXVSFB000" to "AMURO RAY")) {
+            val g = games.first { it.serial == id }
+            val label = { com.armsx3.PlayerName.labels[g.uri.toString()] }
+            org.junit.Assert.assertEquals("PLAYER", label())
+            com.armsx3.PlayerName.write(context, g, name).getOrThrow()
+            org.junit.Assert.assertEquals(name, label())
+            com.armsx3.PlayerName.refresh(context, games)
+            org.junit.Assert.assertEquals(name, label())
+            shot("home-card-$id") { Home(id) }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w640dp-h480dp-land-320dpi")
+    fun cardNameCompact() = shot("home-4x3-card") { Home("EXVSFB000") }
 
     /** Every game of both sets is told apart (CAMSX3_ART3 = the 3.0 set's game folder). */
     @Test

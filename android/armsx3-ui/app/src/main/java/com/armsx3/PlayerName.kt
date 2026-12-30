@@ -2,6 +2,8 @@ package com.armsx3
 
 import android.content.Context
 import android.net.Uri
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import com.armsx2.GameInfo
 import com.armsx2.i18n.I18n
 import java.io.File
@@ -49,6 +51,23 @@ object PlayerName {
     )
 
     @Volatile private var recipes: Map<String, List<Recipe>>? = null
+
+    /**
+     * Library entry (its uri) to the name its card has when the game starts, for the home screen. An
+     * entry is missing when the game file is not one the app knows: its card can say anything.
+     */
+    val labels = mutableStateMapOf<String, String>()
+
+    /** Goes up each time the player saves a name: the home screen then calls [refresh]. */
+    val revision = mutableIntStateOf(0)
+
+    /**
+     * Makes the states above on the main thread, before any other thread can be the first to (see
+     * Hud.create, the same trap). It writes a field so that R8 cannot drop the call as empty.
+     */
+    fun create() {
+        revision.intValue = 0
+    }
 
     private fun ints(a: JSONArray) = IntArray(a.length()) { a.getInt(it) }
 
@@ -275,29 +294,47 @@ object PlayerName {
             }
         }
 
-    /**
-     * Makes the saved name's patch for [games] whose romset has none yet: the player swapped the
-     * game folder from one romset to the other, or has both. Off the main thread.
-     */
-    fun refresh(context: Context, games: List<GameInfo>) {
-        for (game in games) {
-            val id = ArcadeGames.id(game)?.takeIf(::supports) ?: continue
-            val romset = Romset.labels[game.uri.toString()] ?: continue
-            val name = savedName(context, id)
-            if (name == DEFAULT) continue
-            val patch = patchFile(context, id, romset)
-            // Two programs in one romset (Gundam): the patch must be for the one that is there now
-            val sets = load(context)[id].orEmpty().filter { it.romset == romset }
-            val fits = patch.isFile && (sets.size < 2 || runCatching { "${shipped(sets, game).first.ppuHash}:" in patch.readText() }.getOrDefault(true))
-            if (!fits) save(context, game, name, keepOthers = true)
-        }
+    /** Game files already told apart (path, size and date), so coming home does not read 16 MB again. */
+    private val known = HashMap<String, Recipe?>()
+
+    private fun recipeOf(sets: List<Recipe>, game: GameInfo): Recipe? {
+        val f = sets.firstNotNullOfOrNull { target(game, it) } ?: return null
+        val key = "${f.path}|${f.length()}|${f.lastModified()}"
+        synchronized(known) { if (key in known) return known[key] }
+        val r = runCatching { shipped(sets, game).first }.getOrNull()
+        synchronized(known) { known[key] = r }
+        return r
     }
 
+    /**
+     * Makes the saved name's patch for [games] whose program has none yet: the player swapped the
+     * game folder from one romset to the other, or has both. Then fills [labels]. Off the main thread.
+     */
+    fun refresh(context: Context, games: List<GameInfo>) {
+        val shown = HashMap<String, String>()
+        for (game in games) {
+            val id = ArcadeGames.id(game)?.takeIf(::supports) ?: continue
+            val recipe = recipeOf(load(context)[id].orEmpty(), game) ?: continue
+            val name = savedName(context, id)
+            // Gundam has two programs in each romset: the patch must be for the one that is there now
+            fun fits() = patchFile(context, id, recipe.romset).let { f ->
+                f.isFile && runCatching { "${recipe.ppuHash}:" in f.readText() }.getOrDefault(false)
+            }
+            if (name != DEFAULT && !fits()) save(context, game, name, keepOthers = true)
+            shown[game.uri.toString()] = if (name != DEFAULT && fits()) name else DEFAULT
+        }
+        labels.keys.retainAll(shown.keys)
+        labels.putAll(shown)
+    }
     /**
      * Sets [newName] as [game]'s card name. Off the main thread. The game file is only read.
      * Returns the name as it will show, or the error.
      */
-    fun write(context: Context, game: GameInfo, newName: String): Result<String> = save(context, game, newName, keepOthers = false)
+    fun write(context: Context, game: GameInfo, newName: String): Result<String> =
+        save(context, game, newName, keepOthers = false).onSuccess {
+            labels[game.uri.toString()] = it
+            revision.intValue++
+        }
 
     /** [keepOthers]: the other romset's patch already has this name. */
     @Synchronized
