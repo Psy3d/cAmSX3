@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  A custom ARMSX3 fork to play Namco System 3xx modified cAm romsets by PsyEd, Az and Mr C.<br />
+  A custom ARMSX3 fork to play Namco System 3xx modified cAm romsets by Team cAm.<br />
   Solely maintained by PsyEd with the help of <img src="https://img.shields.io/badge/Claude-D97757" alt="Claude" align="center" />
 </p>
 
