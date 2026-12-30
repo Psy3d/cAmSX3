@@ -270,6 +270,10 @@ namespace rsx
 
 			void read(register_pair& data);
 			inline bool read_unsafe(register_pair& data);
+
+			// cAmSX3: starts the next packet if its header and first argument are already fetched and it is a
+			// plain method packet. Changes nothing when it returns false: read() then handles that packet.
+			inline bool read_next_packet(register_pair& data);
 			bool skip_methods(u32 count);
 		};
 	}

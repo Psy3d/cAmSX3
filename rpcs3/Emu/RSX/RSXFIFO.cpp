@@ -1340,7 +1340,8 @@ namespace rsx
 
 				m_fifo_pos += 4;
 
-				if (g_cfg.core.rsx_fifo_accuracy) [[ unlikely ]]
+				// The snapshot read() took for this packet, not the config: that is an ldar per argument
+				if (m_accurate_fetch) [[ likely ]]
 				{
 					std::tie(ok, arg) = fetch_u32(m_fifo_pos);
 
@@ -1380,6 +1381,41 @@ namespace rsx
 
 			m_fifo_pos += 4;
 			return false;
+		}
+
+		bool FIFO_control::read_next_packet(register_pair& data)
+		{
+			if (!m_accurate_fetch || m_remaining_commands || m_memwatch_addr)
+			{
+				return false;
+			}
+
+			// Whatever moves GET empties the cache, and then nothing counts as held here
+			const u32 offset = m_fifo_pos - m_cache_addr;
+
+			if (offset >= m_hit_size || m_hit_size - offset < 8)
+			{
+				return false;
+			}
+
+			const u32 cmd = read_from_ptr_unsafe<be_t<u32>>(+m_cache[0], offset);
+			const u32 count = (cmd >> 18) & 0x7ff;
+
+			// Flow control, NOP and malformed commands are read()'s
+			if ((cmd & RSX_METHOD_NON_METHOD_CMD_MASK) || !count)
+			{
+				return false;
+			}
+
+			m_cmd = cmd;
+			m_next_cmd_entry = m_fifo_pos + count * 4 + 4;
+			m_command_reg = cmd & 0xfffc;
+			m_command_inc = ((cmd & RSX_METHOD_NON_INCREMENT_CMD_MASK) == RSX_METHOD_NON_INCREMENT_CMD) ? 0 : 4;
+			m_remaining_commands = count - 1;
+			m_fifo_pos += 4;
+
+			data.set(cmd & 0xfffc, read_from_ptr_unsafe<be_t<u32>>(+m_cache[0], offset + 4));
+			return true;
 		}
 
 		// Optimization for methods which can be batched together
@@ -1763,8 +1799,25 @@ namespace rsx
 	}
 #endif
 
+	// cAmSX3: go straight on to a packet that is already fetched, instead of through on_task's loop and read().
+	// Tekken 6 BR sends about 68000 packets a frame. CAMSX3_FIFO_CHAIN=0 in driver_env.txt turns it off.
+	static bool fifo_chain_enabled()
+	{
+		static const bool s_on = []
+		{
+			const char* v = std::getenv("CAMSX3_FIFO_CHAIN");
+			const bool on = !(v && *v == '0');
+			rsx_log.notice("FIFO: packets are %s", on ? "chained" : "read one by one");
+			return on;
+		}();
+
+		return s_on;
+	}
+
 	void thread::run_FIFO()
 	{
+		static const bool s_chain = fifo_chain_enabled();
+
 		// RSXReplay.h. Read once.
 		static const bool s_replay = rsx::replay::read_switch();
 
@@ -2121,6 +2174,32 @@ namespace rsx
 			performance_counters.idle_time += (get_system_time() - performance_counters.FIFO_idle_timestamp);
 		}
 
+		// Everything on_task's loop would act on before the next packet. The counter keeps its 64 packet
+		// rhythm: at a multiple of 64 the packet goes the long way round.
+		const auto chain_next = [&]() -> bool
+		{
+			if (!s_chain || (m_cycles_counter & 63) == 0 || !!state.observe() || external_interrupt_lock.observe() ||
+				sync_point_request.observe() || eng_interrupt_mask || performance_counters.state != FIFO::state::running ||
+				rsx::rr7_probe::g_on || rsx::parked_jump::s_pos == fifo_ctrl->get_pos())
+			{
+				return false;
+			}
+
+			if (!fifo_ctrl->read_next_packet(command))
+			{
+				return false;
+			}
+
+			m_cycles_counter++;
+
+			if (rsx::prof::enabled()) [[unlikely]]
+			{
+				rsx::prof::g_fifo_commands++;
+			}
+
+			return true;
+		};
+
 		do
 		{
 			if (capture_current_frame) [[unlikely]]
@@ -2289,7 +2368,7 @@ namespace rsx
 				m_ctx->graphics_state |= state_signals[reg];
 			}
 		}
-		while (fifo_ctrl->read_unsafe(command));
+		while (fifo_ctrl->read_unsafe(command) || chain_next());
 
 		fifo_ctrl->sync_get();
 	}
