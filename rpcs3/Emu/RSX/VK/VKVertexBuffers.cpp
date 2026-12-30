@@ -258,6 +258,26 @@ vk::vertex_upload_info VKGSRender::upload_vertex_data()
 	u32 persistent_range_base = -1, volatile_range_base = -1;
 	usz persistent_offset = -1, volatile_offset = -1;
 
+	// cAmSX3: more vertex data than the console has memory is no real draw but garbage in its indices or its
+	// setup. T6BR asked for 1.8 GB once while loading a fight (RG 477V), which ended the RSX thread on the
+	// view limit below. Leave the draw out, as other malformed vertex setups are, and say what it was.
+	if (u64{required.first} + required.second > 512 * 0x100000ull) [[unlikely]]
+	{
+		static u32 s_reports = 0;
+		if (s_reports++ < 40)
+		{
+			const auto& clause = REGS(m_ctx)->current_draw_clause;
+			const auto& input_assembly = m_ctx->draw_state.input_assembly;
+			rsx_log.error("Draw left out: it needs %uM of vertex data (get=0x%x, command %u, primitive %u, %u elements, index type %u, indices 0x%x-0x%x, vertices %u from %u, %u blocks)",
+				static_cast<u32>((u64{required.first} + required.second) / 0x100000), RSX(m_ctx)->fifo_ctrl->get_pos(),
+				static_cast<u32>(clause.command), static_cast<u32>(clause.primitive), clause.get_elements_count(),
+				static_cast<u32>(input_assembly.index_type), result.min_index, result.max_index, vertex_count, vertex_base,
+				::size32(m_vertex_layout.interleaved_blocks));
+		}
+
+		return { result.native_primitive_type, 0, 0, 0, 0, 0, persistent_range_base, volatile_range_base, {} };
+	}
+
 	if (required.first > 0)
 	{
 		//Check if cacheable
