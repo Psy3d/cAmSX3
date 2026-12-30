@@ -22,6 +22,10 @@
 
 namespace rsx
 {
+#ifdef __ANDROID__
+	u64 idle_hot_window_us(); // RSXFIFO.cpp
+#endif
+
 	namespace nv406e
 	{
 		// Address of a semaphore an acquire has given up on, and how many acquires have done so.
@@ -333,13 +337,13 @@ namespace rsx
 				continue;
 #endif
 #ifdef __ANDROID__
-				// Same on Android once the wait has lasted 1 ms: in Arkham City rsx::thread spent 63% of its
+				// Same on Android once the wait has outlasted idle_hot_window_us(): in Arkham City rsx::thread spent 63% of its
 				// samples parked here on WFE, which Android counts as a busy core. Shorter waits keep the
 				// armed park below and its instant wake.
 				// cAmSX3: CAMSX3_FIFO_SLEEP=0 in driver_env.txt turns it off, together with the one in run_FIFO.
 				static const bool s_idle_sleep = [] { const char* v = std::getenv("CAMSX3_FIFO_SLEEP"); return !(v && *v == '0'); }();
 
-				if (s_idle_sleep && get_system_time() - start >= 1000)
+				if (s_idle_sleep && get_system_time() - start >= idle_hot_window_us())
 				{
 					std::this_thread::sleep_for(std::chrono::microseconds(50));
 					continue;

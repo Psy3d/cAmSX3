@@ -1745,6 +1745,24 @@ namespace rsx
 		}
 	}
 
+#ifdef __ANDROID__
+	// cAmSX3: how long the RSX thread stays hot in one wait (empty FIFO here, semaphore in nv406e.cpp) before it
+	// sleeps in 50 us steps. Upstream's 1 ms is up to 6 % of a 60 fps frame for every single wait, and on Oryon
+	// the armed WFE does not park, so that time is a real spin. CAMSX3_FIFO_HOT_US=1000 brings it back.
+	u64 idle_hot_window_us()
+	{
+		static const u64 s_window = []() -> u64
+		{
+			const char* v = std::getenv("CAMSX3_FIFO_HOT_US");
+			const u64 us = v && *v ? std::clamp<u64>(std::strtoul(v, nullptr, 10), 30, 1000) : 200;
+			rsx_log.notice("RSX waits stay hot for %u us", us);
+			return us;
+		}();
+
+		return s_window;
+	}
+#endif
+
 	void thread::run_FIFO()
 	{
 		// RSXReplay.h. Read once.
@@ -1888,10 +1906,10 @@ namespace rsx
 #if (defined(__APPLE__) && TARGET_OS_IPHONE) || defined(__ANDROID__)
 					// A WFE park counts as running, so iOS keeps this thread on a fast core, and a sleep gives the core back.
 					// Android: the event-stream park kept rsx::thread at ~95% of a core in The Last of Us while 97% of its
-					// loop was this wait. Only an idle that has already lasted 1 ms sleeps there (between frames, or a game
+					// loop was this wait. Only an idle that has outlasted idle_hot_window_us() sleeps there (between frames, or a game
 					// that feeds the RSX slowly), so a PUT inside a busy frame is still caught by the WFE park below.
 #if defined(__ANDROID__)
-					constexpr u64 default_wfe_window_us = 1000;
+					const u64 default_wfe_window_us = idle_hot_window_us();
 #else
 					constexpr u64 default_wfe_window_us = 30;
 #endif
