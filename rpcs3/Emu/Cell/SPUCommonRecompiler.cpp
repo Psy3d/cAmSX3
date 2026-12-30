@@ -2117,6 +2117,7 @@ static u64 spu_obj_cache_settings()
 		| static_cast<u64>(spu_insert_select_enabled()) << 41
 		| static_cast<u64>(spu_no_store_sink_enabled()) << 42
 		| static_cast<u64>(spu_spill_size_enabled()) << 43
+		| static_cast<u64>(spu_half_pack_enabled()) << 44
 #endif
 		;
 }
@@ -2134,6 +2135,14 @@ bool spu_insert_select_enabled()
 bool spu_no_store_sink_enabled()
 {
 	static const bool s_on = [] { const char* v = std::getenv("ARMSX3_SPU_NO_STORE_SINK"); return !(v && v[0] == '0'); }();
+	return s_on;
+}
+
+// cAmSX3: the float to half conversion Tekken 6 BR's SPU code spells out, in fewer instructions
+// (match_half_pack in SPULLVMRecompiler.cpp). CAMSX3_SPU_HALF_PACK=0 turns it off.
+bool spu_half_pack_enabled()
+{
+	static const bool s_on = [] { const char* v = std::getenv("CAMSX3_SPU_HALF_PACK"); return !(v && v[0] == '0'); }();
 	return s_on;
 }
 
@@ -2332,7 +2341,8 @@ spu_runtime::spu_runtime()
 			(static_cast<u32>(spu_no_store_sink_enabled())                << 14) |
 			(static_cast<u32>(spu_spill_size_enabled())                   << 15) |
 			(static_cast<u32>(spu_poll_park_enabled())                    << 16) |
-			(static_cast<u32>([] { const char* v = std::getenv("CAMSX3_JIT_TAIL"); return v && *v == '0'; }()) << 17); // AArch64JIT.cpp
+			(static_cast<u32>([] { const char* v = std::getenv("CAMSX3_JIT_TAIL"); return v && *v == '0'; }()) << 17) | // AArch64JIT.cpp
+			(static_cast<u32>(spu_half_pack_enabled())                    << 18);
 		fold(flags);
 
 #ifdef __APPLE__

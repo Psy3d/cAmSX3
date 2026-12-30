@@ -8812,8 +8812,218 @@ public:
 		set_vr(op.rt, get_imm(op.i18));
 	}
 
+	// cAmSX3: recognise the last SELB of a float to half conversion written out in integer code:
+	//   sign   = (x & 0x80000000) >> 16
+	//   e      = (x & 0x7f800000) >> 23
+	//   normal = sign | (e & 128) << 7 | (e & 15) << 10 | (x & 0x7fe000) >> 13
+	//   e <= 112 ? sign : e <= 143 ? normal : sign | 0x7fff
+	// Returns {x, sign}, or nulls unless every operation and constant is the one above.
+	std::pair<llvm::Value*, llvm::Value*> match_half_pack(u32 ra, u32 rb, u32 rc)
+	{
+		if (!m_block)
+		{
+			return {};
+		}
+
+		const auto i32x4 = get_type<u32[4]>();
+
+		const auto peel = [](llvm::Value* v) -> llvm::Value*
+		{
+			return v ? peek_through_bitcasts(v) : nullptr;
+		};
+
+		// The same 32-bit constant in every element, whatever vector type it is held in
+		const auto is_splat = [&](llvm::Value* v, u32 imm) -> bool
+		{
+			v = peel(v);
+
+			if (!v || !v->getType()->isVectorTy() || v->getType()->getPrimitiveSizeInBits() != 128)
+			{
+				return false;
+			}
+
+			if (!llvm::isa<llvm::ConstantDataVector>(v) && !llvm::isa<llvm::ConstantInt>(v) &&
+				!llvm::isa<llvm::ConstantFP>(v) && !llvm::isa<llvm::ConstantAggregateZero>(v))
+			{
+				return false;
+			}
+
+			const auto [ok, data] = get_const_vector(v, m_pos);
+			return ok && data == v128::from32p(imm);
+		};
+
+		const auto binary = [&](llvm::Value* v, llvm::Instruction::BinaryOps opc) -> llvm::BinaryOperator*
+		{
+			const auto bin = llvm::dyn_cast_or_null<llvm::BinaryOperator>(peel(v));
+			return bin && bin->getOpcode() == opc ? bin : nullptr;
+		};
+
+		// v == (result & mask)
+		const auto and_of = [&](llvm::Value* v, u32 mask) -> llvm::Value*
+		{
+			if (const auto bin = binary(v, llvm::Instruction::And))
+			{
+				if (is_splat(bin->getOperand(1), mask))
+				{
+					return peel(bin->getOperand(0));
+				}
+
+				if (is_splat(bin->getOperand(0), mask))
+				{
+					return peel(bin->getOperand(1));
+				}
+			}
+
+			return nullptr;
+		};
+
+		// v == (result << count), or (result >> -count) when count is negative
+		const auto shift_of = [&](llvm::Value* v, s32 count) -> llvm::Value*
+		{
+			v = peel(v);
+
+			if (!v || v->getType() != i32x4)
+			{
+				return nullptr;
+			}
+
+#ifdef ARCH_ARM64
+			if (const auto call = llvm::dyn_cast<llvm::CallInst>(v))
+			{
+				return call->getIntrinsicID() == llvm::Intrinsic::aarch64_neon_ushl && is_splat(call->getArgOperand(1), static_cast<u32>(count))
+					? peel(call->getArgOperand(0)) : nullptr;
+			}
+#endif
+
+			const auto bin = binary(v, count < 0 ? llvm::Instruction::LShr : llvm::Instruction::Shl);
+			return bin && is_splat(bin->getOperand(1), static_cast<u32>(count < 0 ? -count : count)) ? peel(bin->getOperand(0)) : nullptr;
+		};
+
+		// cond == !(result > imm), unsigned, as CLGTI and CEQI 0 leave it
+		const auto not_above = [&](llvm::Value* cond, u32 imm) -> llvm::Value*
+		{
+			const auto inv = llvm::dyn_cast_or_null<llvm::ICmpInst>(cond);
+
+			if (!inv || inv->getPredicate() != llvm::ICmpInst::ICMP_EQ || inv->getOperand(0)->getType() != i32x4 || !is_splat(inv->getOperand(1), 0))
+			{
+				return nullptr;
+			}
+
+			const auto ext = llvm::dyn_cast<llvm::SExtInst>(inv->getOperand(0));
+			const auto cmp = ext ? llvm::dyn_cast<llvm::ICmpInst>(ext->getOperand(0)) : nullptr;
+
+			if (!cmp || cmp->getPredicate() != llvm::ICmpInst::ICMP_UGT || cmp->getOperand(0)->getType() != i32x4 || !is_splat(cmp->getOperand(1), imm))
+			{
+				return nullptr;
+			}
+
+			return peel(cmp->getOperand(0));
+		};
+
+		// Outer selection: e <= 112 ? sign : inner
+		const auto mask = llvm::dyn_cast_or_null<llvm::SExtInst>(peel(::at32(m_block->reg, rc)));
+		const auto inner = llvm::dyn_cast_or_null<llvm::SelectInst>(peel(::at32(m_block->reg, ra)));
+		const auto sign = peel(::at32(m_block->reg, rb));
+
+		if (!mask || mask->getType() != i32x4 || !inner || inner->getType() != i32x4 || !sign)
+		{
+			return {};
+		}
+
+		const auto x = and_of(shift_of(sign, -16), 0x80000000);
+
+		if (!x)
+		{
+			return {};
+		}
+
+		const auto is_exp = [&](llvm::Value* v)
+		{
+			return v && and_of(shift_of(v, -23), 0x7f800000) == x;
+		};
+
+		// Inner selection: e <= 143 ? normal : sign | 0x7fff
+		if (!is_exp(not_above(mask->getOperand(0), 112)) || !is_exp(not_above(inner->getCondition(), 143)))
+		{
+			return {};
+		}
+
+		const auto limit = binary(inner->getFalseValue(), llvm::Instruction::Or);
+
+		if (!limit || !((peel(limit->getOperand(0)) == sign && is_splat(limit->getOperand(1), 0x7fff)) ||
+			(peel(limit->getOperand(1)) == sign && is_splat(limit->getOperand(0), 0x7fff))))
+		{
+			return {};
+		}
+
+		// The four parts of the normal case, ORed in any order
+		std::vector<llvm::Value*> parts{peel(inner->getTrueValue())};
+
+		for (usz i = 0; i < parts.size() && parts.size() <= 4;)
+		{
+			if (const auto bin = binary(parts[i], llvm::Instruction::Or))
+			{
+				parts[i] = peel(bin->getOperand(0));
+				parts.push_back(peel(bin->getOperand(1)));
+				continue;
+			}
+
+			i++;
+		}
+
+		if (parts.size() != 4)
+		{
+			return {};
+		}
+
+		u32 found = 0;
+
+		for (const auto v : parts)
+		{
+			if (v == sign)
+			{
+				found |= 1;
+			}
+			else if (is_exp(and_of(shift_of(v, 7), 128)))
+			{
+				found |= 2;
+			}
+			else if (is_exp(and_of(shift_of(v, 10), 15)))
+			{
+				found |= 4;
+			}
+			else if (and_of(shift_of(v, -13), 0x7fe000) == x)
+			{
+				found |= 8;
+			}
+		}
+
+		if (found != 15)
+		{
+			return {};
+		}
+
+		return {x, sign};
+	}
+
 	void SELB(spu_opcode_t op)
 	{
+		if (!m_interp_magn && spu_half_pack_enabled())
+		{
+			if (const auto [src, sign] = match_half_pack(op.ra, op.rb, op.rc); src)
+			{
+				// Rebias the exponent and shift it into place together with the mantissa, then clamp.
+				// Same result as the original for all 2^32 inputs (checked one by one).
+				const auto x = value<u32[4]>(m_ir->CreateBitCast(src, get_type<u32[4]>()));
+				const auto s = value<u32[4]>(m_ir->CreateBitCast(sign, get_type<u32[4]>()));
+				const auto t = eval(x & splat<u32[4]>(0x7fffffff));
+				const auto m = eval(min((t - splat<u32[4]>(0x38000000)) >> splat<u32[4]>(13), splat<u32[4]>(0x7fff)));
+
+				spu_log.notice("[%s] Half-float conversion at 0x%05x compiled in short form", m_hash, m_pos);
+				set_vr(op.rt4, select(t >= splat<u32[4]>(0x38800000), m, splat<u32[4]>(0)) | s);
+				return;
+			}
+		}
 		if (match_vr<s8[16], s16[8], s32[4], s64[2]>(op.rc, [&](auto c, auto MP)
 		{
 			using VT = typename decltype(MP)::type;

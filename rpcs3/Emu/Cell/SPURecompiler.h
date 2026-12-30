@@ -18,6 +18,7 @@
 bool spu_insert_select_enabled();
 bool spu_spill_size_enabled();
 bool spu_no_store_sink_enabled();
+bool spu_half_pack_enabled();
 
 class spu_cache
 {
