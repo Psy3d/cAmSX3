@@ -1812,6 +1812,15 @@ bool VKGSRender::present_frame(const rsx::display_flip_info_t& info)
 	// GPU timing is driven from the flip, the only place that corresponds to a real
 	// presented frame. collect() is non-blocking: anything the GPU has not finished is
 	// left for a later call rather than waited on.
+	vk::hud_gpu_on_flip();
+
+	if (vk::g_hud_gpu_timing && !g_cfg.video.rsx_profiler)
+	{
+		auto& timer = vk::get_gpu_timer();
+		timer.next_frame();
+		timer.collect();
+	}
+
 	if (g_cfg.video.rsx_profiler)
 	{
 		auto& timer = vk::get_gpu_timer();

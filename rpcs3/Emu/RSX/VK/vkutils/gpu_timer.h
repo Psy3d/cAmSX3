@@ -202,6 +202,13 @@ namespace vk
 	// texture cache and threading a reference through the latter buys nothing.
 	gpu_timer& get_gpu_timer();
 
+	// cAmSX3: the GPU load in the app's own counter, for chips that show apps no load file (the RG 477V's Mali).
+	// Total GPU time so far in ns, or -1 without timestamps. Each call keeps the measuring on for 3 seconds, and
+	// only the whole-buffer pair is recorded, so it costs nothing while the counter is closed.
+	s64 hud_gpu_busy_ns();
+	void hud_gpu_on_flip();
+	extern atomic_t<bool> g_hud_gpu_timing;
+
 	/**
 	 * RAII bracket for a GPU region.
 	 *

@@ -405,6 +405,9 @@ class ARMSX3 {
     external fun getFramePeriodNs(): Long
     /** The frames the game has presented so far, only ever counting up (0 on an older core). */
     external fun getPresentedFrames(): Long
+
+    /** GPU time spent so far in ns, -1 when it cannot be measured. Calling it keeps the measuring on for 3 seconds. */
+    external fun getGpuBusyNs(): Long
     external fun getFrameWorkNs(): Long
     external fun getRsxThreadTid(): Int
     external fun supportsCustomDriverLoading(): Boolean

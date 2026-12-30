@@ -70,6 +70,7 @@ struct CoreApi {
   std::string (*getTitle)();
   unsigned long long (*getFramePeriodNs)();
   unsigned long long (*getPresentedFrames)();
+  long long (*getGpuBusyNs)();
   unsigned long long (*getFrameWorkNs)();
   int (*getRsxThreadTid)();
   std::string (*getCurrentTrophyName)();
@@ -276,6 +277,7 @@ struct CoreLibrary : CoreApi {
     result.getTitle = reinterpret_cast<decltype(getTitle)>(dlsym(handle, "_armsx3_getTitle"));
     result.getFramePeriodNs = reinterpret_cast<decltype(getFramePeriodNs)>(dlsym(handle, "_armsx3_getFramePeriodNs"));
     result.getPresentedFrames = reinterpret_cast<decltype(getPresentedFrames)>(dlsym(handle, "_armsx3_getPresentedFrames"));
+    result.getGpuBusyNs = reinterpret_cast<decltype(getGpuBusyNs)>(dlsym(handle, "_armsx3_getGpuBusyNs"));
     result.getFrameWorkNs = reinterpret_cast<decltype(getFrameWorkNs)>(dlsym(handle, "_armsx3_getFrameWorkNs"));
     result.getRsxThreadTid = reinterpret_cast<decltype(getRsxThreadTid)>(dlsym(handle, "_armsx3_getRsxThreadTid"));
     result.getCurrentTrophyName = reinterpret_cast<decltype(getCurrentTrophyName)>(dlsym(handle, "_armsx3_getCurrentTrophyName"));
@@ -1917,6 +1919,11 @@ Java_com_armsx3_core_ARMSX3_getFramePeriodNs(JNIEnv *, jobject) {
 
 // The frames the game has presented so far, 0 on a core too old to count them. The app takes an
 // FPS from two readings, as RPCS3's performance overlay takes its framerate.
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_armsx3_core_ARMSX3_getGpuBusyNs(JNIEnv *, jobject) {
+  return coreLib.getGpuBusyNs ? static_cast<jlong>(coreLib.getGpuBusyNs()) : -1;
+}
+
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_armsx3_core_ARMSX3_getPresentedFrames(JNIEnv *, jobject) {
   if (coreLib.getPresentedFrames == nullptr) {

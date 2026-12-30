@@ -614,6 +614,71 @@ static std::atomic<u64> g_presented_frames{0};
 // Whether the frame being presented is the game's own (RSXDisplayEngine.cpp)
 extern atomic_t<bool> g_rsx_presenting_guest_frame;
 
+// cAmSX3 test switch: CAMSX3_CORE_SETS=70:ff:f0,f0:ff:f0 in driver_env.txt moves the running SPU, PPU and RSX
+// threads to the next set of cores (hex masks SPU:PPU:RSX) after every framerate line, so one fight compares them on
+// the same stage and at the same heat. Each line names the set the framerates after it ran on.
+static void camsx3_next_core_set() {
+  struct core_set {
+    u64 spu, ppu, rsx;
+  };
+
+  static const std::vector<core_set> s_sets = [] {
+    std::vector<core_set> out;
+    const char *v = std::getenv("CAMSX3_CORE_SETS");
+
+    while (v && *v) {
+      char *end = nullptr;
+      core_set set{};
+      set.spu = std::strtoull(v, &end, 16);
+      set.ppu = *end == ':' ? std::strtoull(end + 1, &end, 16) : 0;
+      set.rsx = *end == ':' ? std::strtoull(end + 1, &end, 16) : 0;
+      out.push_back(set);
+      v = *end == ',' ? end + 1 : nullptr;
+    }
+
+    return out;
+  }();
+
+  if (s_sets.empty()) {
+    return;
+  }
+
+  static usz s_next = 0;
+  const core_set &set = s_sets[s_next++ % s_sets.size()];
+  u32 moved = 0, failed = 0;
+
+  for (const auto &entry : fs::dir("/proc/self/task")) {
+    const int tid = std::atoi(entry.name.c_str());
+    std::string name;
+
+    if (tid <= 0 || !std::getline(std::ifstream("/proc/self/task/" + entry.name + "/comm"), name)) {
+      continue;
+    }
+
+    const u64 mask = name.starts_with("SPU[") ? set.spu
+                     : name.starts_with("PPU[") ? set.ppu
+                     : name.starts_with("rsx::thread") ? set.rsx
+                                                       : 0;
+
+    if (!mask) {
+      continue;
+    }
+
+    cpu_set_t cores;
+    CPU_ZERO(&cores);
+
+    for (u32 core = 0; core < 64; core++) {
+      if (mask >> core & 1) {
+        CPU_SET(core, &cores);
+      }
+    }
+
+    (sched_setaffinity(tid, sizeof(cores), &cores) == 0 ? moved : failed)++;
+  }
+
+  armsx3_android.warning("Core set: SPU 0x%x PPU 0x%x RSX 0x%x (%u threads moved, %u refused)", set.spu, set.ppu,
+                         set.rsx, moved, failed);
+}
 struct GraphicsFrame : GSFrameBase {
   mutable ANativeWindow *activeNativeWindow = nullptr;
   mutable int width = 0;
@@ -797,6 +862,8 @@ struct GraphicsFrame : GSFrameBase {
         // warning, so Android's logcat sink keeps it.
         armsx3_android.warning("Framerate: %.1f fps (%u frames in %.1fs)", fps,
                               m_frames_since_log, secs);
+
+        camsx3_next_core_set();
 
         m_fps_window_start = now;
         m_frames_since_log = 0;
@@ -5841,6 +5908,10 @@ extern "C" u64 _armsx3_getFramePeriodNs() { return rpcs3::utils::get_frame_perio
 
 // The frames presented so far (see g_presented_frames), for an FPS that reads as the overlay's.
 extern "C" u64 _armsx3_getPresentedFrames() { return g_presented_frames.load(std::memory_order_relaxed); }
+
+// GPU time spent so far in ns, -1 when it cannot be measured (see vk::hud_gpu_busy_ns)
+namespace vk { s64 hud_gpu_busy_ns(); }
+extern "C" s64 _armsx3_getGpuBusyNs() { return vk::hud_gpu_busy_ns(); }
 extern "C" u64 _armsx3_getFrameWorkNs() { return rpcs3::utils::get_frame_work_ns(); }
 extern "C" s32 _armsx3_getRsxThreadTid() { return rpcs3::utils::get_rsx_thread_tid(); }
 

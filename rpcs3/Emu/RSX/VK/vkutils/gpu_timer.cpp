@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "gpu_timer.h"
 #include "Emu/RSX/rsx_profiler.h"
+#include "Emu/Cell/timers.hpp"
 
 #include "device.h"
 #include "commands.h"
@@ -20,6 +21,24 @@ namespace vk
 		case region::draw: return "GPU draw";
 		default: return "?";
 		}
+	}
+
+	atomic_t<bool> g_hud_gpu_timing = false;
+	static atomic_t<u64> s_hud_busy_ns = 0;
+	static atomic_t<u64> s_hud_until_us = 0;
+	static atomic_t<bool> s_hud_usable = false;
+
+	s64 hud_gpu_busy_ns()
+	{
+		s_hud_until_us = get_system_time() + 3'000'000;
+		return s_hud_usable ? static_cast<s64>(s_hud_busy_ns.load()) : -1;
+	}
+
+	void hud_gpu_on_flip()
+	{
+		auto& timer = get_gpu_timer();
+		s_hud_usable = timer.usable();
+		g_hud_gpu_timing = timer.usable() && get_system_time() < s_hud_until_us;
 	}
 
 	void gpu_timer::init(const render_device& dev)
@@ -103,7 +122,7 @@ namespace vk
 		// a release build with the profiler off still paid a vkCmdResetQueryPool and two
 		// vkCmdWriteTimestamp calls per region per frame for results nobody would read.
 		// Timestamp writes are not free on a tiled GPU: they are pipeline sync points.
-		if (!rsx::prof::enabled()) [[likely]]
+		if (!rsx::prof::enabled() && !(r == region::frame && g_hud_gpu_timing)) [[likely]]
 		{
 			return;
 		}
@@ -202,7 +221,7 @@ namespace vk
 		// returning early: leaving it set would make every later begin for this region drop
 		// itself as unbalanced, so a single toggle mid-region would silently kill that region's
 		// timing for the rest of the session. The timestamp is skipped, the bookkeeping is not.
-		if (!rsx::prof::enabled()) [[likely]]
+		if (!rsx::prof::enabled() && !(r == region::frame && g_hud_gpu_timing)) [[likely]]
 		{
 			m_open[idx].active = false;
 			return;
@@ -394,6 +413,12 @@ namespace vk
 					const u64 ns = static_cast<u64>(static_cast<double>(t1 - t0) * m_period_ns);
 
 					m_totals_ns[i] += ns;
+
+					if (r == region::frame)
+					{
+						s_hud_busy_ns += ns;
+					}
+
 					frame_region_ns[i] += ns;
 					m_events_seen[i]++;
 
