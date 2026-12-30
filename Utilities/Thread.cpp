@@ -5605,6 +5605,15 @@ u64 thread_ctrl::get_affinity_mask(thread_class group)
 				}
 			}
 
+			// cAmSX3: with 3 or fewer fast cores besides the fastest (RG 477V: 4 slow, 3 fast, 1 fastest), six SPU
+			// threads waited for those 3 half of the time. There the slow cores help: every thread may run anywhere.
+			// Measured in fights with the placement changing every 5 s (12-30); see NEXT_SESSION.md for the numbers.
+			// Chips with more fast cores (Snapdragon 8 Gen 2) keep the split.
+			if (group != thread_class::general && std::popcount(fast_mask & ~prime_mask) <= 3)
+			{
+				return all_cores_mask;
+			}
+
 			const u64 spu_mask = (std::popcount(fast_mask & ~prime_mask) > 1)
 				? (fast_mask & ~prime_mask)
 				: fast_mask;
