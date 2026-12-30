@@ -117,6 +117,9 @@ const u32 spu_frsqest_exponent_lut[256] =
 	0x23000000, 0x22800000, 0x22800000, 0x22000000, 0x22000000, 0x21800000, 0x21800000, 0x21000000, 0x21000000, 0x20800000, 0x20800000, 0x20000000, 0x20000000, 0x1F800000, 0x1F800000, 0x1F000000
 };
 
+// cAmSX3: SPURS thread limit set while a game runs, by the CAMSX3_CORE_SETS test switch (armsx3-core.cpp); 0 = the setting
+atomic_t<u32> g_camsx3_spurs_cap = 0;
+
 using spu_rdata_t = decltype(spu_thread::rdata);
 
 template <>
@@ -9344,7 +9347,8 @@ s64 spu_thread::get_ch_value(u32 ch)
 					return 0;
 				}();
 
-				const u32 spurs_cap = s_max_spurs_env ? s_max_spurs_env : +g_cfg.core.max_spurs_threads;
+				const u32 live_cap = g_camsx3_spurs_cap;
+				const u32 spurs_cap = live_cap ? live_cap : s_max_spurs_env ? s_max_spurs_env : +g_cfg.core.max_spurs_threads;
 
 				if (u32 max_threads = std::min<u32>(spurs_cap, group ? group->max_num : u32{umax}); group && group->max_run != max_threads)
 				{

@@ -617,9 +617,12 @@ extern atomic_t<bool> g_rsx_presenting_guest_frame;
 // cAmSX3 test switch: CAMSX3_CORE_SETS=70:ff:f0,f0:ff:f0 in driver_env.txt moves the running SPU, PPU and RSX
 // threads to the next set of cores (hex masks SPU:PPU:RSX) after every framerate line, so one fight compares them on
 // the same stage and at the same heat. Each line names the set the framerates after it ran on.
+// A fourth number limits how many SPURS threads run (1-6): ff:ff:ff:4.
+extern atomic_t<u32> g_camsx3_spurs_cap; // SPUThread.cpp
+
 static void camsx3_next_core_set() {
   struct core_set {
-    u64 spu, ppu, rsx;
+    u64 spu, ppu, rsx, spurs;
   };
 
   static const std::vector<core_set> s_sets = [] {
@@ -632,6 +635,7 @@ static void camsx3_next_core_set() {
       set.spu = std::strtoull(v, &end, 16);
       set.ppu = *end == ':' ? std::strtoull(end + 1, &end, 16) : 0;
       set.rsx = *end == ':' ? std::strtoull(end + 1, &end, 16) : 0;
+      set.spurs = *end == ':' ? std::strtoull(end + 1, &end, 16) : 0;
       out.push_back(set);
       v = *end == ',' ? end + 1 : nullptr;
     }
@@ -646,6 +650,7 @@ static void camsx3_next_core_set() {
   static usz s_next = 0;
   const core_set &set = s_sets[s_next++ % s_sets.size()];
   u32 moved = 0, failed = 0;
+  g_camsx3_spurs_cap = set.spurs <= 6 ? static_cast<u32>(set.spurs) : 0;
 
   for (const auto &entry : fs::dir("/proc/self/task")) {
     const int tid = std::atoi(entry.name.c_str());
@@ -676,9 +681,10 @@ static void camsx3_next_core_set() {
     (sched_setaffinity(tid, sizeof(cores), &cores) == 0 ? moved : failed)++;
   }
 
-  armsx3_android.warning("Core set: SPU 0x%x PPU 0x%x RSX 0x%x (%u threads moved, %u refused)", set.spu, set.ppu,
-                         set.rsx, moved, failed);
+  armsx3_android.warning("Core set: SPU 0x%x PPU 0x%x RSX 0x%x SPURS %u (%u threads moved, %u refused)", set.spu, set.ppu,
+                         set.rsx, set.spurs, moved, failed);
 }
+
 struct GraphicsFrame : GSFrameBase {
   mutable ANativeWindow *activeNativeWindow = nullptr;
   mutable int width = 0;
