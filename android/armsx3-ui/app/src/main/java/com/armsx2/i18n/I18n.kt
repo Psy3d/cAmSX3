@@ -928,6 +928,10 @@ val EN: Map<String, String> = mapOf(
     "scope.global" to "Global",
     "scope.game" to "Game",
     "settings.scope.label" to "Configuring",
+    "settings.toGlobal" to "Reset to Global",
+    "settings.toGlobal.count" to "Settings of its own",
+    "settings.toGlobal.none" to "This game follows Global",
+    "settings.toGlobal.ask" to "Every setting changed for this game goes back to what Global has, the GPU driver and All Core Settings too. Its controls, touch layout and patches stay.",
     // --- Audio tab ---
     "audio.header.description" to "Audio output for the emulated PS3. Volume and mute apply instantly; the rest reapply as you change them.",
     "audio.volume.label" to "Volume",

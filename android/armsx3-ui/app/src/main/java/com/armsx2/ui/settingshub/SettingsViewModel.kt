@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import com.armsx2.EmuState
 import com.armsx2.GameInfo
 import com.armsx2.config.ConfigStore
+import com.armsx2.config.CoreSettingOverrides
 import com.armsx2.config.Settings
 import com.armsx2.config.SettingsScope
 import com.armsx2.navigation.SettingsCategory
@@ -124,6 +125,35 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 // Global scope with a game live: re-apply the reset globals to the base layer.
                 running -> pushToRunningGame(runningKey, runningBefore)
             }
+        }
+    }
+
+    /** How many settings [game] holds itself instead of following global: the normal screens' and All
+     *  Core Settings'. */
+    fun ownSettingsCount(game: GameInfo): Int {
+        val serial = game.settingsKey ?: return 0
+        return (ConfigStore.loadOverrides(serial)?.length() ?: 0) + CoreSettingOverrides.count(SettingsScope.Game, serial)
+    }
+
+    /**
+     * Drop everything the shown game holds itself, on every tab and in All Core Settings, so it
+     * follows global again. Its controls, touch layout and patches live elsewhere and stay.
+     */
+    fun resetGameToGlobal() {
+        val serial = uiState.value.game?.settingsKey?.takeIf { it.isNotBlank() } ?: return
+        ConfigStore.clearOverrides(serial)
+        // replace, not clear: a dropped core edit is still in config.yml, and for a node no normal
+        // screen writes, nothing else would take it out.
+        CoreSettingOverrides.replace(SettingsScope.Game, serial, emptyMap())
+        settings.value = ConfigStore.resolveForGame(serial)
+        val running = MainActivityRuntime.nativeReady.value &&
+            MainActivityRuntime.eState.value != EmuState.STOPPED
+        runCatching {
+            // The whole push: the core defaults just written may be nodes the running game sets.
+            val runningKey = if (running) MainActivityRuntime.currentGame.value?.settingsKey else null
+            if (running) ConfigStore.resolveForGame(runningKey).applyTo()
+            ConfigStore.resolveForGame(serial)
+                .writeGameSettingsIni(ConfigStore.loadGlobal(), serial.takeIf { it != runningKey })
         }
     }
 

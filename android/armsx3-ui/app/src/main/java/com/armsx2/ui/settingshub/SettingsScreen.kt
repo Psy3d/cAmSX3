@@ -146,6 +146,7 @@ fun SettingsScreen(
         com.armsx2.runtime.MainActivityRuntime.launchGame(g.launchPath, g)
     }
     var showReset by remember { mutableStateOf(false) }
+    var showToGlobal by remember { mutableStateOf(false) }
     // Settings-search "jump to control": holds the resolved label of the target row while the
     // freshly-switched tab composes + lays out, then selects it (highlight + scroll into view).
     var pendingJump by remember { mutableStateOf<String?>(null) }
@@ -324,6 +325,11 @@ fun SettingsScreen(
                                     },
                                 )
                             }
+                            scopeGame?.takeIf { contentReady }?.let { g ->
+                                val shown = viewModel.settings.value
+                                val own = remember(g.settingsKey, shown, displayedCategory, showToGlobal) { viewModel.ownSettingsCount(g) }
+                                ToGlobalRow(own) { showToGlobal = true }
+                            }
                             if (contentReady) CategoryContent(displayedCategory, viewModel)
                         }
                     }
@@ -357,6 +363,21 @@ fun SettingsScreen(
         com.armsx2.ui.settings.RpcnAvatarPickerOverlay()
     }
 
+    if (showToGlobal) {
+        com.armsx2.ui.common.ConfirmOverlay(
+            title = str("settings.toGlobal"),
+            message = scopeGame?.title.orEmpty() + "\n" + str("settings.toGlobal.ask"),
+            confirmLabel = str("action.reset"),
+            destructive = true,
+            idPrefix = "settings-to-global",
+            onConfirm = {
+                viewModel.resetGameToGlobal()
+                showToGlobal = false
+            },
+            onDismiss = { showToGlobal = false },
+        )
+    }
+
     if (showReset) {
         // ConfirmOverlay, not AlertDialog: a Compose dialog is its own window and swallows
         // controller keys, so the old prompt could only be answered by touch.
@@ -381,6 +402,29 @@ fun SettingsScreen(
             },
             onDismiss = { showReset = false },
         )
+    }
+}
+
+/** Whether this game has settings of its own, and the way back to following global on every page at once. */
+@Composable
+private fun ToGlobalRow(own: Int, onReset: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 20.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            if (own == 0) str("settings.toGlobal.none") else "${str("settings.toGlobal.count")}: $own",
+            color = Color.White.copy(alpha = if (own == 0) 0.55f else 1f),
+            fontSize = 14.sp,
+            fontFamily = CamDisplay,
+            modifier = Modifier.weight(1f),
+        )
+        if (own > 0) {
+            com.armsx3.cabinet.CabChoice(
+                str("settings.toGlobal"), false, onReset,
+                Modifier.controllerFocusable("settings.toGlobal", onConfirm = onReset, ring = false),
+            )
+        }
     }
 }
 
