@@ -51,6 +51,9 @@ Controls (Xbox button names)
 - Tekken, Dragon Ball, Gundam and Taiko: the left stick works like the D-pad.
 - Two players: connect a second controller. In Dark Escape, Deadstorm and Sailor Zombie it
   becomes player 2's gun, with the same layout as player 1's.
+- Touch only, no controller: the on-screen sticks are off by default. The gun games aim with
+  them, so switch them on under Controls > On-screen controls.
+- The Tekkens ask for coins. For free play, switch it on in the game's TEST menu.
 - Settings → Arcade Controls lets you pick your own button for each action, per game.
 
 Extras
