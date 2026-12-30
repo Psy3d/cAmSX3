@@ -10,13 +10,15 @@ import java.io.File
  * Native the flip does wait, and the same word would slow the game to 20 fps. So the word follows the player's
  * Frame Limit at each start. Newer romset 3.0 programs have it inside: for those it is put back for PS3 Native.
  *
- * The patches are made by tools/camsx3/gen_szakb_patches.py, matched to the game's programs by hash.
+ * The patches are made by tools/arcade/gen_szakb_patches.py, matched to the game's programs by hash.
+ *
+ * From cAmSX3 by Psy3d (https://github.com/Psy3d/cAmSX3).
  */
 object SailorZombiePace {
     const val ID = "SZAKB0000"
-    const val QUEUES = "cAmSX3: idle SPUs sleep (job queues without busy waiting)"
-    const val PACE = "cAmSX3: the game's own 30 fps with Frame Limit Auto"
-    const val NATIVE = "cAmSX3: the game's own 30 fps with PS3 Native"
+    const val QUEUES = "Arcade: idle SPUs sleep (job queues without busy waiting)"
+    const val PACE = "Arcade: the game's own 30 fps with Frame Limit Auto"
+    const val NATIVE = "Arcade: the game's own 30 fps with PS3 Native"
 
     /** Programs as the game shipped: 2.0, and 3.0 before 2026-12-25. */
     val old = listOf(
@@ -38,7 +40,7 @@ object SailorZombiePace {
         "PPU-c7e731bc7f9ff9562d50dafab318f5f87b1242b5",
     )
 
-    private const val KEY = "camsx3.szakb.pace"
+    private const val KEY = "arcade.szakb.pace"
 
     private val LIMIT = Regex("(?m)^\\s+Frame limit:\\s*\"?([^\"\\r\\n]*?)\"?\\s*$")
 

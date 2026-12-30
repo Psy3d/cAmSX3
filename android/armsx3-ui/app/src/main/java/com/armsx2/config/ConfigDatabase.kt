@@ -418,6 +418,8 @@ object ConfigDatabase {
         // sm64coopdx (PS3 port): an online game, so it starts with the network on. The app keeps the
         // network off otherwise, and the lobby list would stay empty. A per-game choice still wins.
         "COOPDX001" to "Net:\n  Internet enabled: Connected\n",
+        // Super Smash Bros. Brawl (PS3 port): online too, so the network is on for it as well.
+        "BTSTPS301" to "Net:\n  Internet enabled: Connected\n",
 
         // Super Mario Sunshine (PS3 port): it has an MSAA setting of its own. Auto only follows what
         // the game asks for, so nothing changes until it is turned on in the game's menu. Its online
@@ -688,6 +690,11 @@ object ConfigDatabase {
         "NPUB30731" to "Core:\n  Accurate SPU Reservations: false\n",
         "BLES01603" to "Core:\n  Accurate SPU Reservations: false\n",
         "BLUS30973" to "Core:\n  Accurate SPU Reservations: false\n",
+        // Gran Turismo 5 (US, EU, Japan; the XL Edition has the same IDs): in a race its SPUs took the full memory
+        // lock about 250,000 times a second. Accurate SPU Reservations off took that to about 5,000 on the Odin 3 (12-27).
+        "BCUS98114" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BCES00569" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BCJS30001" to "Core:\n  Accurate SPU Reservations: false\n",
         // Skate 3 (US, EU, Japan): the same EA job manager. Accurate SPU Reservations off took its memory
         // locks from 690,000 to 270,000 per 10 s and it played "really smooth" on the Odin 3 (12-15).
         "BLUS30464" to "Core:\n  Accurate SPU Reservations: false\n",

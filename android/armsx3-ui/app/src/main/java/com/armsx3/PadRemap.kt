@@ -7,9 +7,11 @@ import java.io.File
  * Arcade Controls for cAm romset 3.0. Its games read the pad themselves, with fixed buttons, so the
  * core's usio files change nothing there. The player's choices are put on the pad instead: the button
  * they press is passed on as the button the game has built in. The buttons built in are the ones
- * cAmSX3 ships for romset 2.0, so without a choice next to nothing is changed.
+ * shipped for romset 2.0, so without a choice next to nothing is changed.
  *
  * Off (null) for romset 2.0 and every other game: those keep using usio_<ID>.yml.
+ *
+ * From cAmSX3 by Psy3d (https://github.com/Psy3d/cAmSX3).
  */
 object PadRemap {
     /** Per pad: keycode pressed -> keycodes the game gets. */

@@ -188,7 +188,9 @@ void VKGSRender::begin_render_pass(bool writes_depth_stencil)
 		const bool has_ds = m_fbo_images.size() > color_count;
 		const u32 attachment_count = color_count + (has_ds ? 1u : 0u);
 
-		if (color_count <= rsx::limits::color_buffers_count && m_fbo_images.size() == attachment_count)
+		// With a blank slot the attachments no longer sit at their slot number: begin_renderpass does the clears instead
+		if (color_count <= rsx::limits::color_buffers_count && m_fbo_images.size() == attachment_count &&
+			std::ranges::none_of(m_fbo_images, FN(x == nullptr)))
 		{
 			std::array<VkClearValue, rsx::limits::color_buffers_count + 1> values{};
 			std::array<vk::render_target*, rsx::limits::color_buffers_count> cleared{};
@@ -283,8 +285,7 @@ void VKGSRender::invalidate_render_pass()
 	std::vector<u8> input_attachments{};
 	if (m_ctx->program.fragment_program.ctrl & RSX_SHADER_CONTROL_PROGRAMMABLE_BLENDING)
 	{
-		input_attachments.resize(m_draw_buffers.size());
-		std::iota(input_attachments.begin(), input_attachments.end(), 0);
+		input_attachments = m_read_buffers;
 	}
 
 	if (const auto key = vk::get_renderpass_key(m_fbo_images, m_current_renderpass_key, input_attachments);
@@ -1418,7 +1419,7 @@ bool VKGSRender::bind_texture_env()
 
 		for (u32 i = 0; i < m_ctx->program.fragment_program.mrt_buffers_count; ++i)
 		{
-			auto viewable = static_cast<vk::viewable_image*>(m_fbo_images[i]);
+			auto viewable = static_cast<vk::viewable_image*>(m_fbo_images[m_read_buffers[i]]);
 			if (viewable->current_layout != VK_IMAGE_LAYOUT_GENERAL &&
 				viewable->current_layout != VK_IMAGE_LAYOUT_ATTACHMENT_FEEDBACK_LOOP_OPTIMAL_EXT)
 			{
@@ -1676,10 +1677,18 @@ void VKGSRender::emit_geometry(u32 sub_index)
 	RSX_PROF_SCOPE(cmdbuf);
 
 	// Faults are allowed during vertex upload. Ensure consistent CB state after uploads.
-	// Queries are spawned and closed outside render pass scope for consistency reasons.
-	if (m_current_command_buffer->flags & vk::command_buffer::cb_load_occluson_task)
+	// The slot is taken here, since that can end the open pass (a new query pool is reset outside one).
+	// The query itself begins further down, next to the draw. Ending a pass ends any open query with it
+	// (vk::end_renderpass), and the draw can still end one below, when it moves to another target: begun
+	// here, the query was closed before the draw and reported 0 pixels, and the game left the object out
+	// (Uncharted: Drake's Fortune, a piece of Drake's hair).
+	//
+	// Asks for the query rather than for cb_load_occluson_task alone: a query cut short by the end of a
+	// pass or of a command buffer carries on in the next draw, with a slot of its own.
+	u32 occlusion_id = umax;
+	if (m_occlusion_query_active && !(m_current_command_buffer->flags & vk::command_buffer::cb_has_open_query))
 	{
-		u32 occlusion_id = m_occlusion_query_manager->allocate_query(*m_current_command_buffer);
+		occlusion_id = m_occlusion_query_manager->allocate_query(*m_current_command_buffer);
 		if (occlusion_id == umax)
 		{
 			// Force flush
@@ -1701,10 +1710,18 @@ void VKGSRender::emit_geometry(u32 sub_index)
 			vk::is_renderpass_open(*m_current_command_buffer))
 		{
 			if (rsx::prof::enabled()) [[unlikely]] rsx::prof::g_rp_sites[0]++; vk::end_renderpass(*m_current_command_buffer);
-			emergency_query_cleanup(m_current_command_buffer);
 		}
 
-		// Begin query
+		m_current_command_buffer->flags &= ~vk::command_buffer::cb_load_occluson_task;
+	}
+
+	const auto begin_pending_query = [&]()
+	{
+		if (occlusion_id == umax)
+		{
+			return;
+		}
+
 		if (rsx::prof::enabled()) [[unlikely]] rsx::prof::note_pass_query();
 
 		m_occlusion_query_manager->begin_query(*m_current_command_buffer, occlusion_id);
@@ -1713,9 +1730,9 @@ void VKGSRender::emit_geometry(u32 sub_index)
 		data.indices.push_back(occlusion_id);
 		data.set_sync_command_buffer(m_current_command_buffer);
 
-		m_current_command_buffer->flags &= ~vk::command_buffer::cb_load_occluson_task;
 		m_current_command_buffer->flags |= (vk::command_buffer::cb_has_occlusion_task | vk::command_buffer::cb_has_open_query);
-	}
+		occlusion_id = umax;
+	};
 
 	VkDescriptorBufferViewEx persistent_buffer = m_persistent_attribute_storage ? *m_persistent_attribute_storage : *null_buffer_view;
 	VkDescriptorBufferViewEx volatile_buffer = m_volatile_attribute_storage ? *m_volatile_attribute_storage : *null_buffer_view;
@@ -1771,6 +1788,11 @@ void VKGSRender::emit_geometry(u32 sub_index)
 		// Subpass inter-draw dependency for input attachment reads. Preserves open renderpasses.
 		for (u32 i = 0; i < m_ctx->program.fragment_program.mrt_buffers_count; ++i)
 		{
+			if (!m_fbo_images[i])
+			{
+				continue;
+			}
+
 			vk::insert_image_memory_barrier(
 				*m_current_command_buffer,
 				m_fbo_images[i]->value,
@@ -1808,6 +1830,12 @@ void VKGSRender::emit_geometry(u32 sub_index)
 	{
 		update_draw_state();
 
+		if (vk::use_strict_query_scopes())
+		{
+			// Outside the pass, which ended above
+			begin_pending_query();
+		}
+
 		// Counted as a write whenever the test is on: the stencil write mask and ops are not
 		// looked at, so a pass is only ever kept from storing when nothing in it can write.
 		const auto* regs = REGS(m_ctx);
@@ -1825,6 +1853,9 @@ void VKGSRender::emit_geometry(u32 sub_index)
 			m_current_command_buffer->flags |= vk::command_buffer::cb_has_conditional_render;
 		}
 	}
+
+	// Nothing from here to the draw ends the pass
+	begin_pending_query();
 
 	// Bind the new set of descriptors for use with this draw call
 	m_ctx->stats.setup_time += m_profiler.duration();

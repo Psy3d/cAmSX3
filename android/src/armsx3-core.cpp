@@ -611,6 +611,9 @@ static bool armsx3_write_frame(const std::string &path) {
 // readings over the time between them, as the overlay does, for the second screen's FPS.
 static std::atomic<u64> g_presented_frames{0};
 
+// Whether the frame being presented is the game's own (RSXDisplayEngine.cpp)
+extern atomic_t<bool> g_rsx_presenting_guest_frame;
+
 struct GraphicsFrame : GSFrameBase {
   mutable ANativeWindow *activeNativeWindow = nullptr;
   mutable int width = 0;
@@ -773,7 +776,8 @@ struct GraphicsFrame : GSFrameBase {
     //
     // The range goes with the average because a title holding 60 and one averaging 60 by
     // alternating 50 and 70 are different problems, and for a rhythm game very different ones.
-    {
+    // Popups and overlays present the last picture again to animate: not the game's frames either.
+    if (g_rsx_presenting_guest_frame.observe()) {
       const u64 now = get_system_time();
 
       m_frames_since_log++;
@@ -1759,6 +1763,21 @@ static bool tryUnlockGame(const psf::registry &psf) {
 static void collectGamePaths(std::vector<std::string> &paths,
                              const std::string &rootDir) {
   std::error_code ec;
+
+  // Installed games are one folder per title with its PARAM.SFO at the top, so only those are
+  // looked at. Walking every file inside them took over 20 s on an SD card holding 150,000 of
+  // them, and the library scan waits for this.
+  if (const std::filesystem::path root(rootDir);
+      root.filename() == "game" && root.parent_path().filename() == "dev_hdd0") {
+    for (std::filesystem::directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec)) {
+      std::error_code sfo_ec;
+      if (std::filesystem::is_regular_file(it->path() / "PARAM.SFO", sfo_ec)) {
+        paths.push_back(it->path().string());
+      }
+    }
+    return;
+  }
+
   std::vector<std::filesystem::path> workList;
   workList.reserve(32);
   if (!std::filesystem::is_directory(rootDir)) {

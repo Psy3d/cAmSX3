@@ -1286,9 +1286,103 @@ PPU-5af0f0d7824157a0aace48f5d0b06f6efe02fe4e:
     Patch:
       - [ be32, 0x0032897c, 0x4e800020 ]
 
+# THE ELDER SCROLLS V: SKYRIM LEGENDARY EDITION (BLUS31202) -- freeze in busy interiors.
+#
+# The BSSPU*ShaderBatch tasks share a ring of five shader states. When a state fills up the PPU
+# chains a child to it: it adds one to the parent's child count (+0x24) and gives the child that
+# number as a ticket (+0x1cc). The child waits for the parent's shader, copies it, then stores its
+# ticket in the parent (+0x10). Before a reused state loads another shader, its task spins until the
+# stored ticket equals the child count (+0x20, 0x0909c in the effect batch).
+#
+# The ticket is a plain store, and the ring (0x010b1d94) skips states that are still busy. A child
+# that starts late can then be overtaken: the state is reused, its next child stores ticket 2, the
+# late one stores ticket 1 over it, and the wait for 2 never ends.
+#
+# This makes the ring wait for the next state in order, with the short sleep the game already uses
+# when all five are busy, so a state's next child cannot exist before the previous one is done.
+PPU-ce80647b91654477032788d990641cde6412a74f:
+  "ARMSX3 interior freeze fix":
+    Games:
+      "Skyrim":
+        BLUS31202: [ 01.00 ]
+    Author: "ARMSX3"
+    Notes: "For freezes when entering busy interiors, such as The Bee and Barb in Riften."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x010b1e2c, 0x4182ffdc ] # beq 0x010b1e08 (was 0x010b1dc4: skip to the next state)
+  "ARMSX3 draw list fix":
+    Games:
+      "Skyrim":
+        BLUS31202: [ 01.00 ]
+    Author: "ARMSX3"
+    Notes: "For crashes in places with a lot to draw, such as Northwatch Keep and Broken Oar Grotto."
+    Patch Version: 1.0
+    Patch:
+      # CullSceneGraph.elf, an SPU job, writes lists of draw commands for the PPU to read. When a 32 KB buffer
+      # is full it goes on in a new one, and the reader started that one with no shader: the draws left in the
+      # job's current request crashed (0x006f9338, reading 0). The reader now remembers the shader of each list.
+      # The sixth buffer, the spare one, also gets memory of its own; the game reserved room for five.
+      - [ calloc, 0x0075b99c, 0x0000000c ] # the reader begins
+      - [ be32, 0x00000000, 0x3cc00177 ] # lis r6,0x177
+      - [ be32, 0x00000000, 0x9086b6d0 ] # stw r4,-0x4930(r6): the list being read
+      - [ be32, 0x00000000, 0x3be00000 ] # li r31,0
+      - [ be32, 0x00000000, 0x3bc00000 ] # li r30,0: no shader
+      - [ be32, 0x00000000, 0x80e30000 ] # lwz r7,0(r3): the first command
+      - [ be32, 0x00000000, 0x2c070001 ] # cmpwi r7,1
+      - [ be32, 0x00000000, 0x41820018 ] # beq return: it sets the shader itself
+      - [ be32, 0x00000000, 0x80e40058 ] # lwz r7,0x58(r4): the shader this list ended with last time
+      - [ be32, 0x00000000, 0x2c070000 ] # cmpwi r7,0
+      - [ be32, 0x00000000, 0x4182000c ] # beq return
+      - [ be32, 0x00000000, 0x60fe0000 ] # mr r30,r7
+      - [ be32, 0x00000000, 0x83fe0160 ] # lwz r31,0x160(r30)
+      - [ be32, 0x0075b9a0, 0x7fa5e014 ] # addc r29,r5,r28: end = length + start
+      - [ be32, 0x0075b9a4, 0x60000000 ] # nop (done above)
+      - [ calloc, 0x0075bb84, 0x00000006 ] # the reader ends
+      - [ be32, 0x00000000, 0x3cc00177 ] # lis r6,0x177
+      - [ be32, 0x00000000, 0x80e6b6d0 ] # lwz r7,-0x4930(r6)
+      - [ be32, 0x00000000, 0x2c1e0000 ] # cmpwi r30,0
+      - [ be32, 0x00000000, 0x41820008 ] # beq return: nothing to remember
+      - [ be32, 0x00000000, 0x93c70058 ] # stw r30,0x58(r7): remember the shader
+      - [ be32, 0x00000000, 0x382100a0 ] # addi r1,r1,0xa0 (was here)
+      - [ be32, 0x0075be0c, 0x63c40000 ] # mr r4,r30: hand the reader its list (r5 still has the length)
+      - [ be32, 0x0075be20, 0x63c40000 ] # mr r4,r30
+      - [ be32, 0x0075bf8c, 0x63a40000 ] # mr r4,r29
+      - [ be32, 0x0075bfa0, 0x63a40000 ] # mr r4,r29
+      - [ be32, 0x0075c19c, 0x63640000 ] # mr r4,r27
+      - [ be32, 0x0075c1b0, 0x63640000 ] # mr r4,r27
+      - [ be32, 0x0075c3d4, 0x3c800003 ] # lis r4,3: room for all six buffers (0x31800, was 0x29800)
+      - [ be32, 0x0075c3dc, 0x60841800 ] # ori r4,r4,0x1800
+  "ARMSX3 red main menu fix":
+    Games:
+      "Skyrim":
+        BLUS31202: [ 01.00 ]
+    Author: "ARMSX3"
+    Notes: "The main menu keeps its real colours instead of turning red or dark."
+    Patch Version: 1.0
+    Patch:
+      # The menu can start before the game's data is loaded. The default colours (0x0183aacc) are then still the
+      # record's number, 0x000ff9db, and the menu used it as an address: that is program code, so the picture was
+      # tinted with garbage. Every frame copies the colours here; now they are looked up again until they are real.
+      - [ calloc, 0x0067d010, 0x0000000e ]
+      - [ be32, 0x00000000, 0x807f0090 ] # lwz r3,0x90(r31): the colours to use (was here)
+      - [ be32, 0x00000000, 0x5464463e ] # srwi r4,r3,24
+      - [ be32, 0x00000000, 0x2c040000 ] # cmpwi r4,0
+      - [ be32, 0x00000000, 0x4082002c ] # bne return: an address, all is well
+      - [ be32, 0x00000000, 0x2c030000 ] # cmpwi r3,0
+      - [ be32, 0x00000000, 0x41820024 ] # beq return: none set
+      - [ be32, 0x00000000, 0x3c800184 ] # lis r4,0x184
+      - [ be32, 0x00000000, 0x8084aacc ] # lwz r4,-0x5534(r4): the default colours, looked up again
+      - [ be32, 0x00000000, 0x38600000 ] # li r3,0: neutral colours for now
+      - [ be32, 0x00000000, 0x5485463e ] # srwi r5,r4,24
+      - [ be32, 0x00000000, 0x2c050000 ] # cmpwi r5,0
+      - [ be32, 0x00000000, 0x4182000c ] # beq return: still a record number
+      - [ be32, 0x00000000, 0x38640010 ] # addi r3,r4,0x10
+      - [ be32, 0x00000000, 0x907f0090 ] # stw r3,0x90(r31): the real ones, kept
+
+# From cAmSX3 by Psy3d (https://github.com/Psy3d/cAmSX3).
 # --- cAm romset 3.0 (gen_romset3_patches.py) ---
 PPU-0a2f16b80db7689cf2b91470134bece46fc91028:
-  "cAmSX3: L3 = Coin, Back = TEST (romset 3.0)":
+  "Arcade: L3 = Coin, Back = TEST (romset 3.0)":
     Games:
       "Tekken 6":
         T6AR00000: [ All ]
@@ -1303,7 +1397,7 @@ PPU-0a2f16b80db7689cf2b91470134bece46fc91028:
       - [ be16, 0x006fa8e6, 0x0100 ]
 
 PPU-0b25292db82fa4934ea211b6f16777a08a8874c8:
-  "cAmSX3: L3 = Coin, Back = TEST (romset 3.0)":
+  "Arcade: L3 = Coin, Back = TEST (romset 3.0)":
     Games:
       "Tekken 6":
         T6AR00000: [ All ]
@@ -1313,7 +1407,7 @@ PPU-0b25292db82fa4934ea211b6f16777a08a8874c8:
     Patch:
       - [ be16, 0x001de85a, 0x0100 ]
       - [ be16, 0x001de8c0, 0x0000 ]
-  "cAmSX3: leaving TEST restarts the game (romset 3.0)":
+  "Arcade: leaving TEST restarts the game (romset 3.0)":
     Games:
       "Tekken 6":
         T6AR00000: [ All ]
@@ -1356,7 +1450,7 @@ PPU-0b25292db82fa4934ea211b6f16777a08a8874c8:
       - [ byte, 0x001de911, 0x00 ]
 
 PPU-3ca3dba00961439b05bd52a4c8d41bdff783ba0e:
-  "cAmSX3: L3 = Coin, Back = TEST (romset 3.0)":
+  "Arcade: L3 = Coin, Back = TEST (romset 3.0)":
     Games:
       "Tekken 6 Bloodline Rebellion":
         T6BR00000: [ All ]
@@ -1371,7 +1465,7 @@ PPU-3ca3dba00961439b05bd52a4c8d41bdff783ba0e:
       - [ be16, 0x006b8fe6, 0x0100 ]
 
 PPU-243d55fa74b61045ab77584a55329f7236f57790:
-  "cAmSX3: L3 = Coin, Back = TEST (romset 3.0)":
+  "Arcade: L3 = Coin, Back = TEST (romset 3.0)":
     Games:
       "Tekken 6 Bloodline Rebellion":
         T6BR00000: [ All ]
@@ -1381,7 +1475,7 @@ PPU-243d55fa74b61045ab77584a55329f7236f57790:
     Patch:
       - [ be16, 0x0020c15a, 0x0100 ]
       - [ be16, 0x0020c1c0, 0x0000 ]
-  "cAmSX3: leaving TEST restarts the game (romset 3.0)":
+  "Arcade: leaving TEST restarts the game (romset 3.0)":
     Games:
       "Tekken 6 Bloodline Rebellion":
         T6BR00000: [ All ]
@@ -1424,7 +1518,7 @@ PPU-243d55fa74b61045ab77584a55329f7236f57790:
       - [ byte, 0x0020c211, 0x00 ]
 
 PPU-c83cd614439bcf49c4b2da5eab236de9ce2bba4c:
-  "cAmSX3: L3 = Coin, Back = TEST (romset 3.0)":
+  "Arcade: L3 = Coin, Back = TEST (romset 3.0)":
     Games:
       "Tekken Tag Tournament 2":
         TTT2A0000: [ All ]
@@ -1436,7 +1530,7 @@ PPU-c83cd614439bcf49c4b2da5eab236de9ce2bba4c:
       - [ be16, 0x01009c3e, 0x0100 ]
 
 PPU-9e631a703acbba371a3c4639d71086bd9cb7fb82:
-  "cAmSX3: L3 = Coin, Back = TEST (romset 3.0)":
+  "Arcade: L3 = Coin, Back = TEST (romset 3.0)":
     Games:
       "Tekken Tag Tournament 2 Unlimited":
         TTT2U0000: [ All ]
@@ -1451,7 +1545,7 @@ PPU-9e631a703acbba371a3c4639d71086bd9cb7fb82:
 # --- Sailor Zombie (gen_szakb_patches.py) ---
 # 2.0 EBOOT
 PPU-c96ab67147fe37d736bc1c08b11f2a5cdd37bb5a:
-  "cAmSX3: idle SPUs sleep (job queues without busy waiting)":
+  "Arcade: idle SPUs sleep (job queues without busy waiting)":
     Games:
       "Sailor Zombie":
         SZAKB0000: [ All ]
@@ -1463,7 +1557,7 @@ PPU-c96ab67147fe37d736bc1c08b11f2a5cdd37bb5a:
       - [ be32, 0x00018e3c, 0x38800000 ]
       - [ be32, 0x0004c85c, 0x38800000 ]
       - [ be32, 0x0004cd94, 0x38800000 ]
-  "cAmSX3: the game's own 30 fps with Frame Limit Auto":
+  "Arcade: the game's own 30 fps with Frame Limit Auto":
     Games:
       "Sailor Zombie":
         SZAKB0000: [ All ]
@@ -1475,7 +1569,7 @@ PPU-c96ab67147fe37d736bc1c08b11f2a5cdd37bb5a:
 
 # 2.0 EBOOT_CrosshairHoldHack
 PPU-e580c9109fa424baba6c92c2fcba0d364ee1fcde:
-  "cAmSX3: idle SPUs sleep (job queues without busy waiting)":
+  "Arcade: idle SPUs sleep (job queues without busy waiting)":
     Games:
       "Sailor Zombie":
         SZAKB0000: [ All ]
@@ -1487,7 +1581,7 @@ PPU-e580c9109fa424baba6c92c2fcba0d364ee1fcde:
       - [ be32, 0x00018e3c, 0x38800000 ]
       - [ be32, 0x0004c85c, 0x38800000 ]
       - [ be32, 0x0004cd94, 0x38800000 ]
-  "cAmSX3: the game's own 30 fps with Frame Limit Auto":
+  "Arcade: the game's own 30 fps with Frame Limit Auto":
     Games:
       "Sailor Zombie":
         SZAKB0000: [ All ]
@@ -1499,7 +1593,7 @@ PPU-e580c9109fa424baba6c92c2fcba0d364ee1fcde:
 
 # 3.0 EBOOT, before 2026-12-25
 PPU-6430e85aa719a293fdac47a8fbcb38ed878d961b:
-  "cAmSX3: idle SPUs sleep (job queues without busy waiting)":
+  "Arcade: idle SPUs sleep (job queues without busy waiting)":
     Games:
       "Sailor Zombie":
         SZAKB0000: [ All ]
@@ -1511,7 +1605,7 @@ PPU-6430e85aa719a293fdac47a8fbcb38ed878d961b:
       - [ be32, 0x00018e3c, 0x38800000 ]
       - [ be32, 0x0004c85c, 0x38800000 ]
       - [ be32, 0x0004cd94, 0x38800000 ]
-  "cAmSX3: the game's own 30 fps with Frame Limit Auto":
+  "Arcade: the game's own 30 fps with Frame Limit Auto":
     Games:
       "Sailor Zombie":
         SZAKB0000: [ All ]
@@ -1523,7 +1617,7 @@ PPU-6430e85aa719a293fdac47a8fbcb38ed878d961b:
 
 # 3.0 EBOOT_1P_Mouse_2P_Pad, before 2026-12-25
 PPU-af53d92c66b78a7819a5c67d664be5fa6deb3cc7:
-  "cAmSX3: idle SPUs sleep (job queues without busy waiting)":
+  "Arcade: idle SPUs sleep (job queues without busy waiting)":
     Games:
       "Sailor Zombie":
         SZAKB0000: [ All ]
@@ -1535,7 +1629,7 @@ PPU-af53d92c66b78a7819a5c67d664be5fa6deb3cc7:
       - [ be32, 0x00018e3c, 0x38800000 ]
       - [ be32, 0x0004c85c, 0x38800000 ]
       - [ be32, 0x0004cd94, 0x38800000 ]
-  "cAmSX3: the game's own 30 fps with Frame Limit Auto":
+  "Arcade: the game's own 30 fps with Frame Limit Auto":
     Games:
       "Sailor Zombie":
         SZAKB0000: [ All ]
@@ -1547,7 +1641,7 @@ PPU-af53d92c66b78a7819a5c67d664be5fa6deb3cc7:
 
 # 3.0 EBOOT_2P_2Pads, before 2026-12-25
 PPU-b0754e4d6eb34d3b09504e1e90355e7dd0859e9c:
-  "cAmSX3: idle SPUs sleep (job queues without busy waiting)":
+  "Arcade: idle SPUs sleep (job queues without busy waiting)":
     Games:
       "Sailor Zombie":
         SZAKB0000: [ All ]
@@ -1559,7 +1653,7 @@ PPU-b0754e4d6eb34d3b09504e1e90355e7dd0859e9c:
       - [ be32, 0x00018e3c, 0x38800000 ]
       - [ be32, 0x0004c85c, 0x38800000 ]
       - [ be32, 0x0004cd94, 0x38800000 ]
-  "cAmSX3: the game's own 30 fps with Frame Limit Auto":
+  "Arcade: the game's own 30 fps with Frame Limit Auto":
     Games:
       "Sailor Zombie":
         SZAKB0000: [ All ]
@@ -1571,7 +1665,7 @@ PPU-b0754e4d6eb34d3b09504e1e90355e7dd0859e9c:
 
 # 3.0 EBOOT_2P_Mouse, before 2026-12-25
 PPU-739736da6156a7f702795ab860fc782f06b4bfae:
-  "cAmSX3: idle SPUs sleep (job queues without busy waiting)":
+  "Arcade: idle SPUs sleep (job queues without busy waiting)":
     Games:
       "Sailor Zombie":
         SZAKB0000: [ All ]
@@ -1583,7 +1677,7 @@ PPU-739736da6156a7f702795ab860fc782f06b4bfae:
       - [ be32, 0x00018e3c, 0x38800000 ]
       - [ be32, 0x0004c85c, 0x38800000 ]
       - [ be32, 0x0004cd94, 0x38800000 ]
-  "cAmSX3: the game's own 30 fps with Frame Limit Auto":
+  "Arcade: the game's own 30 fps with Frame Limit Auto":
     Games:
       "Sailor Zombie":
         SZAKB0000: [ All ]
@@ -1595,7 +1689,7 @@ PPU-739736da6156a7f702795ab860fc782f06b4bfae:
 
 # 3.0 EBOOT_NoCrosshairResetHack, before 2026-12-25
 PPU-f408ade54655854ea1da7ccc78708543bfcfa139:
-  "cAmSX3: idle SPUs sleep (job queues without busy waiting)":
+  "Arcade: idle SPUs sleep (job queues without busy waiting)":
     Games:
       "Sailor Zombie":
         SZAKB0000: [ All ]
@@ -1607,7 +1701,7 @@ PPU-f408ade54655854ea1da7ccc78708543bfcfa139:
       - [ be32, 0x00018e3c, 0x38800000 ]
       - [ be32, 0x0004c85c, 0x38800000 ]
       - [ be32, 0x0004cd94, 0x38800000 ]
-  "cAmSX3: the game's own 30 fps with Frame Limit Auto":
+  "Arcade: the game's own 30 fps with Frame Limit Auto":
     Games:
       "Sailor Zombie":
         SZAKB0000: [ All ]
@@ -1619,7 +1713,7 @@ PPU-f408ade54655854ea1da7ccc78708543bfcfa139:
 
 # 3.0 EBOOT
 PPU-9c9c39c7393fc42af35ab2b6a5aa0952da00d327:
-  "cAmSX3: the game's own 30 fps with PS3 Native":
+  "Arcade: the game's own 30 fps with PS3 Native":
     Games:
       "Sailor Zombie":
         SZAKB0000: [ All ]
@@ -1631,7 +1725,7 @@ PPU-9c9c39c7393fc42af35ab2b6a5aa0952da00d327:
 
 # 3.0 EBOOT_1P_Mouse_2P_Pad
 PPU-1f40d543cdd3257dfd537f828646c0a850259aea:
-  "cAmSX3: the game's own 30 fps with PS3 Native":
+  "Arcade: the game's own 30 fps with PS3 Native":
     Games:
       "Sailor Zombie":
         SZAKB0000: [ All ]
@@ -1643,7 +1737,7 @@ PPU-1f40d543cdd3257dfd537f828646c0a850259aea:
 
 # 3.0 EBOOT_2P_2Pads
 PPU-3a06abcc6f4cf99f1c9b63007daa6e04325152a1:
-  "cAmSX3: the game's own 30 fps with PS3 Native":
+  "Arcade: the game's own 30 fps with PS3 Native":
     Games:
       "Sailor Zombie":
         SZAKB0000: [ All ]
@@ -1655,7 +1749,7 @@ PPU-3a06abcc6f4cf99f1c9b63007daa6e04325152a1:
 
 # 3.0 EBOOT_2P_Mouse
 PPU-e11a0f4455f926e95ab3efc69d2facdd84471f6b:
-  "cAmSX3: the game's own 30 fps with PS3 Native":
+  "Arcade: the game's own 30 fps with PS3 Native":
     Games:
       "Sailor Zombie":
         SZAKB0000: [ All ]
@@ -1667,7 +1761,7 @@ PPU-e11a0f4455f926e95ab3efc69d2facdd84471f6b:
 
 # 3.0 EBOOT_NoCrosshairResetHack
 PPU-c7e731bc7f9ff9562d50dafab318f5f87b1242b5:
-  "cAmSX3: the game's own 30 fps with PS3 Native":
+  "Arcade: the game's own 30 fps with PS3 Native":
     Games:
       "Sailor Zombie":
         SZAKB0000: [ All ]

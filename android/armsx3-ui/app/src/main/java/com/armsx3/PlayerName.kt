@@ -326,6 +326,7 @@ object PlayerName {
         labels.keys.retainAll(shown.keys)
         labels.putAll(shown)
     }
+
     /**
      * Sets [newName] as [game]'s card name. Off the main thread. The game file is only read.
      * Returns the name as it will show, or the error.

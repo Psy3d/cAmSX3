@@ -705,6 +705,8 @@ namespace armsx3::bridge::title_config
 
 		// sm64coopdx port: an online game, so the network is on for it.
 		{"COOPDX001", "Net:\n  Internet enabled: Connected\n"},
+		// Super Smash Bros. Brawl port: online too.
+		{"BTSTPS301", "Net:\n  Internet enabled: Connected\n"},
 
 		// Super Mario Sunshine port: MSAA follows the game's own setting, and its online games need the network.
 		{"SMSPS3001", "Video:\n  MSAA: Auto\nNet:\n  Internet enabled: Connected\n"},
@@ -912,6 +914,10 @@ namespace armsx3::bridge::title_config
 		{"NPUB30731", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"BLES01603", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"BLUS30973", "Core:\n  Accurate SPU Reservations: false\n"},
+		// Gran Turismo 5 (US, EU, Japan): accurate reservations off, 250,000 full memory locks a second to 5,000.
+		{"BCUS98114", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BCES00569", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BCJS30001", "Core:\n  Accurate SPU Reservations: false\n"},
 		// Skate 3 (US, EU, Japan): same EA job manager; accurate reservations off played really smooth.
 		{"BLUS30464", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"BLJM60437", "Core:\n  Accurate SPU Reservations: false\n"},
