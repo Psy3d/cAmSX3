@@ -1784,13 +1784,14 @@ namespace rsx
 #ifdef __ANDROID__
 	// cAmSX3: how long the RSX thread stays hot in one wait (empty FIFO here, semaphore in nv406e.cpp) before it
 	// sleeps in 50 us steps. Upstream's 1 ms is up to 6 % of a 60 fps frame for every single wait, and on Oryon
-	// the armed WFE does not park, so that time is a real spin. CAMSX3_FIFO_HOT_US=1000 brings it back.
+	// the armed WFE does not park, so that time is a real spin. 200 us saved nothing in T6BR (Odin 3, 12-30), so 1000
+	// stays the default; CAMSX3_FIFO_HOT_US=200 tries the short one.
 	u64 idle_hot_window_us()
 	{
 		static const u64 s_window = []() -> u64
 		{
 			const char* v = std::getenv("CAMSX3_FIFO_HOT_US");
-			const u64 us = v && *v ? std::clamp<u64>(std::strtoul(v, nullptr, 10), 30, 1000) : 200;
+			const u64 us = v && *v ? std::clamp<u64>(std::strtoul(v, nullptr, 10), 30, 1000) : 1000;
 			rsx_log.notice("RSX waits stay hot for %u us", us);
 			return us;
 		}();

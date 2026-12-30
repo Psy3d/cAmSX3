@@ -94,13 +94,15 @@ namespace rsx
 		usz alloc(usz size)
 		{
 			const usz alloc_size = utils::align(size, Alignment);
-			const usz aligned_put_pos = utils::align(m_put_pos, Alignment);
 
 			if (!can_alloc<Alignment>(size) && !grow(alloc_size))
 			{
 				fmt::throw_exception("[%s] Working buffer not big enough, buffer_length=%d requested=%d guard=%d",
 					m_name, m_size, size, m_min_guard_size);
 			}
+
+			// Read after grow(): a new heap starts at 0, the old position would waste everything before it
+			const usz aligned_put_pos = utils::align(m_put_pos, Alignment);
 
 			const usz alloc_end = aligned_put_pos + alloc_size;
 			if (alloc_end < m_size)

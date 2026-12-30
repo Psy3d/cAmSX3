@@ -2045,6 +2045,24 @@ bool VKGSRender::resolve_sampler_state(rsx::flags32_t& invalidated_programs)
 		s_upload_ring_reclaim_frame = vk::get_current_frame_id();
 		flush_command_queue(true);
 	}
+#elif defined(__ANDROID__)
+	// cAmSX3: a full upload ring at its 256 MiB ceiling can only swap mid-upload, because reclaiming is refused there.
+	// T6BR's load into a fight uploads ~255 MiB a frame: every frame swapped in another 256 MiB ring while the last
+	// three were still in flight, which ran into the 2 GiB cap and ended the RSX thread (RG 477V, 2 of 2 starts).
+	// Here nothing of this draw is recorded yet, so wait for the GPU and use the same ring again.
+	if (m_texture_upload_buffer_ring_info.size() >= 256 * 0x100000 && m_texture_upload_buffer_ring_info.needs_room(48 * 0x100000)) [[unlikely]]
+	{
+		flush_command_queue(true);
+
+		// Everything submitted has completed, this frame's own uploads included, so the whole ring is free
+		m_texture_upload_buffer_ring_info.reset_allocation_stats();
+
+		static u32 s_reclaims = 0;
+		if (s_reclaims++ < 20 || !(s_reclaims % 100))
+		{
+			rsx_log.notice("[texture upload buffer] Full at its ceiling, waited for the GPU and reused it (%u times).", s_reclaims);
+		}
+	}
 #endif
 
 	invalidated_programs = load_texture_env();

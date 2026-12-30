@@ -107,7 +107,7 @@ namespace vk
 		// Properties
 		bool is_dirty() const;
 		bool has_shadow() const { return !!shadow; }
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__ANDROID__)
 		// True when size bytes would only fit by growing or swapping the heap
 		bool needs_room(usz size) const { return !can_alloc<256>(size); }
 #endif

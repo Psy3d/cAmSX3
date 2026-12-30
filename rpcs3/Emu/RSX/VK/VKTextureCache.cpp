@@ -1602,6 +1602,36 @@ namespace vk
 			}
 		}
 
+		if (rsx::prof::enabled()) [[unlikely]]
+		{
+			// Names the textures that are sent again and again within one frame (RSX thread only)
+			static u64 s_frame = 0, s_bytes = 0;
+			static u32 s_reports = 0;
+			static std::unordered_map<u32, std::pair<u32, u32>> s_seen; // address -> uploads, bytes each
+
+			if (const u64 frame = vk::get_current_frame_id(); frame != s_frame)
+			{
+				if (s_bytes >= 48 * 0x100000 && s_reports++ < 40)
+				{
+					std::vector<std::pair<u32, std::pair<u32, u32>>> top(s_seen.begin(), s_seen.end());
+					std::sort(top.begin(), top.end(), [](const auto& a, const auto& b) { return u64{a.second.first} * a.second.second > u64{b.second.first} * b.second.second; });
+					std::string text;
+					for (usz i = 0; i < std::min<usz>(top.size(), 6); i++)
+						fmt::append(text, " 0x%x: %u x %uK,", top[i].first, top[i].second.first, top[i].second.second / 1024);
+					rsx_log.notice("Texture uploads in one frame: %uM, %u addresses, most:%s", s_bytes / 0x100000, ::size32(top), text);
+				}
+
+				s_frame = frame;
+				s_bytes = 0;
+				s_seen.clear();
+			}
+
+			auto& e = s_seen[rsx_range.start];
+			e.first++;
+			e.second = rsx_range.length();
+			s_bytes += rsx_range.length();
+		}
+
 		const u16 layer_count = (type == rsx::texture_dimension_extended::texture_dimension_cubemap) ? 6 : 1;
 		vk::upload_image(cmd, image, *p_subresource_layout, gcm_format, input_swizzled, layer_count, image->aspect(),
 			*m_texture_upload_heap, heap_align, upload_command_flags);
