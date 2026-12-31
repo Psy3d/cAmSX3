@@ -707,7 +707,7 @@ private fun HintBar(hasGame: Boolean, scanning: Boolean, autoFireId: String? = n
             Hint("Back", "Auto Fire", accent = CamRed, value = if (on) "ON" else "OFF", valueOn = on) { CabinetState.toggleAutoFire() }
         }
         // DBZ / Gundam: Back opens the card name editor (com.armsx3.PlayerName).
-        if (cardName) Hint("Back", "Card name", accent = CamRed) { CabinetState.editPlayerName() }
+        if (cardName) Hint("Back", "Set card name", accent = CamRed) { CabinetState.editPlayerName() }
     }
 }
 

@@ -62,7 +62,7 @@ What the home screen calls each game ("Arcade Gun") lives in `CamGames` (Cabinet
   `response_seek` crashed Dark Escape at boot).
 - `Rpcs3Bridge.kt` is the boot and shutdown bridge into the core. `boot()` calls the ArcadePack hooks.
 - `PlayerName.kt` + `cabinet/PlayerNameDialog.kt`: the built-in card's player name for DBZ and Gundam (Select on
-  the cabinet, or tap "Back Card name"). It does on the device what our PC tool `CHANGE_PLAYER_NAME\set_player_name.py`
+  the cabinet, or tap "Back Set card name"). It does on the device what our PC tool `CHANGE_PLAYER_NAME\set_player_name.py`
   does. It needs the card build of the game file (DBZ `USRDIR/26.01/game.self`, Gundam
   `USRDIR/GEF/patch_21_02/GAME.SELF`) and refuses anything else (MD5 with the name region zeroed).
   - Since 0.0.3 (ARMSX3 1.8.2's version): the recipes are in `assets/arcade/card_names.json`, offsets and

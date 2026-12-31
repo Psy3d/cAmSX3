@@ -177,6 +177,15 @@ class CabinetShots {
         shot("home-gundam-jp") { Home("EXVSFB000") }
     }
 
+    /** A fresh install: Auto Fire is off in every gun game until the player turns it on (Az). */
+    @Test
+    fun autoFireStartsOff() {
+        for (id in listOf("DE4D00000", "DPSE00000", "SZAKB0000", "RZST00000")) {
+            org.junit.Assert.assertTrue(id, com.armsx3.AutoFire.supports(id))
+            org.junit.Assert.assertFalse(id, com.armsx3.AutoFire.enabled(id))
+        }
+    }
+
     @Test
     fun remapped() {
         com.armsx3.ArcadeControls.set("RZST00000", "pedal", "Cross")
