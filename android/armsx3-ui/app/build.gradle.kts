@@ -35,7 +35,7 @@ android {
         // agree -- an APK that installs below its core's target is a dlopen failure at boot.
         minSdk = (project.findProperty("armsx3.minSdk") as String?)?.toInt() ?: 33
         targetSdk = 37
-        // cAmSX3 0.0.5 (2026-12-30), on ARMSX3 1.10.4 (versionCode 142).
+        // cAmSX3 0.0.5, on ARMSX3 1.10.5 (versionCode 143).
         versionCode = 5
         versionName = "0.0.5"
 

@@ -346,6 +346,15 @@ object Ps3PatchRepo {
     }
 
     private val BUNDLED = listOf(
+        // BAYONETTA, BLUS30367 -- ours. The cape and the hair ribbon jumped for single frames: the game
+        // drew them while their physics was still being worked out. See canary_patches.yml.
+        Bundled(
+            hash = "PPU-fdb78afab78aa27d81cb93e35e4bc73158f25d95",
+            name = "Cape Flicker Fix",
+            serial = "BLUS30367",
+            appVersion = "All",
+            sinceRevision = 42,
+        ),
         // BLITZ: THE LEAGUE II, BLUS30203 -- ours. Its three raw SPUs park themselves when a loop
         // counter reaches a limit, which here runs out mid-load, and nothing restarts them; the
         // patch makes each loop skip the count, as it does when there is no limit. Two programs,
@@ -1157,9 +1166,10 @@ object Ps3PatchRepo {
      * install re-imports and enables the new ones. Not a timestamp: it has to be
      * something a diff of this file makes obvious.
      */
-    // 41, one past ARMSX3's 40: cAmSX3 0.0.4 went out as 38 with its arcade patches under other names, so an
-    // update has to take everything that came in since, whatever number upstream gave it.
-    private const val BUNDLED_REVISION = 41
+    // One past ARMSX3's 41: cAmSX3 0.0.4 went out as 38 with its arcade patches under other names, so an
+    // update has to take everything that came in since, whatever number upstream gave it. The 0.0.5 test
+    // builds already used 41, so what ARMSX3 added as 41 is 42 here.
+    private const val BUNDLED_REVISION = 42
 
     private const val PREFS_NAME = "ARMSX2"
     private const val KEY_BUNDLED_REVISION = "ps3_bundled_patch_revision"
