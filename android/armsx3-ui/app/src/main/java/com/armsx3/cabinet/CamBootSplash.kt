@@ -45,7 +45,7 @@ import kotlinx.coroutines.launch
 private val Chrome = Color(0xFF0A0A0B)
 
 /**
- * The menu's LED panel (see LED_WALL) with a red glow in place of game art, as on the app icon.
+ * An LED panel with a red glow in place of game art, as on the app icon.
  * `front` lights it from left to right behind a slanted edge; `sweep` is the glint.
  */
 private const val SPLASH_WALL = """

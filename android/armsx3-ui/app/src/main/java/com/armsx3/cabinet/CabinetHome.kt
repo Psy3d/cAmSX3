@@ -418,47 +418,27 @@ internal fun CabinetScreen(
     last[0] = index
     last[2] = section.ordinal
     val dir = last[1]
-    // How far a swiping finger has the rack pulled; the title area and the rack share it.
+    // How far a swiping finger has the rack pulled.
     val pull = remember { androidx.compose.animation.core.Animatable(0f) }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(Ink)) {
-        val h = maxHeight
-        // 4:3-ish screens (640x480 dp): a two-row header, a smaller title and lower blades.
-        val compact = maxWidth / maxHeight < 1.6f
-        LedWall(selected, dir, header = if (compact) 0.20f else 0.13f, section.lean, Modifier.fillMaxSize())
-        Column(Modifier.fillMaxSize()) {
-            if (compact) TopBarCompact(section, sections) else TopBar(section, sections)
-            Box(
-                Modifier.fillMaxWidth().weight(1f)
-                    .swipeGames(index, games.size, pull, CabinetState::swipeTo)
-                    .padding(horizontal = 28.dp).tap { selected?.let(CabinetState::play) },
-                contentAlignment = Alignment.BottomStart,
-            ) {
-                if (selected != null) {
-                    StageTitle(selected, index, games.size, dir, compact, section.lean, Modifier.fillMaxWidth(if (compact) 0.92f else 0.74f))
-                } else {
-                    EmptyCabinet(scanning = scanning || !initialized)
-                }
-            }
-            Spacer(Modifier.height(if (compact) 10.dp else 12.dp))
-            Blades(
-                section = section,
-                games = games,
-                selectedIndex = index,
-                height = h * (if (compact) 0.25f else 0.31f),
-                pull = pull,
-                onSwipe = CabinetState::swipeTo,
-                onTap = { i -> if (i == index) games.getOrNull(i)?.let(CabinetState::play) else CabinetState.select(i) },
-                onLongPress = { i -> games.getOrNull(i)?.let(onOpenGameSettings) },
-            )
+    GlassStage(
+        section = section,
+        sections = sections,
+        games = games,
+        index = index,
+        dir = dir,
+        pull = pull,
+        onOpenGameSettings = onOpenGameSettings,
+        empty = { EmptyCabinet(scanning = scanning || !initialized) },
+        hints = {
             HintBar(
                 hasGame = selected != null,
                 scanning = scanning,
                 autoFireId = selected?.let(CamGames::id)?.takeIf(com.armsx3.AutoFire::supports),
                 cardName = selected?.let(CamGames::id)?.let(com.armsx3.PlayerName::supports) == true,
             )
-        }
-    }
+        },
+    )
 }
 /**
  * Logo + version on the left, the section tabs centred on the screen between LB / RB bumper
@@ -651,8 +631,9 @@ private fun Bumper(name: String, onTap: () -> Unit) {
     }
 }
 
+/** [short]: the number alone. */
 @Composable
-private fun BatteryLabel() {
+internal fun BatteryLabel(short: Boolean = false) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val pct = remember { mutableIntStateOf(-1) }
     LaunchedEffect(Unit) {
@@ -666,8 +647,10 @@ private fun BatteryLabel() {
     }
     if (pct.intValue >= 0) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Battery", color = Color.White.copy(alpha = 0.45f), fontSize = 13.sp, fontFamily = CamDisplay, maxLines = 1, softWrap = false)
-            Spacer(Modifier.width(6.dp))
+            if (!short) {
+                Text("Battery", color = Color.White.copy(alpha = 0.45f), fontSize = 13.sp, fontFamily = CamDisplay, maxLines = 1, softWrap = false)
+                Spacer(Modifier.width(6.dp))
+            }
             Text("${pct.intValue}%", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, fontFamily = CamDisplay, maxLines = 1, softWrap = false)
         }
     }
@@ -676,7 +659,7 @@ private fun BatteryLabel() {
 /** A pad button: a ring for A / B / X / Y, a pill for everything else. */
 @Composable
 internal fun PadGlyph(name: String, size: androidx.compose.ui.unit.Dp, quiet: Boolean = false, accent: Color? = null) {
-    val shape = if (name.length == 1) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(size * 0.3f)
+    val shape = if (name.length == 1) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(size * 0.5f)
     val ink = accent ?: Color.White
     Box(
         Modifier
