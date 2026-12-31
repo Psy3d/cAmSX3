@@ -250,7 +250,8 @@ fun TouchControlsOverlay() {
         LaunchedEffect(widthPx, heightPx, density.density) {
             OverlayDims.last = OverlayDims.Dims(widthPx, heightPx, density.density)
         }
-        val saved = TouchControls.activeLayout.value
+        val active = TouchControls.activeLayout.value
+        val saved = remember(active, w) { TouchControls.onScreen(active, w.value) }
         val directions = TouchControls.directions.intValue
         // First, so that "Left stick only" still brings the left one back.
         val noSticks = TouchControls.sticksHidden(ControllerSkinStore.activeSkinId.value)
@@ -635,7 +636,8 @@ fun RemotePlayTouchControls() {
         LaunchedEffect(widthPx, heightPx, density.density) {
             OverlayDims.last = OverlayDims.Dims(widthPx, heightPx, density.density)
         }
-        val saved = TouchControls.activeLayout.value
+        val active = TouchControls.activeLayout.value
+        val saved = remember(active, w) { TouchControls.onScreen(active, w.value) }
         val directions = TouchControls.directions.intValue
         val noSticks = TouchControls.sticksHidden(ControllerSkinStore.activeSkinId.value)
         val full = remember(saved, directions, noSticks) {
@@ -2439,7 +2441,9 @@ private fun Modifier.editGestures(cfg: TouchButtonCfg): Modifier =
     }.pointerInput(cfg.id) {
         detectTransformGestures(panZoomLock = false) { _, pan, zoom, _ ->
             val overlay = OverlayDims.last ?: return@detectTransformGestures
-            TouchControls.updateButton(cfg.id) { current ->
+            TouchControls.updateButton(cfg.id) { stored ->
+                // Start from where it is drawn, so a drag does not make it jump.
+                val current = TouchControls.onScreen(stored, overlay.widthPx / overlay.density)
                 val newX = (current.xFrac + pan.x / overlay.widthPx).coerceIn(0.02f, 0.98f)
                 val newY = (current.yFrac + pan.y / overlay.heightPx).coerceIn(0.02f, 0.98f)
                 val newSize = (current.sizeDp * zoom).coerceIn(28f, 220f)

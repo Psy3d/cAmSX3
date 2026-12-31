@@ -681,7 +681,8 @@ data class Settings(
     /** Internal resolution multiplier (0.25..5.0; 1.0 = native). Applied live via
      *  the GS upscale helper; per-game so each title keeps its own. Seeded from the
      *  legacy global "upscaleFloat" pref on first load. */
-    val upscaleFloat: Float = 1.0f,
+    // cAmSX3: 0.75x on the Nova and the RG 477V, see DeviceTier.resolutionDefault.
+    val upscaleFloat: Float = com.armsx2.DeviceTier.resolutionDefault,
     /** Installed custom Vulkan GPU driver id to pin (e.g. a Turnip build). "" = system
      *  driver. Applied at (re)launch via CustomDriver.applyToNative in
      *  MainActivityRuntime.applyRendererPrefs; per-game so a title can pin the driver it
@@ -2640,7 +2641,7 @@ data class Settings(
          *  field wired in this build. */
         fun lowEndPreset(base: Settings, mtvu: Boolean): Settings = base.copy(
             accurateBlendingUnit = 0,   // Minimum
-            upscaleFloat = 1.0f,        // native resolution
+            upscaleFloat = com.armsx2.DeviceTier.resolutionDefault, // native, 0.75x on the Nova and 477V
             hwMipmap = false,           // mipmap off
             gpuPaletteConversion = false,
             texturePreloading = 1,      // Partial

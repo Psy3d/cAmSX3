@@ -329,6 +329,19 @@ fun SettingsScreen(
                                 val shown = viewModel.settings.value
                                 val own = remember(g.settingsKey, shown, displayedCategory, showToGlobal) { viewModel.ownSettingsCount(g) }
                                 ToGlobalRow(own) { showToGlobal = true }
+                                if (displayedCategory == SettingsCategory.Graphics) {
+                                    RendererToGlobalRow(
+                                        key = listOf(g.settingsKey, shown),
+                                        count = { ownCount(g.settingsKey, categoryOverrideKeys(SettingsCategory.Graphics)) },
+                                        onReset = { viewModel.resetCurrentScope(SettingsCategory.Graphics) },
+                                    )
+                                }
+                            }
+                            // cAmSX3: only on the handhelds we tune for, and only for Global
+                            if (contentReady && scopeGame == null && displayedCategory == SettingsCategory.Graphics &&
+                                com.armsx2.DeviceTier.isMtRsxHandheld()
+                            ) {
+                                RecommendedRow(viewModel.settings.value) { com.armsx2.ui.InGameOverlay.saveSettings(it) }
                             }
                             if (contentReady) CategoryContent(displayedCategory, viewModel)
                         }

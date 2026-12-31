@@ -39,7 +39,7 @@ internal val SETTINGS_CATEGORY_FIELDS: Map<SettingsCategory, List<String>> = map
     ),
     // RendererTab.kt
     SettingsCategory.Graphics to listOf(
-        "adrenoFbFetch", "aspectRatio", "autoProgressiveScan", "casMode", "casSharpness",
+        "adrenoFbFetch", "aspectRatio", "autoProgressiveScan", "casMode", "casSharpness", "sgsrSharpness",
         "customAspectRatio", "customDriverId", "deinterlaceMode", "displayBilinear",
         "displayFitMode", "dumpReplaceableTextures", "fmvAspectRatio", "forceMaliFbFetch",
         "fxaa", "gpuProfile", "gsBackThreadMode", "hardwareDownloadMode", "hwAa1",

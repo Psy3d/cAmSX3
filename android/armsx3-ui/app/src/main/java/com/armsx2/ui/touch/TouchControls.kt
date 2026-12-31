@@ -78,6 +78,10 @@ object TouchControls {
      *  diagonals. */
     const val DEFAULT_DPAD_SPACING = 0.07f
 
+    /** Where the landscape default puts the D-pad's centre, and the edge gap [onScreen] gives it. */
+    const val DEFAULT_DPAD_X = 0.10f
+    private const val DPAD_EDGE_GAP_DP = 15f
+
     /** Set once [migrateDpadSpacing] has run. */
     private const val KEY_DPAD_SPACING_MIGRATED = "touch.dpadSpacing.migrated"
     private const val KEY_FLOATING_STICK = "touch.floatingStick"
@@ -1084,13 +1088,40 @@ object TouchControls {
         interactionTick.intValue++
     }
 
-    /** True while [skin] is the cAmSX3 one and its sticks are off. Half-screen sticks need them on. */
+    /**
+     * True while [skin] is the cAmSX3 one and its sticks are off. Half-screen sticks need them on.
+     * Only for the arcade games: a PS3 game always gets its sticks (Az, 2026-12-31).
+     */
     fun sticksHidden(skin: String?): Boolean =
-        skin == com.armsx2.ControllerSkinStore.DEFAULT_SKIN_ID && !sticks.value && !fullHalfSticks.value
+        skin == com.armsx2.ControllerSkinStore.DEFAULT_SKIN_ID && !sticks.value && !fullHalfSticks.value &&
+            !ps3GameIsRunning()
+
+    /** True while a game that is not one of the arcade ones runs. [sticks] does nothing there. */
+    fun ps3GameIsRunning(): Boolean {
+        if (!gameIsRunning()) return false
+        MainActivityRuntime.currentGame.value?.let { return !com.armsx3.ArcadeGames.isArcade(it) }
+        return runningSerial()?.let { !com.armsx3.ArcadeGames.isArcade(it) } ?: false
+    }
 
     /** [layout] without its sticks when they are [hidden]. */
     fun withoutSticks(layout: TouchLayout, hidden: Boolean): TouchLayout =
         if (hidden) layout.withoutSticks() else layout
+
+    /**
+     * [cfg] moved in from the left edge when it is the D-pad on its default spot and the screen is too narrow
+     * for it: on 4:3 (640 dp) 0.10 cuts its left arm off. The gap makes it mirror the face buttons there.
+     * A D-pad the player moved stays where it is.
+     */
+    fun onScreen(cfg: TouchButtonCfg, widthDp: Float): TouchButtonCfg {
+        val half = cfg.sizeDp / 2f
+        val cutOff = cfg.id == TouchButtonId.DPAD && kotlin.math.abs(cfg.xFrac - DEFAULT_DPAD_X) < 0.0005f &&
+            widthDp > 0f && widthDp * cfg.xFrac < half
+        return if (cutOff) cfg.copy(xFrac = (half + DPAD_EDGE_GAP_DP) / widthDp) else cfg
+    }
+
+    /** [layout] with [onScreen] applied, for a screen [widthDp] wide. */
+    fun onScreen(layout: TouchLayout, widthDp: Float): TouchLayout =
+        layout.copy(buttons = layout.buttons.map { onScreen(it, widthDp) })
 
     /** [layout] as it plays, with [directions] taken into account. */
     fun withDirections(layout: TouchLayout, directions: Int): TouchLayout =
@@ -1781,7 +1812,7 @@ data class TouchLayout(val buttons: List<TouchButtonCfg>) {
         fun default(): TouchLayout = TouchLayout(
             buttons = listOf(
                 // DPad cluster — lower left of screen, above L-stick room
-                TouchButtonCfg(TouchButtonId.DPAD,     0.10f, 0.55f, 150f),
+                TouchButtonCfg(TouchButtonId.DPAD,     TouchControls.DEFAULT_DPAD_X, 0.55f, 150f),
                 // Face button diamond — lower right
                 TouchButtonCfg(TouchButtonId.TRIANGLE, 0.86f, 0.45f, 58f),
                 TouchButtonCfg(TouchButtonId.SQUARE,   0.80f, 0.55f, 58f),

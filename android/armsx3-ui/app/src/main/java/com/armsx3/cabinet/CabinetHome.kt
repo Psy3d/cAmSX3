@@ -138,6 +138,22 @@ object CabinetState {
         return true
     }
 
+    /** Y switches between the arcade hall and the LED wall. On the "No games found" screen it rescans. */
+    fun yButton(): Boolean {
+        if (emptyAction != null) return rescan()
+        com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
+        HomeLook.setHall(!HomeLook.hall)
+        return true
+    }
+
+    /** L3 / R3: in the hall it shows or hides the list and card, on the LED wall it rescans the game folders. */
+    fun stickClick(): Boolean {
+        if (!HomeLook.hall || selected() == null) return rescan()
+        com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
+        HomeLook.setClean(!HomeLook.clean)
+        return true
+    }
+
     fun gamesOf(s: CabinetSection): List<GameInfo> = when (s) {
         CabinetSection.Recent -> recent
         CabinetSection.Arcade -> arcade
@@ -170,9 +186,10 @@ object CabinetState {
     }
 
     fun move(dx: Int, dy: Int): Boolean {
-        if (dy != 0) return switchSection(dy)
+        // The hall's games are a list: Up/Down walk it too, and LB/RB change the section.
+        if (dy != 0 && !HomeLook.hall) return switchSection(dy)
         val before = indexState().intValue
-        select(before + dx)
+        select(before + if (dy != 0) dy else dx)
         if (indexState().intValue != before) com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.NAV)
         return true
     }
@@ -347,6 +364,8 @@ fun CabinetHome(
             scanning = state.scanning,
             initialized = state.initialized,
             onOpenGameSettings = onOpenGameSettings,
+            hall = HomeLook.hall,
+            clean = HomeLook.clean,
         )
         CabinetState.nameEditor.value?.let { g ->
             PlayerNameDialog(g) { CabinetState.nameEditor.value = null }
@@ -363,9 +382,32 @@ internal fun CabinetScreen(
     index: Int,
     scanning: Boolean,
     initialized: Boolean,
+    hall: Boolean = false,
+    clean: Boolean = false,
     onOpenGameSettings: (GameInfo) -> Unit,
 ) {
     val selected = games.getOrNull(index)
+    if (hall) {
+        HallScreen(
+            games = games,
+            index = index,
+            clean = clean,
+            topBar = { compact -> if (compact) HallTopBarCompact(section, sections) else TopBar(section, sections) },
+            hintBar = {
+                HintBar(
+                    hasGame = selected != null,
+                    scanning = scanning,
+                    autoFireId = selected?.let(CamGames::id)?.takeIf(com.armsx3.AutoFire::supports),
+                    cardName = selected?.let(CamGames::id)?.let(com.armsx3.PlayerName::supports) == true,
+                    hall = true,
+                    view = if (selected == null) null else if (clean) "Show list" else "Hide list",
+                )
+            },
+            empty = { EmptyCabinet(scanning = scanning || !initialized) },
+            onOpenGameSettings = onOpenGameSettings,
+        )
+        return
+    }
     // Which way the last move went: the wall sweeps and the title slides from that side.
     val last = remember { intArrayOf(index, 1, section.ordinal) }
     if (last[2] != section.ordinal) {
@@ -463,6 +505,27 @@ private fun TopBarCompact(section: CabinetSection, sections: List<CabinetSection
     }
 }
 
+/** The hall on a 4:3 screen: one row, with only the section you are in, so the cabinet keeps the height. */
+@Composable
+private fun HallTopBarCompact(section: CabinetSection, sections: List<CabinetSection>) {
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Logo()
+        Spacer(Modifier.weight(1f))
+        if (sections.size > 1) Bumper("LB") { CabinetState.switchSection(-1) }
+        Text(
+            section.label,
+            color = when (section) { CabinetSection.Arcade -> CamRed; CabinetSection.Ps3 -> Ps3Blue; else -> Color.White },
+            fontSize = 15.sp,
+            maxLines = 1,
+            softWrap = false,
+            fontFamily = CamDisplay,
+            modifier = Modifier.padding(horizontal = 10.dp),
+        )
+        if (sections.size > 1) Bumper("RB") { CabinetState.switchSection(1) }
+        Spacer(Modifier.weight(1f))
+        BatteryLabel()
+    }
+}
 @Composable
 private fun Logo(modifier: Modifier = Modifier) {
     Column(modifier) {
@@ -640,7 +703,7 @@ internal fun PadGlyph(name: String, size: androidx.compose.ui.unit.Dp, quiet: Bo
 
 /** What the buttons do here. Every hint is also a touch target. */
 @Composable
-private fun HintBar(hasGame: Boolean, scanning: Boolean, autoFireId: String? = null, cardName: Boolean = false) {
+private fun HintBar(hasGame: Boolean, scanning: Boolean, autoFireId: String? = null, cardName: Boolean = false, hall: Boolean = false, view: String? = null) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 28.dp),
         horizontalArrangement = Arrangement.spacedBy(20.dp),
@@ -650,7 +713,8 @@ private fun HintBar(hasGame: Boolean, scanning: Boolean, autoFireId: String? = n
             Hint("A", "Play") { CabinetState.confirm() }
             Hint("X", "Settings") { CabinetState.options() }
         }
-        Hint("Y", if (scanning) "Scanning…" else "Rescan") { CabinetState.rescan() }
+        Hint("Y", if (hall) "LED wall" else "Arcade hall") { CabinetState.yButton() }
+        Hint("R3", view ?: if (scanning) "Scanning…" else "Rescan") { CabinetState.stickClick() }
         Hint("B", "Menu") { CabinetState.back() }
         // Gun games only: Back flips Auto Fire (com.armsx3.AutoFire). Namco red, so the one
         // game-specific option stands out from the rest.

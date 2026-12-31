@@ -244,6 +244,14 @@ fun AppTab() {
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        // cAmSX3: first on the page. Y on the home screen does the same.
+        SegmentedRow(
+            label = "Home screen",
+            options = listOf("Arcade hall", "LED wall"),
+            selectedIndex = if (com.armsx3.cabinet.HomeLook.hall) 0 else 1,
+            description = "Arcade hall: every game's own cabinet. LED wall: the look of 0.0.4. Y on the home screen switches too.",
+            onChange = { com.armsx3.cabinet.HomeLook.setHall(it == 0) },
+        )
         // In-app GitHub-release updater, gated on IN_APP_UPDATER. ARMSX3 has no Play build, so
         // unlike ARMSX2 this is not behind a flavor split; see UpdaterEntry's header for what
         // has to change first if that ever stops being true.

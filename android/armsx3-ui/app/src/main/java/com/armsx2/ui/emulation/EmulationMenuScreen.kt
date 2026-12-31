@@ -1014,6 +1014,15 @@ private fun SaveSlotsCard(state: EmulationMenuUiState, viewModel: EmulationMenuV
 @Composable
 private fun GraphicsPane(state: EmulationMenuUiState, viewModel: EmulationMenuViewModel) {
     val settings = state.settings
+    // cAmSX3: first on the page, above the renderer itself (Az, 12-31). Only for a game's own settings.
+    val serial = InGameOverlay.currentSerial.value
+    if (!serial.isNullOrBlank() && InGameOverlay.settingsScope.value == com.armsx2.config.SettingsScope.Game) {
+        com.armsx2.ui.settingshub.RendererToGlobalRow(
+            key = listOf(serial, settings),
+            count = { com.armsx2.ui.settingshub.ownCount(serial, com.armsx2.ui.settingshub.IN_GAME_RENDERER_KEYS) },
+            onReset = viewModel::resetRendererToGlobal,
+        )
+    }
     // The in-game XMB has the API, the driver and Apply and Restart in a node of their own, which
     // asks to restart after a change; its Renderer list starts at the resolution.
     if (com.armsx2.ui.xmb.LocalXmbCollector.current == null) GraphicsBackendRows(settings, viewModel)
@@ -1531,7 +1540,10 @@ private fun ControlsPane(state: EmulationMenuUiState, viewModel: EmulationMenuVi
         selected = com.armsx2.ui.touch.TouchControls.directions.intValue,
         onSelect = { com.armsx2.ui.touch.TouchControls.setDirections(it) },
     )
-    MenuSwitchRow(str("touch.sticks.label"), TouchControls.sticks.value) { TouchControls.setSticks(it) }
+    // Only the arcade games go without sticks, so the switch has nothing to do in a PS3 game.
+    if (!TouchControls.ps3GameIsRunning()) {
+        MenuSwitchRow(str("touch.sticks.label"), TouchControls.sticks.value) { TouchControls.setSticks(it) }
+    }
     Spacer(Modifier.height(6.dp))
     // Sits with the touch layout because it's the same job: what the on-screen pad LOOKS
     // like, right after where it's laid out. Full-screen like Controller mapping.

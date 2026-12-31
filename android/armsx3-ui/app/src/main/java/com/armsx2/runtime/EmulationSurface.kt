@@ -26,6 +26,7 @@ class EmulationSurface(context: Context, private val isTv: Boolean = false) :
     private var gameActive = false
     private var lastRequestedFrameRate = Float.NaN
     private var zeroFgRefreshActive = false
+    private var gameDisplayModeActive = false
     private val displayManager =
         context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
     private val frameRateMonitor = object : Runnable {
@@ -228,10 +229,16 @@ class EmulationSurface(context: Context, private val isTv: Boolean = false) :
     }
 
     /**
-     * Low Latency Mode asks Android 11+ for a high-refresh mode which is an
-     * integer multiple of the emulated game's nominal rate. Thus ~60 fps picks
-     * 120 Hz and PAL 50 fps prefers 100 Hz, while a 90 Hz-only panel falls back
-     * to its ~60 Hz mode instead of introducing 3:2 cadence.
+     * Asks Android 11+ for a high-refresh mode which is an integer multiple of
+     * the emulated game's nominal rate. Thus ~60 fps picks 120 Hz, while a
+     * 90 Hz-only panel falls back to its ~60 Hz mode instead of introducing 3:2
+     * cadence.
+     *
+     * cAmSX3: for every game, not only in Low Latency Mode. With the panel at
+     * 60 Hz a frame that is a little late is shown a whole 16.7 ms later:
+     * Soulcalibur IV on the RG 477V ran at 44 fps at 60 Hz and 58 at 120 Hz,
+     * same APK and settings (12-31). A refresh limit the player set in Android
+     * still wins.
      */
     fun applyFrameRatePreference() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && gameActive && holder.surface.isValid && zeroFgEnabled()) {
@@ -241,8 +248,7 @@ class EmulationSurface(context: Context, private val isTv: Boolean = false) :
         releaseZeroFgRefresh()
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R ||
             !gameActive ||
-            !holder.surface.isValid ||
-            !lowLatencyEnabled()
+            !holder.surface.isValid
         ) {
             clearFrameRatePreference()
             return
@@ -252,10 +258,19 @@ class EmulationSurface(context: Context, private val isTv: Boolean = false) :
             .getOrDefault(0f)
             .takeIf { it in MIN_GAME_RATE..MAX_GAME_RATE }
             ?: DEFAULT_GAME_RATE
-        val requestedRate = preferredDisplayRefreshRate(nominalRate)
-        if (!requestedRate.isFinite() || requestedRate <= 0f ||
-            abs(requestedRate - lastRequestedFrameRate) < RATE_EPSILON
-        ) return
+        val mode = preferredDisplayMode(nominalRate) ?: return
+        val requestedRate = mode.refreshRate
+        hostWindow()?.let { window ->
+            if (window.attributes.preferredDisplayModeId != mode.modeId) {
+                runCatching { window.attributes = window.attributes.apply { preferredDisplayModeId = mode.modeId } }
+                gameDisplayModeActive = true
+                android.util.Log.i(
+                    "cAmSX3Display",
+                    "game refresh: asked for mode ${mode.modeId}, $requestedRate Hz; the panel is at ${currentDisplayRefreshHz()} Hz",
+                )
+            }
+        }
+        if (abs(requestedRate - lastRequestedFrameRate) < RATE_EPSILON) return
 
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -276,6 +291,13 @@ class EmulationSurface(context: Context, private val isTv: Boolean = false) :
     }
 
     private fun clearFrameRatePreference() {
+        // Before the checks below: the window keeps its display mode after the surface is gone
+        if (gameDisplayModeActive) {
+            gameDisplayModeActive = false
+            hostWindow()?.let { window ->
+                runCatching { window.attributes = window.attributes.apply { preferredDisplayModeId = 0 } }
+            }
+        }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R ||
             !holder.surface.isValid ||
             lastRequestedFrameRate.isNaN()
@@ -366,37 +388,24 @@ class EmulationSurface(context: Context, private val isTv: Boolean = false) :
             !runCatching { com.armsx3.core.ARMSX3.instance.zeroFgUnavailable() }.getOrDefault(false)
     }.getOrDefault(false)
 
-    private fun lowLatencyEnabled(): Boolean = runCatching {
-        val settingsKey = MainActivityRuntime.currentGame.value?.settingsKey
-            ?: NativeApp.getGameSerial().takeIf { it.isNotBlank() }
-        ConfigStore.resolveForGame(settingsKey)
-            .vsyncQueueSize == 0
-    }.getOrDefault(false)
-
-    private fun preferredDisplayRefreshRate(nominalRate: Float): Float {
-        val current = currentDisplay() ?: return 0f
-        val rates = current.supportedModes
-            .asSequence()
+    private fun preferredDisplayMode(nominalRate: Float): Display.Mode? {
+        val current = currentDisplay() ?: return null
+        val modes = current.supportedModes
             // Avoid a refresh vote which also asks Android to change resolution.
             .filter {
                 it.physicalWidth == current.mode.physicalWidth &&
-                    it.physicalHeight == current.mode.physicalHeight
+                    it.physicalHeight == current.mode.physicalHeight && it.refreshRate > 0f
             }
-            .map { it.refreshRate }
-            .filter { it > 0f }
-            .distinct()
-            .toList()
-        if (rates.isEmpty()) return current.refreshRate
 
-        val integerMultiples = rates.filter { rate ->
-            val multiple = (rate / nominalRate).roundToInt()
-            multiple >= 2 && abs(rate - nominalRate * multiple) <= RATE_MATCH_TOLERANCE_HZ
+        val integerMultiples = modes.filter {
+            val multiple = (it.refreshRate / nominalRate).roundToInt()
+            multiple >= 2 && abs(it.refreshRate - nominalRate * multiple) <= RATE_MATCH_TOLERANCE_HZ
         }
-        integerMultiples.maxOrNull()?.let { return it }
+        integerMultiples.maxByOrNull { it.refreshRate }?.let { return it }
 
         // No clean high-refresh multiple (for example 60 fps on a 90 Hz-only
         // panel): preserve even pacing by choosing the closest native-rate mode.
-        return rates.minBy { abs(it - nominalRate) }
+        return modes.minByOrNull { abs(it.refreshRate - nominalRate) }
     }
 
     private fun reportActualDisplayRefreshRate() {

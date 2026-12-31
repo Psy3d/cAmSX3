@@ -42,6 +42,22 @@ object DeviceTier {
         false
     }
 
+    /** cAmSX3: the default Resolution Scale: 0.75x on the Retroid Pocket Nova and the Anbernic
+     *  RG 477V, where players settled on it (Az, 2026-12-31), 1x on everything else. */
+    val resolutionDefault: Float by lazy {
+        try {
+            resolutionDefaultFor(Build.MODEL, Build.DEVICE)
+        } catch (_: Throwable) {
+            1.0f
+        }
+    }
+
+    /** [resolutionDefault] for a device's model and device names, matched as in [isMtRsxHandheld]. */
+    internal fun resolutionDefaultFor(model: String?, device: String?): Float {
+        val id = (model.orEmpty() + "|" + device.orEmpty()).lowercase().replace(Regex("[^a-z0-9|]"), "")
+        return if ("pocketnova" in id || "477v" in id) 0.75f else 1.0f
+    }
+
     /**
      * cAmSX3: true on a Qualcomm Snapdragon (Adreno) device. SGSR, Qualcomm's upscaler, is the
      * Scaling Mode default only there (user, 2026-12-07); Mali and the rest get Bilinear.

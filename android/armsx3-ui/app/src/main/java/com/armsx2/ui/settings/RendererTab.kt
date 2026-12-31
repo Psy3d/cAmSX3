@@ -185,7 +185,7 @@ fun RendererTab(state: MutableState<Settings>) {
                     max = 800,
                     description = str("renderer.upscale.customScale.description"),
                     valueFormatter = { "$it%" },
-                    onReset = { apply(s.copy(upscaleFloat = 1.0f)) },
+                    onReset = { apply(s.copy(upscaleFloat = com.armsx2.DeviceTier.resolutionDefault)) },
                     onChange = { pct -> apply(s.copy(upscaleFloat = pct / 100f)) },
                     notDefault = s.notDefault { it.upscaleFloat },
                 )

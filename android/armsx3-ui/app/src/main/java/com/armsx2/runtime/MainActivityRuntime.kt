@@ -3862,6 +3862,14 @@ open class MainActivityRuntime : ComponentActivity() {
                         com.armsx3.cabinet.CabinetState.editPlayerName()
                     return true
                 }
+                // cAmSX3: a stick click hides the hall's list, or rescans on the LED wall.
+                if ((kc == KeyEvent.KEYCODE_BUTTON_THUMBL || kc == KeyEvent.KEYCODE_BUTTON_THUMBR) &&
+                    com.armsx2.ui.home.HomeInputController.cabinet
+                ) {
+                    if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0)
+                        com.armsx3.cabinet.CabinetState.stickClick()
+                    return true
+                }
                 // Square button (or the Menu hotkey) opens settings for the
                 // highlighted cover.
                 if (ControllerMappings.hotkeyFor(kc) == ControllerMappings.SysHotkey.MENU ||

@@ -260,6 +260,44 @@ class EmulationMenuViewModel(application: Application) : AndroidViewModel(applic
         NativeApp.renderUpscalemultiplier(normalized)
     }
 
+    /**
+     * cAmSX3: drop what the running game holds itself of this menu's Renderer page, so it follows
+     * global again. Everything else the game holds stays. What can change live does so at once; the
+     * graphics API and the driver change on Apply & Restart, as when they are picked by hand.
+     */
+    fun resetRendererToGlobal() {
+        if (InGameOverlay.settingsScope.value != com.armsx2.config.SettingsScope.Game) return
+        val serial = InGameOverlay.currentSerial.value?.takeIf { it.isNotBlank() } ?: return
+        val overrides = com.armsx2.config.ConfigStore.loadOverrides(serial) ?: return
+        val before = com.armsx2.config.ConfigStore.resolveForGame(serial)
+        val kept = com.armsx2.ui.settingshub.pruneOverrides(overrides, com.armsx2.ui.settingshub.IN_GAME_RENDERER_KEYS)
+        if (kept == null) com.armsx2.config.ConfigStore.clearOverrides(serial)
+        else com.armsx2.config.ConfigStore.saveOverrides(serial, kept)
+        InGameOverlay.reloadSettings()
+        val after = InGameOverlay.settingsState.value
+        state.value = state.value.copy(settings = after)
+
+        if (!MainActivityRuntime.nativeReady.value ||
+            MainActivityRuntime.eState.value == com.armsx2.EmuState.STOPPED
+        ) return
+        runCatching {
+            after.applyChangesSince(before)
+            after.writeGameSettingsIni(com.armsx2.config.ConfigStore.loadGlobal())
+        }
+        if (before.upscaleFloat != after.upscaleFloat) {
+            val scale = after.upscaleFloat.coerceIn(0.25f, 8f)
+            MainActivityRuntime.upscale.value = scale
+            NativeApp.renderUpscalemultiplier(scale)
+        }
+        if (before.renderer != after.renderer) {
+            MainActivityRuntime.renderer.value = after.renderer
+            if (after.renderer == "opengl") MainActivityRuntime.renderOpenGL() else MainActivityRuntime.renderVulkan()
+        }
+        if (before.ps3.gpuTurbo != after.ps3.gpuTurbo) {
+            runCatching { com.armsx3.core.ARMSX3.instance.setGpuTurbo(after.ps3.gpuTurbo) }
+        }
+    }
+
     fun setAspectRatio(value: Int) = updateSettings { it.copy(aspectRatio = value.coerceIn(0, 3)) }
 
     fun setTextureFiltering(value: Int) = updateSettings { it.copy(textureFiltering = value.coerceIn(0, 3)) }

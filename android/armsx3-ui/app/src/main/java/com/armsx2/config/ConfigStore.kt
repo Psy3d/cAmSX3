@@ -61,6 +61,7 @@ object ConfigStore {
     private const val KEY_CAMSX3_SCHEDULER = "config.migrated.camsx3Scheduler"
     // cAmSX3: one-time Frame limit PS3 Native -> Auto (0.0.4).
     private const val KEY_CAMSX3_FRAME_AUTO = "config.migrated.camsx3FrameLimitAuto"
+    private const val KEY_CAMSX3_RES_DEFAULT = "config.migrated.camsx3ResolutionDefault"
     // One-time flip of existing saves to the new Adreno framebuffer-fetch default-on.
     // One-time seed of the (now per-game) output-scaler fields from their legacy
     // global-only prefs, so updating doesn't reset a user's display resolution.
@@ -982,6 +983,18 @@ object ConfigStore {
                 dirty = true
             }
             MainActivityRuntime.prefs.edit { putBoolean(KEY_CAMSX3_FRAME_AUTO, true) }
+        }
+
+        // cAmSX3: 0.75x is the Resolution Scale default on the Nova and the RG 477V (Az, 2026-12-31).
+        // Global saves there still on the old default (1x) move once. Any other value was picked by
+        // hand and stays, and so does a later 1x.
+        if (!MainActivityRuntime.prefs.getBoolean(KEY_CAMSX3_RES_DEFAULT, false)) {
+            val def = com.armsx2.DeviceTier.resolutionDefault
+            if (parsed.upscaleFloat == 1.0f && def != 1.0f) {
+                parsed = parsed.copy(upscaleFloat = def)
+                dirty = true
+            }
+            MainActivityRuntime.prefs.edit { putBoolean(KEY_CAMSX3_RES_DEFAULT, true) }
         }
 
         // Adreno framebuffer-fetch is now default-on. Flip existing global saves that
