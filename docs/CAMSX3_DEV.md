@@ -32,10 +32,17 @@ What the home screen calls each game ("Arcade Gun") lives in `CamGames` (Cabinet
   - `CamGames`: the title-ID table and each game's kind.
   - `CabinetState`: pad navigation, with Namco Arcade and PS3 sections.
   - The composable `CabinetHome`.
-- `cabinet/CabinetStage.kt` draws it: `LedWall` (an AGSL shader showing the game's 320x176 icon as LED lamps),
-  `StageTitle`, and `Blades` (the rack; widths are springs). `LEAN` is the one slant everything shares, the B menu too.
-- `app/src/shots/.../CabinetShots.kt` draws the home and menu to PNG on the PC, no device needed (opt-in: see the
-  `camsx3.shots` block at the end of `app/build.gradle.kts`).
+- `cabinet/GlassStage.kt` lays out the LED wall home screen (0.0.5, rounded glass): logo and tabs, title, touch, hints.
+  The screen is always 457 (wide) or 480 (4:3) units high, through its own `LocalDensity`.
+- `cabinet/GlassWall.kt` draws it: `GlassPlan` (the wide and 4:3 numbers), `glassRack` (where each capsule stands) and
+  one AGSL shader, `GLASS`, for the LED wall, the glass capsules and the floor. At rest the picture is cached and only
+  the glint is drawn; while moving it is drawn at a lower resolution.
+  - AGSL limits: array indexes must be constants or loop counters, no `#define`, and the program size counts loops
+    unrolled. "Program is too large" means a loop has to go: smoothing is four blended passes, not a loop.
+- `cabinet/CabinetStage.kt` keeps the parts the menus and the arcade hall share: `LEAN` (the slant), `Panel`, `slab`,
+  `swipeGames`.
+- `app/src/shots/.../CabinetShots.kt` and `GlassShots.kt` draw the home and menu to PNG on the PC, no device needed
+  (opt-in: see the `camsx3.shots` block at the end of `app/build.gradle.kts`).
 - `cabinet/Hud.kt` is the performance HUD.
   - The `Hud` object holds the preset, corner and background prefs (`camsx3.hud.*`).
   - `HwStats` reads `/proc/stat`, kgsl and the thermal zones.
