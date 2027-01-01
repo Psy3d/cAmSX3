@@ -24,7 +24,7 @@
 ## Tekken at 60
 
 **A lot of work went into tuning all four Tekkens on the AYN Odin 3.**
-The result: Tekken 6: Bloodline Rebellion went from 55-59 fps in 0.0.3 to **60 fps in 0.0.4,** in live fights on an AYN Odin 3 Ultra.
+The result in 0.0.5: **59-60 fps in all four,** in real fights on an AYN Odin 3, in standard mode with a small underclock in ClusterTune.
 
 <table>
   <tr>
@@ -44,9 +44,9 @@ The focus is always on better performance on the stock GPU driver for the winnin
 ## Custom tuned for these games
 
 - **Its own settings.** cAmSX3 is tuned by hand for the cAm romsets. It follows its own path on settings, separate from ARMSX3, and will keep doing so. What suits a whole PS3 library is not always what suits these 11 games.
-- **Tuned on the AYN Odin 3.** Some of the performance tuning targets that hardware. It should run well on the Odin 3 Pro and Ultra, and on similar dedicated handhelds with the same chipset.
+- **Only the AYN Odin 3 is hand-tuned.** Everything else is a work in progress, so expect a few issues there.
 - **Tuned on the system driver.** Other GPU drivers may do better or worse on your device.
-- **Yours to improve.** Feel free to experiment, and build on it with your own tuning.
+- **Yours to improve.** Bring your own tunes if you like.
 
 <h2><img src="screenshots/head-games.jpg" alt="The 11 games" width="100%" /></h2>
 
@@ -74,6 +74,15 @@ Four Tekkens, and seven more: mechs, Saiyans, drums, pirates and plenty of thing
 <h2><img src="screenshots/head-cabinet.jpg" alt="An arcade cabinet in your hands" width="100%" /></h2>
 
 <p align="center"><img src="screenshots/home.jpg" alt="Home screen" width="100%" /><br /><b>Your games light up the LED wall</b></p>
+
+<p align="center"><img src="screenshots/arcade-tekken-6-br.jpg" alt="Arcade hall" width="100%" /><br /><b>Or press Y and walk into your own arcade</b></p>
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="screenshots/arcade-taiko.jpg" alt="Taiko no Tatsujin cabinet" /><br />A cabinet for each of the 11 games</td>
+    <td width="50%" align="center"><img src="screenshots/arcade-ps3-kiosk.jpg" alt="PS3 kiosk" /><br />A kiosk for your PS3 games</td>
+  </tr>
+</table>
 
 <table>
   <tr>
