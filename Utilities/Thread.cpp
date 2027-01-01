@@ -5505,6 +5505,52 @@ u64 thread_ctrl::get_core_override(thread_class group)
 
 	return group == thread_class::spu && s_spu ? s_spu : s_all;
 }
+
+// The one fastest core of a chip with slow cores and at least 4 fast ones besides it (Snapdragon 8 Gen 2: core 7).
+// There the RSX thread can have it alone, with the PPU threads kept off it (camsx3_auto_place in armsx3-core.cpp decides).
+// Retroid Pocket Nova, 2027-01-01, fights with the placement changing every 5 s: Soulcalibur IV 34 -> 49 fps (43 -> 55
+// with the GPU held at its top clock), Tekken 6 BR 58.2 -> 57.6, Tekken Tag 2 Unlimited 53.0 -> 50.2: right for some
+// games only. SPU threads on this core as well: 24 fps in Soulcalibur IV.
+// Chips with fewer fast cores (RG 477V) and without slow ones (Odin 3) return 0. CAMSX3_RSX_PRIME=0 turns it off.
+u64 camsx3_rsx_play_mask()
+{
+#if defined(__ANDROID__) && defined(ARCH_ARM64)
+	static const u64 s_mask = []() -> u64
+	{
+		const char* const v = std::getenv("CAMSX3_RSX_PRIME");
+
+		if ((v && *v == '0') || !thread_ctrl::has_slow_cores())
+		{
+			return 0;
+		}
+
+		const auto& caps = get_arm_core_capacities();
+		const u32 highest = *std::max_element(caps.begin(), caps.end());
+		u64 prime = 0;
+		u32 others = 0;
+
+		for (u32 core = 0; core < 64u; core++)
+		{
+			if (caps[core] == highest)
+			{
+				prime |= u64{1} << core;
+			}
+			else if (caps[core] >= highest * 3 / 4)
+			{
+				others++;
+			}
+		}
+
+		return std::popcount(prime) == 1 && others >= 4 ? prime : 0;
+	}();
+
+	// The test switches and "Operating System" scheduling win
+	return thread_ctrl::pins_threads() && !thread_ctrl::get_core_override(thread_class::rsx) ? s_mask : 0;
+#else
+	return 0;
+#endif
+}
+
 u64 thread_ctrl::get_affinity_mask(thread_class group)
 {
 	detect_cpu_layout();

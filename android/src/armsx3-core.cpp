@@ -620,6 +620,8 @@ extern atomic_t<bool> g_rsx_presenting_guest_frame;
 // A fourth number limits how many SPURS threads run (1-6): ff:ff:ff:4.
 extern atomic_t<u32> g_camsx3_spurs_cap; // SPUThread.cpp
 
+extern u64 camsx3_rsx_play_mask(); // Thread.cpp
+
 static void camsx3_next_core_set() {
   struct core_set {
     u64 spu, ppu, rsx, spurs;
@@ -683,6 +685,138 @@ static void camsx3_next_core_set() {
 
   armsx3_android.warning("Core set: SPU 0x%x PPU 0x%x RSX 0x%x SPURS %u (%u threads moved, %u refused)", set.spu, set.ppu,
                          set.rsx, set.spurs, moved, failed);
+}
+
+// cAmSX3: on a chip with one fastest core (camsx3_rsx_play_mask) some games gain a lot when the RSX thread has that core
+// alone and others lose a little, so a slow game finds out for itself. Below 57 fps for 6 s: normal and alone in turns,
+// 2 s each, three times. Alone stays for the session only if it was 3 fps faster every time; if not, normal placement and
+// a new try after 60 s. A game at full speed is never touched. Runs on the RSX thread, once per frame the game shows.
+static void camsx3_auto_place(u64 now, bool paused) {
+  static const bool s_test = std::getenv("CAMSX3_CORE_SETS") != nullptr;
+  const u64 prime = s_test ? 0 : camsx3_rsx_play_mask();
+
+  if (!prime) {
+    return;
+  }
+
+  // Of this RSX thread, so every game starts from the normal placement
+  struct state {
+    u64 start = 0, next_try = 0, next_check = 0;
+    u32 frames = 0, slow = 0;
+    int step = -1; // -1 = not trying, else the window being measured: even = normal, odd = alone
+    bool alone = false;
+    double fps[6]{};
+  };
+  static thread_local state s;
+
+  const auto place = [&](bool alone) {
+    const u64 ppu = thread_ctrl::get_affinity_mask(thread_class::ppu) & ~(alone ? prime : 0);
+    const u64 rsx = alone ? prime : thread_ctrl::get_affinity_mask(thread_class::rsx);
+
+    for (const auto &entry : fs::dir("/proc/self/task")) {
+      const int tid = std::atoi(entry.name.c_str());
+      std::string name;
+
+      if (tid <= 0 || !std::getline(std::ifstream("/proc/self/task/" + entry.name + "/comm"), name)) {
+        continue;
+      }
+
+      const u64 mask = name.starts_with("PPU[") ? ppu : name.starts_with("rsx::thread") ? rsx : 0;
+
+      if (!mask) {
+        continue;
+      }
+
+      cpu_set_t cores;
+      CPU_ZERO(&cores);
+
+      for (u32 core = 0; core < 64; core++) {
+        if (mask >> core & 1) {
+          CPU_SET(core, &cores);
+        }
+      }
+
+      sched_setaffinity(tid, sizeof(cores), &cores);
+    }
+  };
+
+  const auto stop_try = [&](u64 wait_us) {
+    if (s.step > 0) {
+      place(false);
+    }
+
+    s.step = -1;
+    s.slow = 0;
+    s.next_try = now + wait_us;
+  };
+
+  if (paused || !s.start) {
+    if (!s.alone) {
+      stop_try(5'000'000);
+    }
+
+    s.start = now;
+    s.frames = 0;
+    return;
+  }
+
+  s.frames++;
+
+  if (now - s.start < 2'000'000) {
+    return;
+  }
+
+  const double fps = s.frames * 1'000'000.0 / (now - s.start);
+  s.start = now;
+  s.frames = 0;
+
+  if (s.alone) {
+    // PPU threads the game started since then
+    if (now >= s.next_check) {
+      place(true);
+      s.next_check = now + 10'000'000;
+    }
+
+    return;
+  }
+
+  // Full speed, or a loading screen: nothing to compare
+  const bool usable = fps >= 15. && fps < 57.;
+
+  if (s.step < 0) {
+    s.slow = usable ? s.slow + 1 : 0;
+
+    if (s.slow >= 3 && now >= s.next_try) {
+      s.step = 0;
+    }
+
+    return;
+  }
+
+  // The normal windows have to be slow; the others may well reach full speed
+  if (fps < 15. || (s.step % 2 == 0 && !usable)) {
+    stop_try(15'000'000);
+    return;
+  }
+
+  s.fps[s.step] = fps;
+
+  if (++s.step < 6) {
+    place(s.step % 2 == 1);
+    return;
+  }
+
+  const bool wins = s.fps[1] > s.fps[0] + 3 && s.fps[3] > s.fps[2] + 3 && s.fps[5] > s.fps[4] + 3;
+  armsx3_android.warning("RSX thread alone on the fastest core: normal %.0f %.0f %.0f, alone %.0f %.0f %.0f fps, %s", s.fps[0],
+                         s.fps[2], s.fps[4], s.fps[1], s.fps[3], s.fps[5], wins ? "kept" : "not kept");
+
+  if (wins) {
+    // The last window ran on it already
+    s.alone = true;
+    s.next_check = now + 10'000'000;
+  } else {
+    stop_try(60'000'000);
+  }
 }
 
 struct GraphicsFrame : GSFrameBase {
@@ -858,6 +992,8 @@ struct GraphicsFrame : GSFrameBase {
       if (!Emu.IsPaused()) {
         g_presented_frames.fetch_add(1, std::memory_order_relaxed);
       }
+
+      camsx3_auto_place(now, Emu.IsPaused());
 
       if (!m_fps_window_start) {
         m_fps_window_start = now;
