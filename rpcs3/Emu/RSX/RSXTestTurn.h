@@ -14,6 +14,7 @@
 //   6 = GET says what has run, not what has been fetched
 //   7 = commands fetched 1 KB ahead at most, as upstream (4 KB otherwise)
 //   8 = commands fetched again after every semaphore wait
+//   z = no ZCull occlusion queries         w = no Write Color Buffers (Vulkan)
 namespace rsx::test_turn
 {
 	inline atomic_t<char> g_mode = '0';

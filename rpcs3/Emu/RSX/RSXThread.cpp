@@ -1723,7 +1723,7 @@ namespace rsx
 	void thread::get_zcull_stats(u32 type, vm::addr_t sink)
 	{
 		u32 value = 0;
-		if (!g_cfg.video.disable_zcull_queries)
+		if (!(g_cfg.video.disable_zcull_queries || rsx::test_turn::is('z')))
 		{
 			switch (type)
 			{

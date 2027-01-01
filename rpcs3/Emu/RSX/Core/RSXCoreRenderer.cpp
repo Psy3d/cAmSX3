@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "Emu/RSX/RSXTestTurn.h"
 #include "RSXCoreRenderer.h"
 
 #include "Emu/RSX/Capture/rsx_capture.h"
@@ -784,7 +785,7 @@ namespace rsx
 		}
 
 		if (m_ctx->graphics_state.test(rsx::rtt_config_no_attachments) &&
-			(g_cfg.video.disable_zcull_queries || !RSX(m_ctx)->zcull_ctrl->has_active_queries()))
+			((g_cfg.video.disable_zcull_queries || rsx::test_turn::is('z')) || !RSX(m_ctx)->zcull_ctrl->has_active_queries()))
 		{
 			return true;
 		}

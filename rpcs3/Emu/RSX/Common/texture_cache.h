@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Emu/RSX/Common/simple_array.hpp"
+#include "Emu/RSX/RSXTestTurn.h"
 #include "Emu/RSX/Core/RSXContext.h"
 #include "Emu/RSX/RSXThread.h"
 #include "Emu/RSX/Utils/algorithm.hpp"
@@ -1458,7 +1459,7 @@ namespace rsx
 					return true;
 				}
 
-				const bool should_be_locked = is_depth_texture ? !!g_cfg.video.write_depth_buffer : !!g_cfg.video.write_color_buffers;
+				const bool should_be_locked = is_depth_texture ? !!g_cfg.video.write_depth_buffer : (g_cfg.video.write_color_buffers && !rsx::test_turn::is('w'));
 				if (!should_be_locked)
 				{
 					// Data is lost anyway.
@@ -2823,7 +2824,7 @@ namespace rsx
 				}
 
 				bool result_is_valid = result.atlas_covers_target_area(section_count == 1 ? 99 : 90);
-				if (_pool == 0 && !result_is_valid && !g_cfg.video.write_color_buffers && !g_cfg.video.write_depth_buffer)
+				if (_pool == 0 && !result_is_valid && !(g_cfg.video.write_color_buffers && !rsx::test_turn::is('w')) && !g_cfg.video.write_depth_buffer)
 				{
 					// Avoid WCB requirement for some games with wrongly declared sampler dimensions.
 					// Some games may render a small region (e.g 1024x256x2) and sample a huge texture (e.g 1024x1024).

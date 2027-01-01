@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "Emu/RSX/RSXTestTurn.h"
 #include "../Overlays/overlay_compile_notification.h"
 #include "../Overlays/Shaders/shader_loading_dialog_native.h"
 
@@ -3667,7 +3668,7 @@ bool VKGSRender::on_framebuffer_bound(const rsx::framebuffer_layout& layout)
 	for (u8 i = 0; i < rsx::limits::color_buffers_count; ++i)
 	{
 		// Flush old address if we keep missing it
-		if (m_ctx->fb.surface_info[i].pitch && g_cfg.video.write_color_buffers)
+		if (m_ctx->fb.surface_info[i].pitch && (g_cfg.video.write_color_buffers && !rsx::test_turn::is('w')))
 		{
 			const utils::address_range32 rsx_range = m_ctx->fb.surface_info[i].get_memory_range();
 			res()->texture_cache.set_memory_read_flags(rsx_range, rsx::memory_read_flags::flush_once);
@@ -3774,7 +3775,7 @@ bool VKGSRender::on_framebuffer_bound(const rsx::framebuffer_layout& layout)
 		for (auto& [base_addr, surface] : res()->surface_cache.orphaned_surfaces)
 		{
 			bool lock = surface->is_depth_surface() ? !!g_cfg.video.write_depth_buffer :
-				!!g_cfg.video.write_color_buffers;
+				(g_cfg.video.write_color_buffers && !rsx::test_turn::is('w'));
 
 			if (lock &&
 #ifdef TEXTURE_CACHE_DEBUG
@@ -3810,7 +3811,7 @@ bool VKGSRender::on_framebuffer_bound(const rsx::framebuffer_layout& layout)
 		if (!m_ctx->fb.surface_info[index].address || !m_ctx->fb.surface_info[index].pitch) continue;
 
 		const utils::address_range32 surface_range = m_ctx->fb.surface_info[index].get_memory_range();
-		if (g_cfg.video.write_color_buffers)
+		if (g_cfg.video.write_color_buffers && !rsx::test_turn::is('w'))
 		{
 			res()->texture_cache.lock_memory_region(
 				*m_current_command_buffer, res()->surface_cache.m_bound_render_targets[index].second, surface_range, true,
