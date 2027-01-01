@@ -21,6 +21,11 @@
 > **No games are included.** You bring your own cAm romsets.
 > cAmSX3 also plays PS3 games, and you bring your own there too.
 
+<p align="center">
+  <a href="https://youtu.be/VMR1gifUq6o"><img src="https://i.ytimg.com/vi/VMR1gifUq6o/maxresdefault.jpg" alt="Watch the cAmSX3 0.0.5 showcase on YouTube" width="80%" /></a><br />
+  <b><a href="https://youtu.be/VMR1gifUq6o">Watch the 0.0.5 showcase on YouTube</a></b>
+</p>
+
 ## Tekken at 60
 
 **A lot of work went into tuning all four Tekkens on the AYN Odin 3.**
