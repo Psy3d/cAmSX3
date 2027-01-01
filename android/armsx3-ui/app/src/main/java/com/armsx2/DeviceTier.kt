@@ -52,6 +52,20 @@ object DeviceTier {
         }
     }
 
+    /** cAmSX3: GPU Turbo is on by default on the Retroid Pocket Nova only. Its GPU idled at 401 of 680 MHz while
+     *  Soulcalibur IV waited for it: about 6 to 8 fps in the same fight (2027-01-01). */
+    val gpuTurboDefault: Boolean by lazy {
+        try {
+            gpuTurboDefaultFor(Build.MODEL, Build.DEVICE)
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    /** [gpuTurboDefault] for a device's model and device names. */
+    internal fun gpuTurboDefaultFor(model: String?, device: String?): Boolean =
+        "pocketnova" in (model.orEmpty() + "|" + device.orEmpty()).lowercase().replace(Regex("[^a-z0-9|]"), "")
+
     /** [resolutionDefault] for a device's model and device names, matched as in [isMtRsxHandheld]. */
     internal fun resolutionDefaultFor(model: String?, device: String?): Float {
         val id = (model.orEmpty() + "|" + device.orEmpty()).lowercase().replace(Regex("[^a-z0-9|]"), "")

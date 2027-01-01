@@ -294,7 +294,7 @@ class EmulationMenuViewModel(application: Application) : AndroidViewModel(applic
             if (after.renderer == "opengl") MainActivityRuntime.renderOpenGL() else MainActivityRuntime.renderVulkan()
         }
         if (before.ps3.gpuTurbo != after.ps3.gpuTurbo) {
-            runCatching { com.armsx3.core.ARMSX3.instance.setGpuTurbo(after.ps3.gpuTurbo) }
+            com.armsx2.runtime.AynClocks.setTurbo(after.ps3.gpuTurbo)
         }
     }
 

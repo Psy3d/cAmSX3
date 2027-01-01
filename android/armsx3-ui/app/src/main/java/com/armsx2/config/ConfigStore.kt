@@ -62,6 +62,7 @@ object ConfigStore {
     // cAmSX3: one-time Frame limit PS3 Native -> Auto (0.0.4).
     private const val KEY_CAMSX3_FRAME_AUTO = "config.migrated.camsx3FrameLimitAuto"
     private const val KEY_CAMSX3_RES_DEFAULT = "config.migrated.camsx3ResolutionDefault"
+    private const val KEY_CAMSX3_GPU_TURBO = "config.migrated.camsx3GpuTurboNova"
     // One-time flip of existing saves to the new Adreno framebuffer-fetch default-on.
     // One-time seed of the (now per-game) output-scaler fields from their legacy
     // global-only prefs, so updating doesn't reset a user's display resolution.
@@ -995,6 +996,16 @@ object ConfigStore {
                 dirty = true
             }
             MainActivityRuntime.prefs.edit { putBoolean(KEY_CAMSX3_RES_DEFAULT, true) }
+        }
+
+        // cAmSX3: GPU Turbo became the default on the Nova (2027-01-01). Global saves there move once;
+        // turning it off afterwards stays.
+        if (!MainActivityRuntime.prefs.getBoolean(KEY_CAMSX3_GPU_TURBO, false)) {
+            if (com.armsx2.DeviceTier.gpuTurboDefault && !parsed.ps3.gpuTurbo) {
+                parsed = parsed.copy(ps3 = parsed.ps3.copy(gpuTurbo = true))
+                dirty = true
+            }
+            MainActivityRuntime.prefs.edit { putBoolean(KEY_CAMSX3_GPU_TURBO, true) }
         }
 
         // Adreno framebuffer-fetch is now default-on. Flip existing global saves that

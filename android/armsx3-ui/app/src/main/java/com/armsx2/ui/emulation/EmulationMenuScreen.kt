@@ -1244,7 +1244,7 @@ private fun GraphicsPaneRest(settings: com.armsx2.config.Settings, viewModel: Em
             description = if (com.armsx2.runtime.AynClocks.capping()) str("underclock.turboNote") else null,
         ) { v ->
             viewModel.updateSettings { it.copy(ps3 = it.ps3.copy(gpuTurbo = v)) }
-            runCatching { com.armsx3.core.ARMSX3.instance.setGpuTurbo(v) }
+            com.armsx2.runtime.AynClocks.setTurbo(v)
         }
     // Overlay artwork, all of it from in-game: trying bezels means seeing them ON the game, so
     // picking, getting more (libretro's list, files, a folder) and the opacity are all here rather

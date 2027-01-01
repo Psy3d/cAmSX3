@@ -13,4 +13,12 @@ class ResolutionDefaultTest {
         assertEquals(1.0f, DeviceTier.resolutionDefaultFor("Retroid Pocket 5", "kona"))
         assertEquals(1.0f, DeviceTier.resolutionDefaultFor(null, null))
     }
+
+    @Test
+    fun gpuTurboOnTheNovaOnly() {
+        assertEquals(true, DeviceTier.gpuTurboDefaultFor("Retroid Pocket Nova", "kalama"))
+        assertEquals(false, DeviceTier.gpuTurboDefaultFor("RG 477V", "RG477V"))
+        assertEquals(false, DeviceTier.gpuTurboDefaultFor("Odin3", "sun"))
+        assertEquals(false, DeviceTier.gpuTurboDefaultFor(null, null))
+    }
 }

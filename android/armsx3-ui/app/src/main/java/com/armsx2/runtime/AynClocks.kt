@@ -174,17 +174,35 @@ object AynClocks {
         return if (supported && turboOn()) base + "\n\n" + com.armsx2.i18n.I18n.get("underclock.turboOnNote") else base
     }
 
+    // ----- GPU Turbo -----
+
+    @Volatile private var turboWanted = false
+
+    /** GPU Turbo for the game that starts or runs. The GPU's driver keeps it on by itself, even after the app was closed
+     *  (Retroid Pocket Nova, 2027-01-01: 680 MHz with nothing running), so it is held only while a game runs in front and
+     *  released otherwise. A start of the app releases what a killed one left on. */
+    fun setTurbo(on: Boolean) {
+        turboWanted = on
+        applyTurbo()
+    }
+
+    private fun applyTurbo() {
+        runCatching { com.armsx3.core.ARMSX3.instance.setGpuTurbo(turboWanted && foreground && gameRunning) }
+    }
+
     // ----- what the app tells it -----
 
     fun onForeground(ctx: Context, inFront: Boolean) {
         context = ctx.applicationContext
         foreground = inFront
+        applyTurbo()
         refresh()
     }
 
     fun onGameRunning(running: Boolean) {
         if (gameRunning == running) return
         gameRunning = running
+        applyTurbo()
         handler.post { autoReset() }
         refresh()
     }

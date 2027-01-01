@@ -225,8 +225,8 @@ data class Ps3Settings(
     /** SingStar's second singer, the same kind of name; empty for none. */
     val micDevice2: String = "",
     /** Pin Adreno to max clocks: removes DVFS ramp-up stutter in GPU-bound scenes, costs heat
-     *  and battery. Off by default, matching the Android fork this came from. */
-    val gpuTurbo: Boolean = false,
+     *  and battery. Off by default, except on the Nova (DeviceTier.gpuTurboDefault). */
+    val gpuTurbo: Boolean = com.armsx2.DeviceTier.gpuTurboDefault,
     /** Stops the core writing any log after startup. A real performance lever on games that
      *  log heavily, but it also destroys the only artifact a bug report can carry, so it is
      *  off by default and the UI says so plainly. */

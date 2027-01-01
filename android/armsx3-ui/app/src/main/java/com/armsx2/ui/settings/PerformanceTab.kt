@@ -235,7 +235,7 @@ fun PerformanceTab(state: MutableState<Settings>) {
                 apply(s.copy(ps3 = s.ps3.copy(gpuTurbo = on)))
                 // Apply live as well as at the next renderer start, so it is testable without
                 // rebooting the game.
-                runCatching { com.armsx3.core.ARMSX3.instance.setGpuTurbo(on) }
+                com.armsx2.runtime.AynClocks.setTurbo(on)
             },
             notDefault = s.notDefault { it.ps3.gpuTurbo },
         )

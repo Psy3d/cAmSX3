@@ -1035,7 +1035,7 @@ open class MainActivityRuntime : ComponentActivity() {
             // Safe unconditionally: adrenotools no-ops on non-Adreno hardware and if /dev/kgsl-3d0
             // cannot be opened. Re-applied on every start so turning it off actually releases the
             // clocks on the next boot rather than persisting until reboot.
-            runCatching { com.armsx3.core.ARMSX3.instance.setGpuTurbo(resolved.ps3.gpuTurbo) }
+            AynClocks.setTurbo(resolved.ps3.gpuTurbo)
 
             NativeApp.renderUpscalemultiplier(upscale.value)
             // Pin custom Vulkan driver (if any) BEFORE the renderer write —
