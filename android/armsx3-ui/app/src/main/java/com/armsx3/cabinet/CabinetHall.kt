@@ -61,12 +61,15 @@ import com.armsx2.GameInfo
 import com.armsx2.runtime.MainActivityRuntime
 import com.armsx2.ui.common.GameCoverArt
 
-/** Which home screen the player picked (Settings > App), and how much of the hall is on show. */
+/**
+ * Which home screen is on: the LED wall until the player switches (Y, or Settings > App). It is saved, so the
+ * app opens on the one used last. Also how much of the hall is on show.
+ */
 object HomeLook {
     private const val KEY_HALL = "camsx3.home.hall"
     private const val KEY_CLEAN = "camsx3.home.hall.clean"
 
-    private val hallState by lazy { mutableStateOf(read(KEY_HALL, true)) }
+    private val hallState by lazy { mutableStateOf(read(KEY_HALL, false)) }
     private val cleanState by lazy { mutableStateOf(read(KEY_CLEAN, false)) }
 
     /** The arcade hall; off is the LED wall and blades of 0.0.4. */
@@ -88,6 +91,9 @@ object HomeLook {
 
 /** Where the hall's pictures are; the PC previews point it at a folder to try another set. */
 internal var hallArt = "file:///android_asset/hall"
+
+/** Where the icons are made up, off the main thread; the PC previews do it in place. */
+internal var hallWork: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.Default
 
 /** The blue of the hall's signs: the selection and the card's edge. */
 private val HallBlue = Color(0xFF63C8FF)
@@ -165,71 +171,178 @@ internal fun HallScreen(
     }
 }
 
-/** The kiosk's TV in ps3.webp: its corners from the top left, clockwise, on a picture 1344 x 756. The 4:3 picture is the part from x = 189, 1008 wide. */
-private val KIOSK_TV = floatArrayOf(594f, 198f, 787f, 210.5f, 787f, 336f, 594f, 340f)
+/** Where the player's own icon goes: seen through the play screen, seen through a board or sign above it, lettered onto a lit sign, or on the kiosk's TV. */
+private enum class Lay { Screen, Board, Sign, Tv }
 
-/** The selected PS3 game's own icon on the kiosk's TV. Without one the TV keeps its idle picture. */
-@Composable
-private fun KioskScreen(game: GameInfo, narrow: Boolean, modifier: Modifier) {
-    val context = LocalContext.current
-    val file = game.discIconFile
-    var icon by remember(file) { mutableStateOf<android.graphics.Bitmap?>(null) }
-    LaunchedEffect(file) {
-        if (file == null) return@LaunchedEffect
-        val request = ImageRequest.Builder(context).data(file).allowHardware(false).build()
-        icon = ((context.imageLoader.execute(request) as? SuccessResult)?.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
+/**
+ * One place for the icon. [cut]: the part of the icon it shows (left, top, right, bottom, 0 to 1). [at]: corners from the
+ * top left, clockwise, on a picture 1344 x 756; the 4:3 picture is the part from x = 189, 1008 wide. [glow]: middle and edge colour behind a logo.
+ */
+private class Spot(val lay: Lay, val cut: FloatArray, vararg val at: Float, val glow: IntArray = IntArray(2)) {
+    private fun side(a: Int, b: Int) = kotlin.math.hypot(at[a * 2] - at[b * 2], at[a * 2 + 1] - at[b * 2 + 1])
+
+    /** Width over height. */
+    val shape = (side(0, 1) + side(3, 2)) / (side(0, 3) + side(1, 2))
+}
+
+/**
+ * The pictures hold no game's logo: the front cabinet's screens are holes and its lit sign is blank. They take ICON0 from
+ * the player's own copy of the game. Tuned by hand for each game in hall-art/logo-free/patch_kotlin.py, which writes this table.
+ */
+private val SPOTS = mapOf(
+    "DBZBR0000" to listOf(
+        Spot(Lay.Board, floatArrayOf(0.04f, 0f, 0.96f, 0.87f), 584.8f, 106.6f, 775.6f, 120.7f, 769f, 205.7f, 581.6f, 199.2f),
+        Spot(Lay.Screen, floatArrayOf(0.11f, 0f, 0.89f, 0.95f), 583.7f, 275.5f, 745.1f, 274.4f, 761.4f, 387.8f, 601.2f, 396.5f),
+    ),
+    "DE4D00000" to listOf(
+        Spot(Lay.Board, floatArrayOf(0.04f, 0.1f, 0.96f, 0.6f), 608.7f, 106.4f, 854f, 127.1f, 843.1f, 190.3f, 606.5f, 177.2f),
+        Spot(Lay.Screen, floatArrayOf(0.05f, 0f, 0.95f, 1f), 631.6f, 206.7f, 812.5f, 214.3f, 810.4f, 340.7f, 631.6f, 342.9f),
+    ),
+    "DPSE00000" to listOf(
+        Spot(Lay.Board, floatArrayOf(0.005f, 0.03f, 0.995f, 0.965f), 648.2f, 114.1f, 778.1f, 120.4f, 775.2f, 210.9f, 645.2f, 205.1f, glow = intArrayOf(0xFF125E6B.toInt(), 0xFF062B35.toInt())),
+        Spot(Lay.Screen, floatArrayOf(0.005f, 0.03f, 0.995f, 0.965f), 597.9f, 234.4f, 790.7f, 244.1f, 792f, 372.8f, 600.8f, 382.4f, glow = intArrayOf(0xFF125E6B.toInt(), 0xFF062B35.toInt())),
+    ),
+    "EXVSFB000" to listOf(
+        Spot(Lay.Sign, floatArrayOf(0.018f, 0.055f, 0.98f, 0.93f), 558.1f, 98.8f, 763.9f, 126.1f, 751.3f, 230.1f, 545.5f, 216.4f),
+        Spot(Lay.Screen, floatArrayOf(0.018f, 0.055f, 0.98f, 0.93f), 568.6f, 261.6f, 747.1f, 264.7f, 761.8f, 385.5f, 581.2f, 397f, glow = intArrayOf(0xFF1C48A6.toInt(), 0xFF0A1E50.toInt())),
+    ),
+    "RZST00000" to listOf(
+        Spot(Lay.Board, floatArrayOf(0.12f, 0.5f, 1f, 0.98f), 539.3f, 99.7f, 807.1f, 123.5f, 800.6f, 190.4f, 535f, 168.8f),
+        Spot(Lay.Screen, floatArrayOf(0.08f, 0f, 0.97f, 1f), 550.1f, 195.8f, 784.4f, 211f, 786.6f, 358.9f, 552.2f, 364.8f),
+    ),
+    "SZAKB0000" to listOf(
+        Spot(Lay.Screen, floatArrayOf(0.08f, 0f, 0.92f, 1f), 577.7f, 222.7f, 775.8f, 230.8f, 781.5f, 355.4f, 583.5f, 364.2f),
+    ),
+    "T6AR00000" to listOf(
+        Spot(Lay.Sign, floatArrayOf(0.06f, 0.06f, 0.94f, 0.925f), 609.2f, 102.7f, 804.6f, 119.2f, 803.1f, 192.3f, 606.9f, 180.8f),
+        Spot(Lay.Screen, floatArrayOf(0.06f, 0.06f, 0.94f, 0.925f), 594.2f, 245f, 763.1f, 250f, 776.2f, 366.2f, 606.2f, 371.9f, glow = intArrayOf(0xFF8F3C0E.toInt(), 0xFF3E1505.toInt())),
+    ),
+    "T6BR00000" to listOf(
+        Spot(Lay.Sign, floatArrayOf(0.09f, 0.06f, 0.905f, 0.93f), 609.2f, 102.7f, 804.6f, 119.2f, 803.1f, 192.3f, 606.9f, 180.8f),
+        Spot(Lay.Screen, floatArrayOf(0.09f, 0.06f, 0.905f, 0.93f), 594.2f, 245f, 763.1f, 250f, 776.2f, 366.2f, 606.2f, 371.9f, glow = intArrayOf(0xFF8E1712.toInt(), 0xFF3E0707.toInt())),
+    ),
+    "TAIKOGRN0" to listOf(
+        Spot(Lay.Screen, floatArrayOf(0.09f, 0f, 0.91f, 1f), 603.1f, 263.5f, 743.8f, 267.3f, 746.2f, 364.2f, 603.1f, 370f),
+    ),
+    "TTT2A0000" to listOf(
+        Spot(Lay.Sign, floatArrayOf(0.035f, 0.025f, 0.985f, 0.975f), 609.2f, 102.7f, 804.6f, 119.2f, 803.1f, 192.3f, 606.9f, 180.8f),
+        Spot(Lay.Screen, floatArrayOf(0.035f, 0.025f, 0.985f, 0.975f), 594.2f, 245f, 763.1f, 250f, 776.2f, 366.2f, 606.2f, 371.9f, glow = intArrayOf(0xFF0E6F69.toInt(), 0xFF052F32.toInt())),
+    ),
+    "TTT2U0000" to listOf(
+        Spot(Lay.Sign, floatArrayOf(0.005f, 0.135f, 0.982f, 0.865f), 609.2f, 102.7f, 804.6f, 119.2f, 803.1f, 192.3f, 606.9f, 180.8f),
+        Spot(Lay.Screen, floatArrayOf(0.005f, 0.135f, 0.982f, 0.865f), 594.2f, 245f, 763.1f, 250f, 776.2f, 366.2f, 606.2f, 371.9f, glow = intArrayOf(0xFF5C2B92.toInt(), 0xFF281046.toInt())),
+    ),
+    "ps3" to listOf(Spot(Lay.Tv, floatArrayOf(0f, 0f, 1f, 1f), 594f, 198f, 787f, 210.5f, 787f, 336f, 594f, 340f)),
+)
+
+/** A room ready to draw: the picture, and the player's icon made up for every place on the cabinet. */
+private class Room(val picture: ImageBitmap, val art: List<Pair<Spot, android.graphics.Bitmap>>)
+
+/** Makes up the icon for one place, so that it has no black bars: a picture is cut to the place, a logo on black gets a glow in the cabinet's colour. */
+private fun makeUp(icon: android.graphics.Bitmap, spot: Spot): android.graphics.Bitmap {
+    val w = 640
+    val h = (w / spot.shape).toInt().coerceIn(120, 640)
+    val out = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(out)
+    val smooth = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG or android.graphics.Paint.ANTI_ALIAS_FLAG)
+    if (spot.lay == Lay.Tv) {
+        // Any PS3 game: the icon keeps its shape.
+        canvas.drawColor(0xFF05070B.toInt())
+        val k = minOf(w / icon.width.toFloat(), h / icon.height.toFloat())
+        canvas.drawBitmap(icon, null, android.graphics.RectF((w - icon.width * k) / 2, (h - icon.height * k) / 2, (w + icon.width * k) / 2, (h + icon.height * k) / 2), smooth)
+        return out
     }
-    val art = icon ?: return
-    androidx.compose.foundation.Canvas(modifier) {
+    val cut = android.graphics.Rect((spot.cut[0] * icon.width).toInt(), (spot.cut[1] * icon.height).toInt(), (spot.cut[2] * icon.width).toInt(), (spot.cut[3] * icon.height).toInt())
+    val logo = logoOf(icon)
+    if (logo == null) {
+        canvas.drawBitmap(icon, cut, android.graphics.Rect(0, 0, w, h), smooth)
+        return out
+    }
+    if (spot.lay != Lay.Sign) {
+        // The cabinet's own colour behind it: bright in the middle, deep but never black at the edge.
+        canvas.drawPaint(android.graphics.Paint().apply { shader = android.graphics.RadialGradient(w / 2f, h / 2f, w * 0.62f, spot.glow[0], spot.glow[1], android.graphics.Shader.TileMode.CLAMP) })
+    }
+    // As wide as the place, up to a quarter taller than drawn, never over the edge.
+    val natural = cut.height() / cut.width().toFloat()
+    val wide = minOf(w * 0.95f, h * 0.90f / natural)
+    val tall = minOf(wide * natural * if (spot.lay == Lay.Screen) 1.25f else 1.1f, h * 0.90f)
+    val to = android.graphics.RectF((w - wide) / 2, (h - tall) / 2, (w + wide) / 2, (h + tall) / 2)
+    val dark = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888).also { android.graphics.Canvas(it).drawBitmap(logo, cut, to, smooth) }
+    val at = IntArray(2)
+    val edge = dark.extractAlpha(android.graphics.Paint().apply { maskFilter = android.graphics.BlurMaskFilter(16f, android.graphics.BlurMaskFilter.Blur.NORMAL) }, at)
+    val black = android.graphics.Paint().apply { color = android.graphics.Color.BLACK }
+    repeat(2) { canvas.drawBitmap(edge, at[0].toFloat(), at[1].toFloat(), black) }
+    canvas.drawBitmap(dark, 0f, 0f, smooth)
+    return out
+}
+
+/** The logo cut out of an icon on black, or null when the icon is a picture. */
+private fun logoOf(icon: android.graphics.Bitmap): android.graphics.Bitmap? {
+    val w = icon.width
+    val h = icon.height
+    if (h < 16) return null
+    val px = IntArray(w * h).also { icon.getPixels(it, 0, w, 0, 0, w, h) }
+    fun edge(rows: IntRange) = rows.sumOf { y -> (0 until w).sumOf { x -> px[y * w + x].let { maxOf(it shr 16 and 255, it shr 8 and 255, it and 255) } } } / (255.0 * w * rows.count())
+    if (edge(0..3) + edge(h - 4 until h) >= 0.05) return null
+    for (i in px.indices) {
+        val p = px[i]
+        val light = maxOf(p shr 16 and 255, p shr 8 and 255, p and 255) / 255f
+        px[i] = ((light * 3.5f - 0.25f).coerceIn(0f, 1f) * 255).toInt() shl 24 or (p and 0xFFFFFF)
+    }
+    return android.graphics.Bitmap.createBitmap(px, w, h, android.graphics.Bitmap.Config.ARGB_8888)
+}
+
+/** The made-up icons in perspective on their places. */
+@Composable
+private fun Icons(art: List<Pair<Spot, android.graphics.Bitmap>>, narrow: Boolean) {
+    if (art.isEmpty()) return
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
         val left = if (narrow) 189f else 0f
         val across = if (narrow) 1008f else 1344f
-        // The same crop as the room behind it.
+        // The same crop as the picture's.
         val k = maxOf(size.width / across, size.height / 756f)
         val ox = (size.width - across * k) / 2 - left * k
         val oy = (size.height - 756f * k) / 2
-        val to = FloatArray(8) { i -> KIOSK_TV[i] * k + if (i % 2 == 0) ox else oy }
-        val w = 579f
-        val h = 402f
-        val lay = android.graphics.Matrix().apply { setPolyToPoly(floatArrayOf(0f, 0f, w, 0f, w, h, 0f, h), 0, to, 0, 4) }
-        val fit = minOf(w / art.width, h / art.height)
-        val iw = art.width * fit
-        val ih = art.height * fit
         val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG or android.graphics.Paint.ANTI_ALIAS_FLAG)
-        drawContext.canvas.nativeCanvas.apply {
-            save()
-            concat(lay)
-            drawRect(0f, 0f, w, h, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF05070B.toInt() })
-            drawBitmap(art, null, android.graphics.RectF((w - iw) / 2, (h - ih) / 2, (w + iw) / 2, (h + ih) / 2), paint)
-            restore()
+        for ((spot, icon) in art) {
+            val to = FloatArray(8) { i -> spot.at[i] * k + if (i % 2 == 0) ox else oy }
+            val w = icon.width.toFloat()
+            val h = icon.height.toFloat()
+            drawContext.canvas.nativeCanvas.drawBitmap(icon, android.graphics.Matrix().apply { setPolyToPoly(floatArrayOf(0f, 0f, w, 0f, w, h, 0f, h), 0, to, 0, 4) }, paint)
         }
     }
 }
+@Composable
+private fun RoomView(room: Room, narrow: Boolean, modifier: Modifier) = Box(modifier.fillMaxSize().background(Color(0xFF05070B))) {
+    Icons(room.art.filter { it.first.lay == Lay.Screen || it.first.lay == Lay.Board }, narrow)
+    Image(room.picture, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    Icons(room.art.filter { it.first.lay == Lay.Sign || it.first.lay == Lay.Tv }, narrow)
+}
 
-/** The room, one picture per cAm game and the kiosk for every PS3 game. The old picture stays until the new one is read, so there is no black flash. */
+/** The room, one picture per cAm game and the kiosk for every PS3 game. The old one stays until the new one is read, so there is no black flash. */
 @Composable
 private fun HallPicture(game: GameInfo?, narrow: Boolean) {
     val context = LocalContext.current
-    var from by remember { mutableStateOf<ImageBitmap?>(null) }
-    var to by remember { mutableStateOf<ImageBitmap?>(null) }
+    var from by remember { mutableStateOf<Room?>(null) }
+    var to by remember { mutableStateOf<Room?>(null) }
     val mix = remember { Animatable(1f) }
-    val room = if (game == null) "none" else CamGames.id(game) ?: "ps3"
-    val name = room + if (narrow) "_43" else ""
-    var shown by remember { mutableStateOf("") }
-    LaunchedEffect(name) {
-        val request = ImageRequest.Builder(context).data("$hallArt/$name.webp").allowHardware(false).build()
-        val next = ((context.imageLoader.execute(request) as? SuccessResult)?.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap?.asImageBitmap()
-            ?: return@LaunchedEffect
+    val name = if (game == null) "none" else CamGames.id(game) ?: "ps3"
+    val file = game?.discIconFile
+    LaunchedEffect(name, file, narrow) {
+        suspend fun read(data: Any) = ((context.imageLoader.execute(ImageRequest.Builder(context).data(data).allowHardware(false).build()) as? SuccessResult)?.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
+        val picture = read("$hallArt/$name${if (narrow) "_43" else ""}.webp") ?: return@LaunchedEffect
+        val icon = file?.let { read(it) }
+        val art = if (icon == null) emptyList() else kotlinx.coroutines.withContext(hallWork) { SPOTS[name].orEmpty().map { it to makeUp(icon, it) } }
+        val next = Room(picture.asImageBitmap(), art)
         from = to
         mix.snapTo(if (from == null) 1f else 0f)
         to = next
-        shown = name
         mix.animateTo(1f, tween(220))
         from = null
     }
     Box(Modifier.fillMaxSize()) {
-        from?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-        to?.let { Image(it, null, Modifier.fillMaxSize().graphicsLayer { alpha = mix.value }, contentScale = ContentScale.Crop) }
-        if (game != null && room == "ps3" && shown == name) KioskScreen(game, narrow, Modifier.fillMaxSize().graphicsLayer { alpha = mix.value })
+        from?.let { RoomView(it, narrow, Modifier) }
+        to?.let { RoomView(it, narrow, Modifier.graphicsLayer { alpha = mix.value }) }
     }
 }
 

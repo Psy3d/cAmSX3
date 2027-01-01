@@ -39,6 +39,7 @@ class HallShots {
         Class.forName("com.armsx2.Pasx2Application").declaredFields.first { it.name == "appContext" }
             .apply { isAccessible = true }.set(null, context)
         Coil.setImageLoader(ImageLoader.Builder(context).dispatcher(Dispatchers.Main.immediate).build())
+        hallWork = Dispatchers.Main.immediate
         val art = File(System.getProperty("camsx3.art").orEmpty())
         games = com.armsx3.ArcadeGames.names.map { (id, name) ->
             File(art, "$id/ICON0.PNG").takeIf { it.isFile }?.copyTo(DiscIcons.fileFor(id), overwrite = true)
